@@ -489,7 +489,8 @@ export function memorySentence(field, value, locale = 'zh-CN') {
 
 export function roomTexts(room) {
   return [...new Set([room.title, room.intro, room.exit.hint,
-    ...room.objects.flatMap(object => [object.label, object.hint, ...object.actions.map(action => action.text)])])];
+    ...room.objects.flatMap(object => [object.label, object.hint, ...object.actions.map(action => action.text)]),
+    ...(room.memoryFacts ?? []).flatMap(fact => [fact.label, ...fact.statements])])];
 }
 
 export function missingEnglish(room) {

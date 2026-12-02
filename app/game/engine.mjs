@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Dong.
 
 import { validateCarriedFact } from './schema.mjs';
+import { bindFact, assertInheritance, listMemoryFacts } from './facts.mjs';
 
 const DIRECTIONS = [
   { type: 'move', dx: 0, dy: -1 },
@@ -22,7 +23,8 @@ export function makeState(room, remembered) {
   const values = Object.fromEntries(Object.entries(room.fields).map(([id, field]) => [id, field.start]));
   if (remembered != null) {
     const fact = validateCarriedFact(remembered);
-    values[fact.field] = fact.value;
+    const binding = assertInheritance(room, fact);
+    values[binding.field] = binding.value;
   }
   return { x: room.start[0], y: room.start[1], turn: 0, won: false, values };
 }
@@ -113,7 +115,8 @@ export function replay(room, actions, remembered, report) {
 
 export function restoreFact(room, state, candidate) {
   const fact = validateCarriedFact(candidate);
-  if (state.values[fact.field] !== fact.value) throw new Error('当前房间里，这句话还没有成立');
+  const binding = bindFact(room, fact);
+  if (state.values[binding.field] !== binding.value) throw new Error('当前房间里，这句话还没有成立');
   return makeState(room, fact);
 }
 
@@ -141,8 +144,9 @@ export function findSolution(room, remembered, { maxStates = 16000, withRestore 
     ];
     if (room.timers.some(id => state.values[id] > 0)) actions.push({ type: 'wait' });
     if (withRestore) {
-      for (const field of ['water', 'power']) {
-        actions.push({ type: 'restore', fact: { field, value: state.values[field] } });
+      for (const fact of listMemoryFacts(room, state)) {
+        actions.push({ type: 'restore', fact: fact.definition.type === 'resource'
+          ? { field: fact.definition.field, value: fact.value } : fact });
       }
     }
     for (const action of actions) {

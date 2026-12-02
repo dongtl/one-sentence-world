@@ -1,14 +1,13 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (c) 2026 Dong.
 
-export const CARRY_FIELDS = Object.freeze({
-  water: { label: '水箱储量', max: 3 },
-  power: { label: '电池电量', max: 3 }
-});
+import { RESOURCE_FIELDS, normalizeMemoryDefinitions, normalizeFactToken, factSentence } from './facts.mjs';
+
+export const CARRY_FIELDS = RESOURCE_FIELDS;
 
 export const OBJECT_KINDS = ['pump', 'tank', 'battery', 'lamp', 'plant', 'source', 'crank',
   'switch', 'relay', 'valve', 'frost', 'console', 'lock'];
-export const TECHNIQUES = ['greenhouse', 'circuit', 'pressure', 'frost', 'bridge', 'switchyard'];
+export const TECHNIQUES = ['greenhouse', 'circuit', 'pressure', 'frost', 'bridge', 'switchyard', 'generated'];
 export const ASSET_SIZE = 60;
 export const ASSET_PALETTE = Object.freeze({
   shadow: '#1e3230', steel: '#89a395', water: '#79cbd3', amber: '#f0c889',
@@ -243,9 +242,15 @@ function normalizeRoom(input, library, briefs) {
       };
     });
     const normalized = { id: object.id, kind: object.kind, at, label, hint, actions };
+    if (object.stateField != null) {
+      requireRule(key(object.stateField) && normalizedFields[object.stateField]?.max === 1,
+        '装置显示状态需要绑定二值字段');
+      normalized.stateField = object.stateField;
+    }
     if (recipe) {
       const visualWhen = conditions(object.visualWhen, '装置启动样式');
-      requireRule(visualWhen.length > 0 && actions.length > 0, '自定义装置需要操作和启动样式条件');
+      requireRule(visualWhen.length > 0 && (actions.length > 0 || normalized.stateField),
+        '自定义装置需要操作或可查看的状态绑定，以及启动样式条件');
       assets[object.kind] = recipe;
       normalized.visualWhen = visualWhen;
     }
@@ -265,11 +270,26 @@ function normalizeRoom(input, library, briefs) {
 
   const room = { id: input.id, technique: input.technique, title, intro, grid: [...grid], start, exit,
     fields: normalizedFields, objects, timers: [...timers], water, assets };
+  if (input.schemaVersion != null || input.memoryFacts != null) {
+    requireRule(input.schemaVersion === 2, '房间事实版本无效');
+    room.schemaVersion = 2;
+    room.memoryFacts = normalizeMemoryDefinitions({ ...room, memoryFacts: input.memoryFacts ?? [] });
+  }
   if (input.translations != null) room.translations = validateEnglish(room, input.translations.en);
   return room;
 }
 
 export function validateCarriedFact(fact) {
+  if (fact?.version === 2) {
+    const token = normalizeFactToken(fact);
+    if (token.subject) {
+      const { kind, recipe } = token.subject;
+      requireRule(OBJECT_KINDS.includes(kind) ? recipe == null : recipe != null, '继承对象需要原有画法');
+      if (recipe) token.subject.recipe = validateAssetLibrary({ [kind]: recipe }, 1)[kind];
+    }
+    return token;
+  }
+  requireRule(fact?.version == null || fact.version === 1, '事实版本无效');
   requireRule(record(fact) && Object.hasOwn(CARRY_FIELDS, fact.field), '请提供一条水量或电量事实');
   requireRule(integer(fact.value, 0, CARRY_FIELDS[fact.field].max), '事实的数值无效');
   return { field: fact.field, value: fact.value };
@@ -277,6 +297,7 @@ export function validateCarriedFact(fact) {
 
 export function factLabel(fact) {
   const safe = validateCarriedFact(fact);
+  if (safe.version === 2) return factSentence(safe);
   return CARRY_FIELDS[safe.field].label + ' ' + safe.value + '/3';
 }
 import { missingEnglish, roomTexts } from './i18n.mjs';

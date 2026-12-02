@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (c) 2026 Dong.
 
-import { factLabel, validateCarriedFact } from './schema.mjs';
+import { validateCarriedFact } from './schema.mjs';
+import { captureFact, listMemoryFacts, sentenceKey, factSentence } from './facts.mjs';
 
 const WATER = /水箱|蓄水|储水|水位|有水|没水|无水|灌满|灌到|water|tank|reservoir/i;
 const POWER = /电池|电量|蓄电|有电|没电|无电|断电|battery|power|charge/i;
@@ -13,8 +14,8 @@ const ENGLISH_NUMBER = { zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, si
 
 export function verifyPhraseFact(candidate, values) {
   const fact = validateCarriedFact(candidate);
-  if (values[fact.field] !== fact.value) throw new Error('眼前的状态是 ' +
-    factLabel({ field: fact.field, value: values[fact.field] }) + '，这句话还不成立');
+  const field = fact.version === 2 ? fact.definition.field : fact.field;
+  if (values[field] !== fact.value) throw new Error('这句话还不成立，请核对眼前的真实状态');
   return fact;
 }
 
@@ -46,4 +47,31 @@ export function readLocalMemory(phrase, values) {
   if (POSITIVE.test(text) && values[field] > 0) return { field, value: values[field] };
   if (POSITIVE.test(text)) throw new Error('目前是空的，这句话还不成立');
   throw new Error('请写出实际状态，比如「电池还有电」或「水箱有三格水」');
+}
+
+export function readRoomMemory(phrase, room, state) {
+  if (typeof phrase !== 'string' || !phrase.trim() || phrase.length > 120) throw new Error('请写一句 120 字以内的事实');
+  const key = sentenceKey(phrase);
+  const definitions = listMemoryFacts(room, state).map(token => token.definition);
+  const matches = [];
+  for (const definition of definitions) {
+    for (let value = 0; value <= definition.max; value++) {
+      const candidate = captureFact(room, state, definition.id);
+      candidate.value = value;
+      if ([factSentence(candidate), factSentence(candidate, 'en', room)].some(text => sentenceKey(text) === key)) {
+        matches.push({ definition, value });
+      }
+    }
+  }
+  if (matches.length === 1) {
+    const { definition, value } = matches[0];
+    if (state.values[definition.field] !== value) throw new Error('这句话还不成立，请选择真实状态');
+    return captureFact(room, state, definition.id);
+  }
+  if (matches.length > 1 || /而且|并且|同时|\b(?:and|or)\b/i.test(phrase) || definitions.some(definition =>
+    definition.statements.some(statement => key.includes(sentenceKey(statement))))) {
+    throw new Error('每次只保留一条明确的事实');
+  }
+  const legacy = readLocalMemory(phrase, state.values);
+  return captureFact(room, state, 'resource_' + legacy.field);
 }
