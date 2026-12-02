@@ -74,7 +74,10 @@ export function buildGenericDraft({ index, seed, remembered, attempt = 0, librar
   const checkerLabelEn = pollen ? 'Pollen fan' : 'State verifier';
   const selected = factSentence(token);
   const selectedEn = factSentence(token, 'en');
-  const checkerHint = '需要「' + selected + '」，操作后发出信号。';
+  const fullHint = '需要「' + selected + '」，操作后发出信号。';
+  const fullHintEn = 'Requires “' + selectedEn + '”. Operate it to send a signal.';
+  const shortHint = fullHint.length > 120 || fullHintEn.length > 240;
+  const checkerHint = shortHint ? '需要保留的事实成立，操作后发出信号。' : fullHint;
   const latchHint = '先操作' + checkerLabel + '，再操作这枚门闩。';
   const title = pollen ? '风媒花廊' : '状态接力间 ' + index;
   const intro = pollen ? '让风机把花粉送到感应器，再解锁出口。' : '验证你保留的状态，再解锁下一枚门闩。';
@@ -82,7 +85,7 @@ export function buildGenericDraft({ index, seed, remembered, attempt = 0, librar
     [title]: pollen ? 'Pollen corridor' : 'State relay room ' + index,
     [intro]: pollen ? 'Send pollen to the sensor with the fan, then unlock the exit.' :
       'Verify the state you kept, then unlock the next latch.',
-    [checkerLabel]: checkerLabelEn, [checkerHint]: 'Requires “' + selectedEn + '”. Operate it to send a signal.',
+    [checkerLabel]: checkerLabelEn, [checkerHint]: shortHint ? 'Requires the inherited fact. Operate to send a signal.' : fullHintEn,
     [latchLabel]: latchLabelEn, [latchHint]: 'Use the ' + checkerLabelEn.toLowerCase() + ', then operate this latch.',
     [next.label]: latchLabelEn + ' lock state',
     [next.statements[0]]: latchLabelEn + ' is locked.', [next.statements[1]]: latchLabelEn + ' is unlocked.',

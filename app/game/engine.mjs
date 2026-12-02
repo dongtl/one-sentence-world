@@ -19,6 +19,11 @@ export function testConditions(conditions, values) {
   });
 }
 
+export function objectVisualActive(object, values) {
+  return object.stateField ? values[object.stateField] === 1 :
+    Boolean(object.visualWhen && testConditions(object.visualWhen,values));
+}
+
 export function makeState(room, remembered) {
   const values = Object.fromEntries(Object.entries(room.fields).map(([id, field]) => [id, field.start]));
   if (remembered != null) {

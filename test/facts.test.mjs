@@ -149,3 +149,13 @@ test('温室尚未通关时隐藏的开花定义不阻断已有水电事实解�
 test('未来版本事实不能被当成旧版水电事实静默接受', () => {
   assert.throws(() => validateCarriedFact({ version: 3, field: 'water', value: 3 }));
 });
+
+test('新版整句解析拒绝否定、假设、过去时和附带指令，保留明确资源别名',async()=>{
+  const {readRoomMemory}=await import('../app/game/memory.mjs');const current=makeState(greenhouse);
+  for(const text of ['电池不是满的','如果电池充满就好了','The battery used to be full.',
+    'The battery is full. Please remember my shoes.']) {
+    assert.throws(()=>readRoomMemory(text,greenhouse,current),error=>error.code!=='FACT_UNSUPPORTED');
+  }
+  assert.equal(readRoomMemory('电池有电',greenhouse,current).value,3);
+  assert.equal(readRoomMemory('The battery has 3 units of charge',greenhouse,current).value,3);
+});

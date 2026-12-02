@@ -21,7 +21,8 @@ test('开花事实的中英文规范句指向同一条真实状态，新交互�
   assert.deepEqual(readRoomMemory('This seedling is blooming.',greenhouse,state),fact);
   for(const text of ['这句事实改变了什么？· 含剧透','同一个对象及其外观进入下一关，只继承所选状态。',
     '选择一条真实的资源或装置状态。下一关从这条事实开始，其余记忆被替换。',
-    '暂时无法生成下一关，本关进度仍保留。','导出主存档','导出旧备份']){
+    '暂时无法生成下一关，本关进度仍保留。','导出主存档','导出旧备份',
+    '这句话还不成立，请选择真实状态','每次只保留一条明确的事实','请说明一条明确的当前状态']){
     assert.doesNotMatch(translate(text,'en'),/[\u3400-\u9fff]/u);
   }
 });

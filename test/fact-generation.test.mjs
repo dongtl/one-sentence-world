@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { test } from 'node:test';
-import { generateRoom, checkDraft } from '../app/game/harness.mjs';
+import { generateRoom, checkDraft,mechanicalSignature } from '../app/game/harness.mjs';
 import { captureFact, listMemoryFacts, assertInheritance } from '../app/game/facts.mjs';
 import { buildGenericDraft } from '../app/game/generic-rooms.mjs';
 import { generationPlan } from '../app/game/rooms.mjs';
@@ -13,7 +13,7 @@ import { validateRoom, mergeAssetLibrary } from '../app/game/schema.mjs';
 import {validateRoomPlan} from '../app/game/schema.mjs';
 import { modelFromEnvironment } from '../app/server/provider.mjs';
 import { createGameServer } from '../server.mjs';
-import { factRoom, deviceRecipe } from './helpers/facts-fixtures.mjs';
+import { factRoom, deviceRecipe,waitingRoom } from './helpers/facts-fixtures.mjs';
 
 const seed = 781045;
 function flower(value = 1) {
@@ -60,6 +60,9 @@ test('模型验收需要三类真实模型成功，离线可解与伪造证明�
   const body=request();const level=await generateRoom(body);
   const model={...level,source:'model',provenance:{...level.provenance,source:'model',model:'synthetic-test'},
     collaboration:['design','rules','asset','publish'].map(stage=>({stage,status:'accepted'}))};
+  assert.equal(smoke.inspectModelLevel(model,{...body,factType:'flower'}).checks.novelty,false);
+  const control=model.room.objects.find(object=>model.room.assets[object.kind]);
+  control.actions[0].when.push(['power','>=',1]);control.actions[0].add={power:-1};
   const result=smoke.inspectModelLevel(model,{...body,factType:'flower'});
   assert.ok(Object.values(result.checks).every(value=>value===true));
   const forged=smoke.inspectModelLevel({...model,solution:[]},{...body,factType:'flower'});
@@ -71,6 +74,17 @@ test('模型验收需要三类真实模型成功，离线可解与伪造证明�
   assert.deepEqual(smoke.summarizeModelChecks(accepted.map(item=>item.factType==='flower'?{...item,source:'offline'}:item)),
     {passed:false,missingTypes:['flower']});
   assert.equal(smoke.summarizeModelChecks(accepted.map(item=>item.factType==='flower'?{...item,checks:{...item.checks,newArt:false}}:item)).passed,false);
+});
+
+test('模型烟测的机制参照先规范化，旧教学题型缺省字段不会使复核器报错',async()=>{
+  const {inspectModelLevel}=await import('../scripts/verify-model.mjs');const origin=factRoom();
+  const current={...makeState(origin),values:{...makeState(origin).values,water:3,power:3}};
+  for(const field of ['water','power']){
+    const body=request(1,captureFact(origin,current,'resource_'+field));const level=await generateRoom(body);
+    const inspected=inspectModelLevel({...level,source:'model'}, {...body,factType:field});
+    assert.equal(inspected.checks.rules,true,field+': '+inspected.errors.join('/'));
+    assert.equal(inspected.checks.novelty,false);
+  }
 });
 
 test('设计反馈指出未使用素材标识，通用模型请求提供可核对的示例地砖',async()=>{
@@ -133,6 +147,33 @@ test('规则差量通过真实 provider 与素材工位后，才成为有新事�
   assert.ok(level.assetProof.some(proof=>proof.mode==='new'));
   assert.ok(replay(level.room,level.solution,flower()).state.won);
   assert.ok(!replay(level.room,level.solution).state.won);
+});
+
+test('未引用字段不能绕过机械去重，也不能让照抄示例成为模型交付',async()=>{
+  const room=buildGenericDraft(request());const extra=structuredClone(room);extra.fields.unused={start:0,max:1};
+  assert.equal(mechanicalSignature(room),mechanicalSignature(extra));
+  const level=await generateRoom(request(),{provider:{async design({example}){
+    const draft=structuredClone(example);draft.room.fields.unused={start:0,max:1};return draft;
+  },async draw(){return deviceRecipe;}}});
+  assert.equal(level.source,'offline');
+});
+
+test('合法最长事实可构造离线后继，完整句不因提示长度限制而丢失',async()=>{
+  const raw=factRoom();const old=raw.memoryFacts[0].statements[1];const sentence='花'.repeat(120);
+  raw.memoryFacts[0].statements[1]=sentence;delete raw.translations.en[old];raw.translations.en[sentence]='A'.repeat(239)+'.';
+  const room=validateRoom(raw);const state={...makeState(room),values:{...makeState(room).values,bloom:1}};
+  const fact=captureFact(room,state,'flower_bloom');
+  const level=await generateRoom({...request(),remembered:fact});
+  assert.equal(level.source,'offline');assertInheritance(level.room,fact);
+  assert.equal(level.room.memoryFacts.find(d=>d.id===fact.definition.id).statements[1],sentence);
+});
+
+test('被验收的原地等待解法确实包含不可用其他动作代替的等待',()=>{
+  const origin=factRoom();const state={...makeState(origin),values:{...makeState(origin).values,water:3}};
+  const fact=captureFact(origin,state,'resource_water');const room=validateRoom(waitingRoom());
+  const level=checkDraft(room,fact,[],{protocolVersion:2,plan:{technique:'generated'}});
+  assert.equal(level.solution.filter(action=>action.type==='wait').length,2);
+  assert.equal(replay(room,level.solution,fact).state.won,true);
 });
 
 test('复制后只改对象与中间字段标识，仍然会被最近关卡去重拒绝', () => {
@@ -285,6 +326,12 @@ test('新版出关与旧版 HTTP 兼容，非法协议与超大输入被明确�
   await once(server, 'listening');
   const base = 'http://127.0.0.1:' + server.address().port;
   const post = data => fetch(base + '/api/next', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify(data)});
+  for(const key of ['__proto__','prototype','constructor']){
+    const poisoned={...request(),metadata:JSON.parse('{"'+key+'":0}'),padding:''};
+    poisoned.padding=' '.repeat(64000-Buffer.byteLength(JSON.stringify(poisoned)));
+    assert.equal(Buffer.byteLength(JSON.stringify(poisoned)),64000);
+    assert.equal((await post(poisoned)).status,400,'Nested '+key+' must be rejected before generation');
+  }
   const result = await post(request());
   assert.equal(result.status, 200);
   assert.ok((await result.json()).factProof.next);

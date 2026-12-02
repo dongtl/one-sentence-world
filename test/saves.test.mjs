@@ -6,7 +6,9 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { greenhouse } from '../app/game/rooms.mjs';
 import { makeState } from '../app/game/engine.mjs';
-import { listMemoryFacts } from '../app/game/facts.mjs';
+import { listMemoryFacts,captureFact } from '../app/game/facts.mjs';
+import {factRoom} from './helpers/facts-fixtures.mjs';
+import {validateRoom} from '../app/game/schema.mjs';
 
 const saveKey = 'one-sentence-world/run/1';
 const backupKey = 'one-sentence-world/backup/0.6';
@@ -128,4 +130,14 @@ test('损坏或未来版本只在内存恢复，不在载入时清除原文', as
   assert.equal(result.warning, '');
   assert.equal(result.needsBackup, false);
   assert.equal(result.run.formatVersion, 2);
+});
+
+test('可选重置历史身份损坏时只忽略历史，保持有效房间可继续加载',async()=>{
+  const {loadSavedRun}=await api();const room=validateRoom(factRoom());const current=makeState(room);
+  const fact=captureFact(room,current,'flower_bloom');fact.subject.kind='lamp';
+  const data={...JSON.parse(fixture('greenhouse')),formatVersion:2,room,current,
+    resetRecord:{roomId:room.id,fact,before:current.values}};
+  const loaded=loadSavedRun(new Storage({[saveKey]:JSON.stringify(data)}),options);
+  assert.equal(loaded.warning,'');assert.equal(loaded.run.room.id,room.id);
+  assert.deepEqual(loaded.run.current,current);assert.equal(loaded.run.resetRecord,null);
 });

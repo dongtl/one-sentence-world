@@ -7,15 +7,16 @@ import {fileURLToPath} from 'node:url';
 import {resolve} from 'node:path';
 import {findSolution,replay} from '../app/game/engine.mjs';
 import {assertInheritance,captureFact} from '../app/game/facts.mjs';
-import {checkDraft} from '../app/game/harness.mjs';
-import {generationPlan,greenhouse} from '../app/game/rooms.mjs';
+import {checkDraft,mechanicalSignature} from '../app/game/harness.mjs';
+import {buildDraft,generationPlan,greenhouse} from '../app/game/rooms.mjs';
+import {buildGenericDraft} from '../app/game/generic-rooms.mjs';
 import {missingEnglish} from '../app/game/i18n.mjs';
 import {validateRoom} from '../app/game/schema.mjs';
 import {modelFromEnvironment} from '../app/server/provider.mjs';
 import {createGameServer} from '../server.mjs';
 
 const TYPES=['water','power','flower'];
-const REQUIRED=['replay','counterfactual','english','identity','rules','next','newArt','stages'];
+const REQUIRED=['replay','counterfactual','english','identity','rules','next','newArt','stages','novelty'];
 
 export function summarizeModelChecks(results) {
   const missingTypes=TYPES.filter(type=>!results.some(result=>result.factType===type&&result.source==='model'&&
@@ -39,6 +40,10 @@ export function inspectModelLevel(level,request) {
     try {
       checked=checkDraft(room,request.remembered,request.recent??[],{protocolVersion:2,
         library:request.library??{},plan:generationPlan(request)});
+      const plan=generationPlan(request);
+      const reference=plan.generic ? buildGenericDraft(request) : buildDraft({...request,
+        remembered:{field:request.remembered.definition.field,value:request.remembered.value},attempt:0});
+      checks.novelty=level.source!=='model'||mechanicalSignature(room)!==mechanicalSignature(validateRoom(reference));
       checks.rules=level.protocolVersion===2;
       checks.next=request.factType!=='flower'||Boolean(checked.factProof.next);
       checks.newArt=request.factType==='power'||checked.assetProof.some(asset=>asset.mode==='new'&&
@@ -54,7 +59,7 @@ export function inspectModelLevel(level,request) {
     attempts:(level.attempts??[]).map(({source,accepted,reason})=>({source,accepted,reason}))};
 }
 
-async function verifyCase(base,body,factType) {
+async function verifyCase(base,body,factType,onArtifact) {
   const started=performance.now();let level;const events=[];
   try {
     const response=await fetch(base+'/api/next',{method:'POST',headers:{'content-type':'application/json',accept:'application/x-ndjson'},
@@ -70,6 +75,7 @@ async function verifyCase(base,body,factType) {
       }
     }
     if(!result)throw new Error('No validated result received');
+    onArtifact?.({request:body,level:result});
     level=inspectModelLevel(result,{...body,factType});
   }catch(error){level={seed:body.seed,factType,source:'error',checks:{},errors:[error.message]}}
   return {...level,rejections:events.filter(event=>event.status==='rejected').map(({stage,attempt,detail,elapsedMs})=>({stage,attempt,detail,elapsedMs})),
@@ -96,16 +102,17 @@ async function main() {
   const server=createGameServer({provider}).listen(0,'127.0.0.1');await once(server,'listening');
   const base='http://127.0.0.1:'+server.address().port;
   console.log('Model: '+provider.modelName+' | 6 requests | max concurrency 2');
-  const results=new Array(cases.length);let cursor=0;
+  const results=new Array(cases.length),artifacts=[];let cursor=0;
   try {
     await Promise.all(Array.from({length:2},async()=>{
       while(cursor<cases.length){const index=cursor++;const {body,factType}=cases[index];
-        results[index]=await verifyCase(base,body,factType);console.log(JSON.stringify(results[index]));}
+        results[index]=await verifyCase(base,body,factType,artifact=>artifacts.push(artifact));console.log(JSON.stringify(results[index]));}
     }));
   }finally{await new Promise(resolve=>server.close(resolve))}
   const summary=summarizeModelChecks(results);
   await mkdir('work',{recursive:true});
   await writeFile('work/model-checks-v070.json',JSON.stringify({model:provider.modelName,results,designAttempts,...summary},null,2)+'\n');
+  await writeFile('work/model-artifacts-v070.json',JSON.stringify(artifacts,null,2)+'\n');
   console.log(JSON.stringify(summary));
   if(!summary.passed)process.exitCode=1;
 }

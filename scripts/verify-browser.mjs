@@ -10,7 +10,10 @@ import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
 import {setTimeout as delay} from 'node:timers/promises';
 import {createGameServer} from '../server.mjs';
-import {findSolution} from '../app/game/engine.mjs';
+import {findSolution,makeState} from '../app/game/engine.mjs';
+import {captureFact} from '../app/game/facts.mjs';
+import {validateRoom} from '../app/game/schema.mjs';
+import {factRoom,waitingRoom} from '../test/helpers/facts-fixtures.mjs';
 import {greenhouse} from '../app/game/rooms.mjs';
 import {missingEnglish} from '../app/game/i18n.mjs';
 
@@ -54,9 +57,11 @@ try {
   const choose=async id=>{await click('[data-fact="'+id+'"]');await poll(()=>evaluate('document.querySelector("#memory-dialog").open'),'Fact preview did not open')};
   const setLanguage=async locale=>{await evaluate('document.querySelector("#language").value='+JSON.stringify(locale)+';document.querySelector("#language").dispatchEvent(new Event("change"))')};
   const capture=async name=>{const shot=await command('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});await writeFile(join(output,name),Buffer.from(shot.data,'base64'))};
+  let waitCount=0;
   const play=async(room,fact)=>{for(const action of findSolution(room,fact,{withRestore:room.technique==='greenhouse'}).actions){
     if(action.type==='move')await key(action.dx===1?'ArrowRight':action.dx===-1?'ArrowLeft':action.dy===1?'ArrowDown':'ArrowUp');
     else if(action.type==='interact'){await evaluate('document.querySelectorAll("#map-markers .map-marker")['+room.objects.findIndex(o=>o.id===action.id)+'].click()');await click('#inspection-action')}
+    else if(action.type==='wait'){if(waitCount++===0)await key('.');else await click('#wait-turn')}
     else {await evaluate('document.querySelector("#memory-phrase").value="水箱是满的";document.querySelector("#memory-form").requestSubmit()');
       await poll(()=>evaluate('document.querySelector("#memory-dialog").open'),'Reset preview absent');await confirm()}
   }};
@@ -114,8 +119,25 @@ try {
   await poll(()=>evaluate('document.querySelector("#room-title").textContent==="Migration fixture"'),'Legacy translation did not finish');
   assert.equal(await evaluate('localStorage.getItem("one-sentence-world/run/1")'),legacyRaw,'Loading/auto translation must not migrate-write the original save');
   assert.equal(await evaluate('localStorage.getItem("one-sentence-world/backup/0.6")'),null);
+  async function loadSynthetic(room,current,startFact=null){
+    const data={formatVersion:2,index:2,seed:781045,room,current,startFact,entryPhrase:'',latestPhrase:'',recent:[],verification:null,
+      assetLibrary:room.assets??{},greenhouseExit:null,resetRecord:null};
+    await evaluate('localStorage.setItem("one-sentence-world/run/1",'+JSON.stringify(JSON.stringify(data))+')');
+    await command('Page.reload');await ready();
+  }
+  const ambiguous=factRoom();
+  ambiguous.translations.en[ambiguous.memoryFacts[0].statements[1]]='The seedling bloomed.';
+  ambiguous.translations.en[ambiguous.memoryFacts[1].statements[1]]='The seedling bloomed.';
+  const ambiguousRoom=validateRoom(ambiguous);const initial=makeState(ambiguousRoom);
+  await loadSynthetic(ambiguousRoom,{...initial,values:{...initial.values,bloom:1,other_bloom:1,power:0}});
+  for(const id of ['flower_bloom','other_bloom']){
+    await choose(id);await confirm();assert.equal((await saved()).resetRecord.fact.definition.id,id,'Direct choice must preserve its id');
+  }
+  const timedRoom=validateRoom(waitingRoom());const fullWater=captureFact(greenhouse,JSON.parse(wonRaw).current,'resource_water');
+  await loadSynthetic(timedRoom,makeState(timedRoom,fullWater),fullWater);
+  await play(timedRoom,fullWater);assert.equal((await saved()).current.won,true,'Validated waiting solution must be playable');
   assert.deepEqual(errors,[]);
-  console.log('PASS | owned headless browser: tutorial, three choices, cancel, checkpoint return, binary carry, disconnect fallback, refresh, zh/en at 1440/390/320');
+  console.log('PASS | owned headless browser: tutorial, three choices, cancel, checkpoint return, binary carry, disconnect fallback, refresh, wait key/button, direct IDs with ambiguous English, no migration write on load, zh/en at 1440/390/320');
   console.log('Screenshots: '+output);
 } finally {
   socket?.close();if(browser){browser.kill();await Promise.race([once(browser,'exit').catch(()=>{}),delay(3000)])}

@@ -131,3 +131,9 @@ test('装置重置记录包含实际发生前的状态，可验证后随存档�
   assert.deepEqual(readResetRecord(room,structuredClone(record)),record);
   assert.equal(readResetRecord(room,{...record,before:{...record.before,bloom:0}}),null);
 });
+
+test('保留 v2 空电量的预览明确引导先恢复电池',()=>{
+  const state={...makeState(greenhouse),values:{water:3,power:0,bloom:0}};
+  const fact=captureFact(greenhouse,state,'resource_power');
+  assert.match(resetConsequence(greenhouse,state,fact),/恢复电池/u);
+});

@@ -3,7 +3,7 @@
 
 import { isBeside, makeState, restoreFact, testConditions } from '../game/engine.mjs';
 import { CARRY_FIELDS, validateCarriedFact } from '../game/schema.mjs';
-import {bindFact} from '../game/facts.mjs';
+import {bindFact,assertInheritance} from '../game/facts.mjs';
 import {translate} from '../game/i18n.mjs';
 
 export const EXIT_MARKER = ':exit';
@@ -160,7 +160,7 @@ export function resetConsequence(room, state, fact, completed = false) {
     return completed ? '水留下了，重置恢复了电。现在两个条件同时成立，可以点灯了。' :
       '确认后，水位会保留，电量会恢复到满电。两项条件同时成立，就可以点灯。';
   }
-  if (fact.field === 'power' && power === 0) {
+  if ((fact.definition?.field ?? fact.field) === 'power' && power === 0) {
     return '这句话成立，但保留的是空电量。重置后仍然没电，还要先恢复电池。';
   }
   return '重置后水箱还没满，需要先灌水。每次只能保留一项，其余状态恢复到本关起点。';
@@ -171,7 +171,7 @@ export function readResetRecord(room, candidate) {
   try {
     const fact = validateCarriedFact(candidate.fact);
     if (fact.version !== 2 && room.technique !== 'greenhouse') return null;
-    const field = fact.version === 2 ? bindFact(room,fact).field : fact.field;
+    const field = fact.version === 2 ? assertInheritance(room,fact).field : fact.field;
     const before = {};
     for (const [key, definition] of Object.entries(fact.version === 2 ? room.fields : CARRY_FIELDS)) {
       const value = candidate.before?.[key];

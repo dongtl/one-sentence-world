@@ -31,3 +31,17 @@ test('自定义装置沿用同一份配方，在跨关后的同一事实值下�
   const inherited=level.room.objects.find(object=>object.id===original.id);
   assert.deepEqual(strokes(room,original,state.values),strokes(level.room,inherited,makeState(level.room,fact).values));
 });
+
+test('水箱和水源的二值显示各读自己的绑定，自定义显示条件不能与显式绑定矛盾',async()=>{
+  const {validateRoom}=await import('../app/game/schema.mjs');
+  for(const kind of ['tank','source']){
+    const raw=factRoom();raw.objects[0].kind=kind;raw.objects[1].kind=kind;
+    const room=validateRoom(raw);const values={...makeState(room).values,bloom:1,other_bloom:0};
+    assert.notDeepEqual(strokes(room,room.objects[0],values),strokes(room,room.objects[1],values),kind);
+  }
+  const level=await generateRoom({protocolVersion:2,index:1,seed:781045,
+    remembered:captureFact(factRoom(),{...makeState(factRoom()),values:{...makeState(factRoom()).values,bloom:1}},'flower_bloom')});
+  const bad=structuredClone(level.room);bad.fields.unrelated={start:0,max:1};
+  bad.objects.find(object=>bad.assets[object.kind]).stateField='unrelated';
+  assert.throws(()=>validateRoom(bad),/显示|绑定/u);
+});

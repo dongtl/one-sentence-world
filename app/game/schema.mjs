@@ -249,6 +249,8 @@ function normalizeRoom(input, library, briefs) {
     }
     if (recipe) {
       const visualWhen = conditions(object.visualWhen, '装置启动样式');
+      requireRule(!normalized.stateField || JSON.stringify(visualWhen) === JSON.stringify([[normalized.stateField,'=',1]]),
+        '自定义装置的显示条件必须与显式状态绑定一致');
       requireRule(visualWhen.length > 0 && (actions.length > 0 || normalized.stateField),
         '自定义装置需要操作或可查看的状态绑定，以及启动样式条件');
       assets[object.kind] = recipe;

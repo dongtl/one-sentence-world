@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (c) 2026 Dong.
 
-import { findSolution, makeState, replay, terrainAt, testConditions } from './engine.mjs';
+import { findSolution, makeState, replay, terrainAt, testConditions,objectVisualActive } from './engine.mjs';
 import { generateWithTeam } from './generation-team.mjs';
 import { buildDraft, generationPlan } from './rooms.mjs';
 import { buildGenericDraft, namespaceNewFacts } from './generic-rooms.mjs';
@@ -23,7 +23,6 @@ export function mechanicalSignature(room) {
   const goal = conditions(room.exit.when);
   const water = conditions(room.water);
   const timers = room.timers.map(field).sort();
-  for (const id of Object.keys(room.fields)) field(id);
   const fields = [...aliases].filter(([id]) => Object.hasOwn(room.fields, id))
     .map(([id, alias]) => [alias, room.fields[id].start, room.fields[id].max]);
   return JSON.stringify({
@@ -101,7 +100,7 @@ function inspectSolution(room, actions, fact, library) {
   let before = makeState(room, fact);
   if (fact.version === 2 && fact.subject?.recipe) {
     const object = devices.get(fact.definition.objectId);
-    const active = testConditions(object.visualWhen, before.values);
+    const active = objectVisualActive(object, before.values);
     assetProof.set(object.kind, {kind: object.kind, label: object.label, step: 0, mode: 'carried',
       wasActive: active, active, opensCrossing: false});
   }
@@ -119,8 +118,8 @@ function inspectSolution(room, actions, fact, library) {
         }
       }
       if (Object.hasOwn(room.assets, object.kind)) {
-        const wasActive = testConditions(object.visualWhen, before.values);
-        const active = testConditions(object.visualWhen, state.values);
+        const wasActive = objectVisualActive(object, before.values);
+        const active = objectVisualActive(object, state.values);
         const opensCrossing = active && room.assets[object.kind].role === 'bridge' && room.water?.length > 0 &&
           !testConditions(room.water, before.values) && testConditions(room.water, state.values);
         const earlier = assetProof.get(object.kind);

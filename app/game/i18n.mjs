@@ -9,6 +9,13 @@ export function languageFor(preference) {
 }
 
 const english = new Map(Object.entries({
+  '这句话还不成立，请选择真实状态': 'That fact is not true. Choose a current true state.',
+  '每次只保留一条明确的事实': 'Keep only one clearly stated fact at a time.',
+  '请说明一条明确的当前状态': 'Describe one definite current state.',
+  '请从候选中选择，或只描述一条当前状态': 'Choose a suggested fact, or describe one current state.',
+  '请写一句 120 字以内的事实': 'Write one fact within 120 characters.',
+  '请求包含不支持的原型键': 'The request contains an unsupported prototype key.',
+  '自定义装置的显示条件必须与显式状态绑定一致': 'Custom appearance conditions must match the explicit state binding.',
   '从候选中保留一条当前真实的资源或装置状态。温室通关后可带走开花的幼苗，后续新事实替换旧事实。': 'Keep one currently true resource or device state. After the greenhouse, you can carry the blooming seedling. Each new fact replaces the old one.',
   '事实接力间': 'Fact relay room',
   '未启动': 'Inactive',

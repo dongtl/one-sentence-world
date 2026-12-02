@@ -465,6 +465,7 @@ function render() {
     (current.won ? '预览下一关的记忆' : '预览保留后的世界'));
   submit.disabled = busy;
   element('restart-room').disabled = busy;
+  element('wait-turn').disabled = busy || current.won;
   element('new-game').disabled = busy;
   const rewind = element('greenhouse-replay');
   rewind.hidden = index !== 1 || !run.greenhouseExit;
@@ -502,7 +503,7 @@ function renderMemoryChoices() {
         if (awaitingInput()) return;
         const current = captureFact(run.room,run.current,id);
         phraseField.value = factSentence(current,language,run.room);
-        void prepareMemory(phraseField.value);
+        void prepareMemory(phraseField.value,current);
       });
     }
     button.disabled = busy;
@@ -779,14 +780,14 @@ async function nextStage(record) {
   persist();
 }
 
-async function prepareMemory(phrase) {
+async function prepareMemory(phrase, captured) {
   if (awaitingInput()) return;
   clearError();
   busy = true;
   render();
   let record;
   try {
-    record = { phrase, fact: await readPhrase(phrase) };
+    record = { phrase, fact: captured ?? await readPhrase(phrase) };
   } catch (error) {
     memoryPanel.open = true;
     showError(error.message || '这句话还没有核对通过');
@@ -860,6 +861,7 @@ for (const button of document.querySelectorAll('[data-preview-fact]')) {
 }
 
 canvas.addEventListener('click', routeClick);
+element('wait-turn').addEventListener('click',()=>act({type:'wait'}));
 missionButton.addEventListener('click', () => {
   selected = null;
   performAction(missionAction);
@@ -932,6 +934,9 @@ window.addEventListener('keydown', event => {
     event.preventDefault();
     const [dx, dy] = arrows[key];
     act({ type: 'move', dx, dy });
+  } else if (key === '.') {
+    event.preventDefault();
+    act({type:'wait'});
   } else if (key === 'e') {
     event.preventDefault();
     operateNearby();

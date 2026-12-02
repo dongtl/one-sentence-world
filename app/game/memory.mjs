@@ -56,11 +56,14 @@ export function readRoomMemory(phrase, room, state) {
   const key = sentenceKey(phrase);
   const definitions = listMemoryFacts(room, state).map(token => token.definition);
   const matches = [];
+  const statements = [];
   for (const definition of definitions) {
     for (let value = 0; value <= definition.max; value++) {
       const candidate = captureFact(room, state, definition.id);
       candidate.value = value;
-      if ([factSentence(candidate), factSentence(candidate, 'en', room)].some(text => sentenceKey(text) === key)) {
+      const keys = [factSentence(candidate), factSentence(candidate, 'en', room)].map(sentenceKey);
+      statements.push(...keys);
+      if (keys.includes(key)) {
         matches.push({ definition, value });
       }
     }
@@ -69,6 +72,9 @@ export function readRoomMemory(phrase, room, state) {
     const { definition, value } = matches[0];
     if (state.values[definition.field] !== value) throw memoryError('FACT_FALSE', '这句话还不成立，请选择真实状态');
     return captureFact(room, state, definition.id);
+  }
+  if (/不是|并非|如果|假如|要是|希望|曾经|以前|未满|不满|或者|或是|也许|可能|\b(?:if|unless|wish|used to|was|were|maybe|perhaps|not|isn['’]?t)\b/i.test(phrase)) {
+    throw memoryError('FACT_AMBIGUOUS', '请说明一条明确的当前状态');
   }
   const deviceAndResource = /[,，;；]/.test(phrase) && (WATER.test(phrase) || POWER.test(phrase)) &&
     definitions.some(definition => {
@@ -80,12 +86,14 @@ export function readRoomMemory(phrase, room, state) {
       const label = room.objects.find(object => object.id === definition.objectId)?.label;
       return (prefix.length > 1 && key.includes(prefix)) || (label && key.includes(sentenceKey(label)));
     });
-  if (matches.length > 1 || deviceAndResource || /而且|并且|同时|\b(?:and|or)\b/i.test(phrase) || definitions.some(definition =>
-    definition.statements.some(statement => key.includes(sentenceKey(statement))))) {
+  if (matches.length > 1 || deviceAndResource || /而且|并且|同时|\b(?:and|or)\b/i.test(phrase) ||
+      statements.some(statement => key.includes(statement))) {
     throw memoryError('FACT_MULTIPLE', '每次只保留一条明确的事实');
   }
-  if (/或者|或是|也许|可能|不满|\b(?:maybe|perhaps|not full)\b/i.test(phrase)) {
-    throw memoryError('FACT_AMBIGUOUS', '请说明一条明确的当前状态');
+  const chineseAlias = /^(?:水箱(?:是满的|满了|灌满了|没有水|没水|是空的|空了|有水|还有水|(?:有|还有|剩余|剩下|还剩)[0-3零一两二三](?:格水|单位水))|电池(?:是满的|充满了|没有电|没电|是空的|空了|有电|还有电|(?:有|还有|剩余|剩下|还剩)[0-3零一两二三](?:格电|格电量|单位电量)))$/u;
+  const englishAlias = /^(?:the\s+)?(?:water\s+tank|tank|battery)\s+(?:is\s+(?:full|empty)|has\s+(?:(?:[0-3]|zero|one|two|three)\s+(?:units?\s+of\s+(?:water|charge|power)|charges?)|(?:water|power|charge)))$/i;
+  if (!chineseAlias.test(key.replace(/\s+/gu,'')) && !englishAlias.test(key)) {
+    throw memoryError('FACT_UNSUPPORTED','请从候选中选择，或只描述一条当前状态');
   }
   try {
     const legacy = readLocalMemory(phrase, state.values);

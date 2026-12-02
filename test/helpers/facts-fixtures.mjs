@@ -42,3 +42,22 @@ export const deviceRecipe = {
   role: 'control', idle: [['rect', 10, 10, 20, 20, 'steel']],
   active: [['rect', 10, 10, 20, 20, 'lime']]
 };
+
+export function waitingRoom() {
+  return {schemaVersion:2,id:'waiting_chamber',technique:'generated',title:'计时等待间',intro:'启动计时器，等两回合后解锁。',
+    grid:['#####','~..##','..###','#####'],start:[1,1],
+    exit:{at:[0,2],when:[['unlocked','=',1]],hint:'计时结束后解锁门闩。'},
+    fields:{water:{start:0,max:3},power:{start:3,max:3},clock:{start:0,max:2},signal:{start:0,max:1},unlocked:{start:0,max:1}},
+    timers:['clock'],water:[['unlocked','=',1]],assets:{waiting_device:deviceRecipe},
+    objects:[{id:'timer',kind:'waiting_device',at:[1,2],label:'计时器',hint:'满水时启动，原地等两回合。',stateField:'signal',visualWhen:[['signal','=',1]],
+      actions:[{when:[['water','=',3],['signal','=',0]],set:{clock:2,signal:1},text:'计时已启动。'}]},
+    {id:'latch',kind:'lock',at:[2,1],label:'门闩',hint:'计时归零后解锁。',stateField:'unlocked',
+      actions:[{when:[['signal','=',1],['clock','=',0],['unlocked','=',0]],set:{unlocked:1},text:'门闩已经解锁。'}]}],
+    memoryFacts:[{id:'waiting_unlocked',subjectId:'waiting_latch',property:'unlocked',field:'unlocked',objectId:'latch',type:'boolean',max:1,
+      label:'门闩状态',statements:['门闩尚未解锁','门闩已经解锁']}],translations:{en:{
+      '计时等待间':'Waiting chamber','启动计时器，等两回合后解锁。':'Start the timer, wait two turns, then unlock the latch.',
+      '计时结束后解锁门闩。':'Unlock the latch after the countdown.','计时器':'Timer','满水时启动，原地等两回合。':'Start with full water, then wait two turns.',
+      '计时已启动。':'Timer started.','门闩':'Latch','计时归零后解锁。':'Unlock after the timer reaches zero.',
+      '门闩状态':'Latch state','门闩尚未解锁':'The latch is locked.','门闩已经解锁':'The latch is unlocked.',
+      '门闩已经解锁。':'The latch is unlocked.'}}};
+}

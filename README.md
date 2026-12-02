@@ -89,6 +89,7 @@ Use the language selector in the header to switch between English and Chinese at
 | --- | --- | --- |
 | Move to a floor tile | Click the tile to follow an available path | Tap the tile to follow an available path |
 | Move one tile | WASD or arrow keys | On-screen direction buttons below the map |
+| Wait one turn | Press `.` or click “Wait one turn” | Tap “Wait one turn” below the map |
 | Inspect a device | Click it to read its name, purpose, and requirements | Tap it to read its name, purpose, and requirements |
 | Walk to or operate a device | Use the text button in its details; E also operates a nearby device | Use the text button in its details |
 | Follow the next objective | Read the current objective and use its action button | Read the current objective and use its action button |
@@ -191,7 +192,7 @@ Keep these save rules in mind:
 
 The main key stays `one-sentence-world/run/1`; new saves contain `formatVersion: 2`. Loading legacy data does not erase it. Only the structurally known original greenhouse gains the new seedling identity; a saved model room is never guessed to contain that seedling merely because it has a field named `bloom`.
 
-Before the first migrated save is written, the exact original text is copied to `one-sentence-world/backup/0.6`. Later saves retain that backup. A different existing backup, a storage/quota error, or another tab changing the main save blocks the write and shows a warning. Malformed data starts a temporary in-memory game while retaining its text. A newer unsupported save version is never overwritten.
+Before the first migrated save is written, the exact original text is copied to `one-sentence-world/backup/0.6`. Later saves retain that backup. A different existing backup, a storage/quota error, or a detected main-save change from another tab blocks the write and shows a warning. This is an optimistic check, not an atomic transaction across browser processes: keep one active game tab per origin. Truly simultaneous writes can still overwrite newer progress. Malformed data starts a temporary in-memory game while retaining its text. A newer unsupported save version is never overwritten.
 
 If saving is blocked, keep the page open and use **Export run** and **Export old backup** in the warning. Keep both files before making changes. On desktop Chromium browsers, DevTools → Application → Local storage → the original game origin shows the two keys. After exporting both, an experienced user can restore a chosen file's complete JSON text into the main key and reload. Restoring old data uses the same migration protection; if a different backup conflicts, preserve it externally before removing only that conflicting backup entry. Do not clear all website data as a recovery step. Exported saves contain game state and generated content, so review them before sharing.
 

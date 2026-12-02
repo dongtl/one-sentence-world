@@ -37,6 +37,14 @@ async function jsonFrom(request) {
   }
   const input = JSON.parse(Buffer.concat(chunks).toString('utf8'));
   if (input === null || Array.isArray(input) || typeof input !== 'object') throw new Error('请求格式错误');
+  const pending = [input];
+  while (pending.length) {
+    const value = pending.pop();
+    if (value && typeof value === 'object') for (const [key,child] of Object.entries(value)) {
+      if (['__proto__','prototype','constructor'].includes(key)) throw new Error('请求包含不支持的原型键');
+      if (child && typeof child === 'object') pending.push(child);
+    }
+  }
   return input;
 }
 

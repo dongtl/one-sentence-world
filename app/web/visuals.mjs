@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (c) 2026 Dong.
 
-import { testConditions } from '../game/engine.mjs';
+import { testConditions,objectVisualActive } from '../game/engine.mjs';
 import { ASSET_PALETTE } from '../game/schema.mjs';
 
 const cell = 60;
@@ -51,10 +51,10 @@ export function paintDevice(ctx, room, object, values) {
   const bound = object.stateField ? values[object.stateField] : undefined;
   const recipe = room.assets?.[object.kind];
   if (recipe) {
-    drawRecipe(ctx, recipe, bound === undefined ? testConditions(object.visualWhen, values) : bound === 1);
+    drawRecipe(ctx, recipe, objectVisualActive(object,values));
     return;
   }
-  const projected = bound === undefined ? values : {...values, bloom: bound, route: bound, power: bound,deviceState:bound};
+  const projected = bound === undefined ? values : {...values, bloom: bound, route: bound, water:bound*3,power:bound*3,deviceState:bound};
   device(ctx, object, projected);
 }
 
@@ -63,7 +63,7 @@ function device(ctx, object, values) {
   switch (object.kind) {
     case 'tank':
     case 'source': {
-      const amount = object.kind === 'source' ? 3 : values.water;
+      const amount = object.kind === 'source' && values.deviceState === undefined ? 3 : values.water;
       box(ctx, 12, 8, 36, 42, 7, '#508982', '#a1c9aa');
       box(ctx, 16, 15, 28, 29, 5, '#1e4947');
       if (amount > 0) {
