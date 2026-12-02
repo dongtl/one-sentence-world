@@ -1,7 +1,23 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (c) 2026 Dong.
 
-import { validateRoom } from './schema.mjs';
+import { validateRoom, validateCarriedFact } from './schema.mjs';
+
+export function generationPlan({ protocolVersion = 1, index, remembered, library = {} }) {
+  if (![1, 2].includes(protocolVersion)) throw new Error('不支持这个生成协议版本');
+  const fact = validateCarriedFact(remembered);
+  if (protocolVersion === 1) {
+    if (fact.version === 2) throw new Error('装置事实需要使用新版生成协议');
+    const plan = draftPlan(index, fact, library);
+    return { ...plan, generic: false, requireNewAsset: plan.assetMode === 'new' };
+  }
+  if (fact.version !== 2) throw new Error('新版协议需要完整的事实定义');
+  if (index === 1 && fact.definition.type === 'resource' && fact.value === 3) {
+    const plan = draftPlan(index, {field: fact.definition.field, value: fact.value}, library);
+    return { ...plan, generic: false, requireNewAsset: plan.assetMode === 'new' };
+  }
+  return { technique: 'generated', assetMode: null, generic: true, requireNewAsset: index === 1 };
+}
 
 const BASE = [
   '#########',
@@ -54,6 +70,7 @@ function change(conditions, set, text, add = {}) {
 }
 
 export const greenhouse = validateRoom({
+  schemaVersion: 2,
   id: 'greenhouse', technique: 'greenhouse', title: '最后一株幼苗',
   intro: '用水泵灌满水箱。电量耗尽后，用一句话保住水位，再点亮育苗灯。',
   grid: [
@@ -79,8 +96,13 @@ export const greenhouse = validateRoom({
       change(when(['water', '=', 3], ['power', '>=', 1], ['bloom', '=', 0]), { bloom: 1 },
         '育苗灯亮了。花已经打开，前往出口。')
     ]),
-    prop('flower', 'plant', [6, 4], '幼苗', '同时得到水和光时会开花。')
-  ]
+    { ...prop('flower', 'plant', [6, 4], '幼苗', '同时得到水和光时会开花。'), stateField: 'bloom' }
+  ],
+  memoryFacts: [{
+    id: 'greenhouse_bloom', subjectId: 'last_seedling', property: 'blooming', field: 'bloom',
+    objectId: 'flower', type: 'boolean', max: 1, label: '幼苗开花状态',
+    statements: ['这株幼苗还没开花', '这株幼苗已经开花']
+  }]
 });
 
 function randomizer(seed) {

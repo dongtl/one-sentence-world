@@ -9,6 +9,9 @@ export function languageFor(preference) {
 }
 
 const english = new Map(Object.entries({
+  '幼苗开花状态': 'Seedling bloom',
+  '这株幼苗还没开花': 'This seedling has not bloomed.',
+  '这株幼苗已经开花': 'This seedling is blooming.',
   '世界只存一句话': 'One Sentence World',
   '新游戏': 'New game',
   '开始新游戏': 'Start new game',

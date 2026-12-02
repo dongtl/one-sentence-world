@@ -7,6 +7,8 @@ import { checkDraft, generateRoom } from '../app/game/harness.mjs';
 import { readLocalMemory } from '../app/game/memory.mjs';
 import { buildDraft, greenhouse } from '../app/game/rooms.mjs';
 import { mergeAssetLibrary } from '../app/game/schema.mjs';
+import { captureFact, listMemoryFacts, factSentence } from '../app/game/facts.mjs';
+import { buildGenericDraft } from '../app/game/generic-rooms.mjs';
 
 const seed = 781045;
 const greenhousePlain = findSolution(greenhouse);
@@ -73,3 +75,22 @@ noEffect.exit.when = [];
 assert.throws(() => checkDraft(noEffect, saved), /同一条解法/);
 assert.equal(makeState(greenhouse).values.water, 0);
 console.log('PASS | greenhouse restore, branches, recipe reuse, generated rooms, counterfactual, repair feedback loop');
+
+let remembered = captureFact(greenhouse, replay(greenhouse, firstSolution.actions).state, 'greenhouse_bloom');
+let factLibrary = {};
+for (let index = 1; index <= 2; index++) {
+  const room = buildGenericDraft({index, seed, remembered, library: factLibrary});
+  const solved = findSolution(room, remembered);
+  assert.equal(solved.status, 'solved');
+  const won = replay(room, solved.actions, remembered).state;
+  assert.equal(won.won, true);
+  assert.equal(findSolution(room).status, 'unsolved');
+  assert.ok(new Set(solved.actions.filter(action => action.type === 'interact').map(action => action.id)).size >= 2);
+  const next = listMemoryFacts(room, won).find(fact => fact.definition.type === 'boolean' &&
+    fact.definition.id !== remembered.definition.id);
+  assert.ok(next);
+  console.log('内核离线验证 · 「' + factSentence(remembered) + '」 → ' + room.title + ' → 「' + factSentence(next) + '」');
+  factLibrary = mergeAssetLibrary(factLibrary, room.assets);
+  remembered = next;
+}
+console.log('PASS | two device-fact hops, same-object inheritance, fresh outgoing facts, no-memory failure');
