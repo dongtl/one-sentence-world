@@ -35,8 +35,16 @@
       <p id="world-rule" class="world-rule" hidden data-i18n="每次重置，可以保留一条已经成立的事实。其余状态回到本关起点。">每次重置，可以保留一条已经成立的事实。其余状态回到本关起点。</p>
       <p id="inherited" class="inherited" hidden></p>
       <p id="carry-explanation" class="carry-explanation" hidden></p>
+      <p id="generation-source" class="muted"></p>
       <p id="translation-status" class="translation-status" role="status" hidden></p>
       <button id="translation-retry" class="text-button" type="button" data-i18n="重试翻译" hidden>重试翻译</button>
+    </section>
+    <section id="save-warning" class="save-warning" role="status" hidden>
+      <p id="save-warning-message"></p>
+      <div class="save-actions">
+        <button id="export-save" class="quiet" type="button" data-i18n="导出主存档">导出主存档</button>
+        <button id="export-backup" class="quiet" type="button" data-i18n="导出旧备份">导出旧备份</button>
+      </div>
     </section>
 
     <div class="layout">
@@ -121,8 +129,6 @@
           <p id="autosave-status" class="autosave-status"></p>
           <form id="memory-form">
             <div id="memory-choices" class="suggestions" aria-label="选择当前事实" data-i18n-aria="选择当前事实">
-              <button type="button" data-fact="water" data-i18n="记住水位">记住水位</button>
-              <button type="button" data-fact="power" data-i18n="记住电量">记住电量</button>
             </div>
             <label class="sr-only" for="memory-phrase" data-i18n="写下一条真实事实">写下一条真实事实</label>
             <textarea id="memory-phrase" rows="2" maxlength="120" autocomplete="off"
@@ -158,6 +164,8 @@
     <form method="dialog">
       <h2 id="preview-title" data-i18n="预览保留后的世界">预览保留后的世界</h2>
       <p id="preview-phrase" class="preview-phrase"></p>
+      <p id="preview-source" class="muted"></p>
+      <p id="preview-identity" class="muted" hidden></p>
       <section id="preview-comparison" class="preview-comparison" aria-labelledby="preview-comparison-title" hidden>
         <h3 id="preview-comparison-title" data-i18n="比较两种选择">比较两种选择</h3>
         <p class="muted" data-i18n="预览不会改变世界，确认后才会重置。">预览不会改变世界，确认后才会重置。</p>

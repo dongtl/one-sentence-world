@@ -30,6 +30,7 @@ const BASE = [
 ];
 const FROST_GRID = [...BASE.slice(0, 3), '#..~~~..#', ...BASE.slice(4)];
 export const ROOM_NAMES = {
+  generated: '事实接力间',
   greenhouse: '温室',
   circuit: '配电室',
   pressure: '回流泵站',

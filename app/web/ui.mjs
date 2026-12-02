@@ -1,16 +1,18 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (c) 2026 Dong.
 
-import { advance, isBeside, makeState, replay, restoreFact, testConditions, terrainAt } from '../game/engine.mjs';
+import { advance, isBeside, makeState, restoreFact, testConditions } from '../game/engine.mjs';
 import { generateRoom } from '../game/harness.mjs';
-import { readLocalMemory, verifyPhraseFact } from '../game/memory.mjs';
+import { readRoomMemory } from '../game/memory.mjs';
+import { assertInheritance, captureFact, factSentence, listMemoryFacts, normalizeMemoryDefinitions } from '../game/facts.mjs';
 import { LANGUAGE_KEY, languageFor, memorySentence, missingEnglish, translate } from '../game/i18n.mjs';
-import { draftPlan, greenhouse, openingBranch, ROOM_NAMES } from '../game/rooms.mjs';
-import { factLabel, mergeAssetLibrary, validateAssetLibrary, validateCarriedFact, validateRoom } from '../game/schema.mjs';
-import { EXIT_MARKER, inspectMarker, missionFor, previewChanges, readResetRecord, resetConsequence } from './presentation.mjs';
+import { greenhouse, openingBranch, ROOM_NAMES } from '../game/rooms.mjs';
+import { factLabel, validateCarriedFact, validateRoom } from '../game/schema.mjs';
+import { EXIT_MARKER, factImpactText, inspectMarker, missionFor, previewFactChange, readResetRecord, resetConsequence } from './presentation.mjs';
 import { paintBoard } from './visuals.mjs';
+import { advanceRun } from './progression.mjs';
+import { BACKUP_KEY, SAVE_KEY, loadSavedRun, persistSavedRun } from './saves.mjs';
 
-const SAVE_KEY = 'one-sentence-world/run/1';
 const element = id => document.getElementById(id);
 const canvas = element('board');
 const boardWrap = element('board-wrap');
@@ -28,7 +30,7 @@ const submit = element('memory-submit');
 const memoryError = element('memory-error');
 const generationProgress = element('generation-progress');
 const languagePicker = element('language');
-const facts = document.querySelectorAll('[data-fact]');
+let facts = [];
 const stageNames = { design: '关卡设计', rules: 'Harness 验关', asset: '素材绘制',
   publish: '交付关卡', fallback: '内置接手' };
 const stageStatuses = { running: '开始', accepted: '通过', rejected: '退回', reused: '复用' };
@@ -39,71 +41,21 @@ const arrows = {
 const walkSteps = [arrows.arrowup, arrows.arrowdown, arrows.arrowleft, arrows.arrowright];
 
 function freshRun() {
-  return { index: 0, seed: crypto.getRandomValues(new Uint32Array(1))[0], room: greenhouse,
+  return { formatVersion: 2, index: 0, seed: crypto.getRandomValues(new Uint32Array(1))[0], room: greenhouse,
     current: makeState(greenhouse), startFact: null, entryPhrase: '', latestPhrase: '',
     recent: [], verification: null, assetLibrary: {}, greenhouseExit: null, resetRecord: null };
 }
 
-function readState(room, state) {
-  if (!Number.isInteger(state?.x) || !Number.isInteger(state?.y) ||
-      terrainAt(room, state.x, state.y) === '#' ||
-      !Number.isInteger(state.turn) || state.turn < 0 || typeof state.won !== 'boolean') return null;
-  const values = {};
-  for (const [field, definition] of Object.entries(room.fields)) {
-    const value = state.values?.[field];
-    if (!Number.isInteger(value) || value < 0 || value > definition.max) return null;
-    values[field] = value;
-  }
-  return { x: state.x, y: state.y, turn: state.turn, won: state.won, values };
-}
-
-function readCheckpoint(checkpoint) {
-  const state = readState(greenhouse, checkpoint?.state);
-  if (!state?.won || state.x !== greenhouse.exit.at[0] || state.y !== greenhouse.exit.at[1] ||
-      !testConditions(greenhouse.exit.when, state.values)) return null;
-  return { state, phrase: typeof checkpoint.phrase === 'string' ? checkpoint.phrase.slice(0, 120) : '',
-    resetRecord: readResetRecord(greenhouse, checkpoint.resetRecord) };
-}
-
-function readLibrary(raw, room) {
-  let previous = {};
-  try { previous = validateAssetLibrary(raw ?? {}); } catch { /* Current room still has its own validated recipes. */ }
-  return mergeAssetLibrary(previous, room.assets);
-}
-
-function loadRun() {
-  try {
-    const data = JSON.parse(localStorage.getItem(SAVE_KEY));
-    if (data == null || !Number.isInteger(data.seed) || data.seed < 0 || data.seed > 0xffffffff ||
-      !Number.isInteger(data.index) || data.index < 0 || data.index > 1000000) return freshRun();
-    const room = validateRoom(data.room);
-    data.current = readState(room, data.current);
-    if (!data.current) return freshRun();
-    data.room = room;
-    data.resetRecord = readResetRecord(room, data.resetRecord);
-    data.assetLibrary = readLibrary(data.assetLibrary, room);
-    data.greenhouseExit = data.index === 1 ? readCheckpoint(data.greenhouseExit) : null;
-    data.startFact = data.startFact ? validateCarriedFact(data.startFact) : null;
-    data.recent = Array.isArray(data.recent)
-      ? data.recent.filter(item => typeof item === 'string' && item.length < 5200).slice(-6) : [];
-    data.entryPhrase = typeof data.entryPhrase === 'string' ? data.entryPhrase.slice(0, 120) : '';
-    data.latestPhrase = typeof data.latestPhrase === 'string' ? data.latestPhrase.slice(0, 120) : '';
-    if (data.verification && (!Array.isArray(data.verification.attempts) ||
-        !Number.isInteger(data.verification.impact?.moves))) data.verification = null;
-    return data;
-  } catch {
-    return freshRun();
-  }
-}
-
-let run = loadRun();
+const browserStorage = {getItem: key => localStorage.getItem(key),setItem: (key,value) => localStorage.setItem(key,value)};
+let saveContext = loadSavedRun(browserStorage, {freshRun,greenhouse});
+let run = saveContext.run;
 let language = savedLanguage();
 let busy = false;
 let stateOfModel = 'offline';
 let selected = null;
 let preview = null;
 let note = '';
-let storageWasBlocked = false;
+let storageWasBlocked = Boolean(saveContext.warning);
 let displayedVerification;
 let displayedResetRecord;
 let markerRoom;
@@ -118,10 +70,12 @@ memoryPanel.open = run.index > 0 || run.current.won;
 element('reset-result').open = Boolean(run.resetRecord);
 
 function persist() {
-  try {
-    localStorage.setItem(SAVE_KEY, JSON.stringify(run));
-  } catch {
-    storageWasBlocked = true;
+  const result = persistSavedRun(browserStorage, run, saveContext);
+  storageWasBlocked = !result.saved;
+  saveContext.warning = result.warning;
+  if (result.saved) {
+    saveContext.originalRaw = result.originalRaw;
+    saveContext.needsBackup = false;
   }
 }
 
@@ -194,7 +148,7 @@ async function translateSavedRoom() {
 }
 
 function awaitingInput() {
-  return busy || previewDialog.open || restartDialog.open || branchDialog.open;
+  return busy || preview !== null || previewDialog.open || restartDialog.open || branchDialog.open;
 }
 
 function meter(id, value) {
@@ -222,6 +176,8 @@ function makeMarker(room, { id, at, label, kind }) {
   button.type = 'button';
   button.className = 'map-marker';
   button.dataset.kind = kind;
+  button.dataset.objectId = id;
+  if (run.startFact?.definition?.objectId === id) button.classList.add('carried-object');
   button.title = translated(label);
   button.setAttribute('aria-label', translated(label));
   button.setAttribute('aria-controls', 'inspector');
@@ -235,7 +191,9 @@ function makeMarker(room, { id, at, label, kind }) {
     compact.className = 'map-caption caption-compact';
     const shortNames = { lamp: 'Light', crank: 'Crank', source: 'Refill', switch: 'Switch', relay: 'Relay',
       valve: 'Valve', frost: 'Freeze', lock: 'Latch', console: 'Panel' };
-    compact.textContent = language === 'en'
+    const number = label.match(/\d+$/u)?.[0];
+    compact.textContent = number ? (language === 'en' ? translated(label)[0] + number :
+      [...label.replace(/\s+/gu,'').replace(/\d+$/u,'')].slice(0,2).join('') + number) : language === 'en'
       ? (room.assets[kind]?.role === 'bridge' ? 'Gate' : shortNames[kind] ?? translated(label).split(/\s+/)[0].slice(0, 8))
       : room.assets[kind]?.role === 'bridge' ? '桥闸' : [...label].slice(0, 2).join('');
     button.append(compact);
@@ -325,8 +283,8 @@ function renderResetResult() {
   if (!record || displayedResetRecord === record) return;
   const starting = makeState(run.room);
   const before = { ...starting, values: { ...starting.values, ...record.before } };
-  setText(element('reset-result-fact'), '你保留了「' + memorySentence(record.fact.field, record.fact.value) + '」');
-  renderStateChanges(element('reset-result-states'), previewChanges(run.room, before, record.fact), true);
+  setText(element('reset-result-fact'), '你保留了「' + factSentence(record.fact, language, run.room) + '」');
+  renderStateChanges(element('reset-result-states'), factChangeRows(before, record.fact), true);
   setText(element('reset-result-message'), resetConsequence(run.room, before, record.fact, true));
   displayedResetRecord = record;
 }
@@ -396,11 +354,25 @@ function generationTrace() {
   }
   container.replaceChildren(detail, history);
   renderCollaboration(container, verification.collaboration);
+  if (verification.provenance) {
+    const origin = document.createElement('p');
+    origin.textContent = language === 'en' ? 'Source: ' + verification.source +
+      (verification.provenance.model ? ' · ' + verification.provenance.model : '') :
+      '来源：' + (verification.source === 'model' ? '模型' : '内置') +
+      (verification.provenance.model ? ' · ' + verification.provenance.model : '');
+    container.append(origin);
+  }
   if (Array.isArray(verification.assetProof)) {
     for (const asset of verification.assetProof) {
       if (!asset || typeof asset.label !== 'string' || !Number.isInteger(asset.step)) continue;
       const showing = document.createElement('p');
       showing.className = 'asset-trace';
+      if (asset.mode === 'carried') {
+        showing.textContent = language === 'en' ? 'Carried original appearance: ' + translated(asset.label) :
+          '沿用原对象外观：' + asset.label;
+        container.append(showing);
+        continue;
+      }
       setText(showing, (asset.mode === 'reused' ? '复用' : '新增') + '「' + asset.label + '」配方。第 ' +
         asset.step + ' 步操作后，外观切换到' + (asset.active ? '启动' : '待机') + '状态。');
       container.append(showing);
@@ -412,7 +384,7 @@ function generationTrace() {
   const proof = document.createElement('details');
   proof.className = 'memory-impact';
   const summary = document.createElement('summary');
-  setText(summary, '查看记忆怎样改变路线');
+  setText(summary, '这句事实改变了什么？· 含剧透');
   const action = document.createElement('p');
   setText(action, '原路线第 ' + difference.step + ' 步 · ' + difference.action);
   const comparisonList = document.createElement('dl');
@@ -423,7 +395,9 @@ function generationTrace() {
     setText(outcome, description);
     comparisonList.append(term, outcome);
   }
-  proof.append(summary, action, comparisonList);
+  const factProof = document.createElement('p');
+  factProof.textContent = factImpactText(run.room, verification.factProof, language);
+  proof.append(summary, action, comparisonList, factProof);
   container.append(proof);
 }
 
@@ -447,11 +421,14 @@ function render() {
   setText(carried, run.latestPhrase ? '本轮保留「' + run.latestPhrase + '」' :
     '继承上一关「' + run.entryPhrase + '」');
   const carryExplanation = element('carry-explanation');
-  carryExplanation.hidden = run.index !== 1 || !run.startFact;
+  carryExplanation.hidden = !run.startFact;
   if (!carryExplanation.hidden) {
-    setText(carryExplanation, '你带来的「' + memorySentence(run.startFact.field, run.startFact.value) +
+    setText(carryExplanation, '你带来的「' + factSentence(run.startFact, language, room) +
       '」已经生效。查看设备条件，找出这条记忆能帮上哪一步。');
   }
+  element('generation-source').textContent = index === 0 ? (language === 'en' ? 'Authored tutorial' : '固定教学关卡') :
+    (language === 'en' ? 'This room: ' : '本关来源：') +
+    (run.verification?.source === 'model' ? (language === 'en' ? 'Model' : '模型生成') : (language === 'en' ? 'Offline' : '内置生成'));
 
   meter('water-meter', current.values.water);
   meter('power-meter', current.values.power);
@@ -476,10 +453,12 @@ function render() {
   setText(element('memory-title'), current.won ? '写给下一关' : '保留一句话');
   setText(element('memory-description'), current.won
     ? (index === 0 ? '把一句真实的事实带到下一关，它会成为新房间的初始条件。也可以自己写。' :
-      '选择现在的水位或电量，也可以自己写一句。下一关从你选的状态开始。')
+      '选择一条真实的资源或装置状态。下一关从这条事实开始，其余记忆被替换。')
     : '写下一条已经成立的事实。重置后保留这一项，角色和其余状态回到本关起点。');
   setText(element('autosave-status'), storageWasBlocked ? '当前浏览器无法保存进度。' :
     '游玩进度会自动保存；这里选择重置时留下的状态。');
+  element('save-warning').hidden = !saveContext.warning;
+  setText(element('save-warning-message'), saveContext.warning ?? '');
   phraseField.placeholder = translated('例如，') + (language === 'en' ? ' ' : '') + memoryText('water');
   renderMemoryChoices();
   setText(submit, busy ? (current.won ? '生成并验证中…' : '核对事实中…') :
@@ -505,32 +484,47 @@ function memoryText(field) {
   return memorySentence(field, run.current.values[field], language);
 }
 
-function offeredBranch(field) {
-  return run.current.won ? openingBranch(run.index + 1, { field, value: run.current.values[field] }) : null;
+function offeredBranch(fact) {
+  const field = fact.definition?.field ?? fact.field;
+  return run.current.won && ['water','power'].includes(field) ? openingBranch(run.index + 1, {field,value:fact.value}) : null;
 }
 
 function renderMemoryChoices() {
-  let hasBranches = false;
-  for (const button of facts) {
-    const field = button.dataset.fact;
-    const branch = offeredBranch(field);
-    hasBranches ||= Boolean(branch);
-    button.disabled = busy;
-    const name = branch ? memoryText(field) : (field === 'water' ? '水位' : '电量') +
-      ' ' + run.current.values[field] + ' / 3';
-    if (button.dataset.label === name) continue;
-    button.dataset.label = name;
-    if (branch) {
-      const title = document.createElement('strong');
-      setText(title, name);
-      const detail = document.createElement('span');
-      detail.textContent = translated(branch.label) + ' · ' + translated(branch.description);
-      button.replaceChildren(title, detail);
-    } else {
-      setText(button, name);
+  const candidates = listMemoryFacts(run.room, run.current);
+  const old = new Map(facts.map(button => [button.dataset.fact,button]));
+  facts = candidates.map(fact => {
+    const id = fact.definition.id;
+    let button = old.get(id);
+    if (!button) {
+      button = document.createElement('button');
+      button.type = 'button'; button.dataset.fact = id;
+      button.addEventListener('click', () => {
+        if (awaitingInput()) return;
+        const current = captureFact(run.room,run.current,id);
+        phraseField.value = factSentence(current,language,run.room);
+        void prepareMemory(phraseField.value);
+      });
     }
-  }
-  element('memory-choices').classList.toggle('branch-choices', hasBranches);
+    button.disabled = busy;
+    const title = document.createElement('strong');
+    title.textContent = factSentence(fact,language,run.room);
+    const detail = document.createElement('span');
+    const branch = offeredBranch(fact);
+    detail.textContent = branch ? translated(branch.label) + ' · ' + translated(branch.description) :
+      (language === 'en' ? 'Source · ' : '来源 · ') + translated(fact.subject?.label ?? fact.definition.label);
+    button.replaceChildren(title,detail);
+    button.dataset.type = fact.definition.type;
+    return button;
+  });
+  element('memory-choices').replaceChildren(...facts);
+  element('memory-choices').classList.toggle('branch-choices', true);
+}
+
+function factChangeRows(state, fact) {
+  const result = previewFactChange(run.room,state,fact);
+  return normalizeMemoryDefinitions(run.room).map(definition => ({field:definition.field,label:definition.label,
+    before:state.values[definition.field],after:result.after.values[definition.field],max:definition.max,
+    retained:definition.field===result.kept.field}));
 }
 
 function clearError() {
@@ -680,19 +674,21 @@ async function readLevelStream(body, onProgress) {
 
 async function readPhrase(phrase) {
   try {
-    return readLocalMemory(phrase, run.current.values);
+    return readRoomMemory(phrase, run.room, run.current);
   } catch (localError) {
-    if (stateOfModel !== 'model' || /还不成立|只留一条事实/.test(localError.message)) throw localError;
-    const observed = { water: run.current.values.water, power: run.current.values.power };
-    const result = await post('/api/memory', { phrase, observed });
-    return verifyPhraseFact(result.fact, run.current.values);
+    if (stateOfModel !== 'model' || localError.code !== 'FACT_UNSUPPORTED') throw localError;
+    const result = await post('/api/memory', {protocolVersion:2,phrase,room:run.room,current:run.current});
+    const fact = validateCarriedFact(result.fact);
+    const bound = assertInheritance(run.room,fact);
+    if (fact.version !== 2 || run.current.values[bound.field] !== fact.value) throw localError;
+    return captureFact(run.room,run.current,fact.definition.id);
   }
 }
 
 function revealPreview(record) {
   const { phrase, fact } = record;
   const won = run.current.won;
-  const branch = won ? openingBranch(run.index + 1, fact) : null;
+  const branch = won ? offeredBranch(fact) : null;
   preview = record;
   setText(element('preview-title'), branch ? '前往' + branch.label : won ? '预览下一关的记忆' : '预览保留后的世界');
   element('preview-phrase').textContent = '「' + phrase + '」';
@@ -702,7 +698,7 @@ function revealPreview(record) {
     for (const field of ['water', 'power']) {
       const option = element('preview-' + field);
       const after = makeState(run.room, { field, value: run.current.values[field] }).values;
-      option.setAttribute('aria-pressed', String(field === fact.field));
+      option.setAttribute('aria-pressed', String(field === (fact.definition?.field ?? fact.field)));
       const title = document.createElement('span');
       setText(title, field === 'water' ? '保留水位' : '保留电量');
       const caption = document.createElement('span');
@@ -718,14 +714,20 @@ function revealPreview(record) {
     }
   }
   setText(element('preview-fact'), factLabel(fact));
+  element('preview-phrase').textContent = '「' + factSentence(fact,language,run.room) + '」';
+  element('preview-source').textContent = (language === 'en' ? 'Source object · ' : '来源对象 · ') +
+    translated(fact.subject?.label ?? fact.definition.label);
+  setText(element('preview-identity'), fact.subject ? '同一个对象及其外观进入下一关，只继承所选状态。' :
+    '只继承这一个资源值，其他状态由新房间设定。');
+  element('preview-identity').hidden = !won;
   element('preview-carry').hidden = !won;
   element('preview-reset').hidden = won;
   setText(element('preview-confirm'), branch ? '带这句去' + branch.label : won ? '确认并进入下一关' :
-    '保留' + (fact.field === 'water' ? '水位' : '电量') + '并重置');
+    '重置并保留这一句');
   setText(element('preview-consequence'), branch ? branch.description : won ? '新的房间会从这句记录的状态开始。' :
     resetConsequence(run.room, run.current, fact));
   if (!won) {
-    renderStateChanges(element('preview-states'), previewChanges(run.room, run.current, fact));
+    renderStateChanges(element('preview-states'), factChangeRows(run.current, fact));
   }
   if (!previewDialog.open) {
     previewDialog.returnValue = 'cancel';
@@ -733,24 +735,9 @@ function revealPreview(record) {
   }
 }
 
-function verifyNextRoom(verified, request) {
-  const room = validateRoom(verified.room, { library: request.library });
-  const plan = draftPlan(request.index, request.remembered, request.library);
-  const correctBranch = !plan.technique || room.technique === plan.technique;
-  const correctAsset = !plan.assetMode || verified.assetProof?.some(asset =>
-    asset.mode === plan.assetMode && asset.opensCrossing && Object.hasOwn(room.assets, asset.kind));
-  const witnessed = replay(room, verified.solution, request.remembered);
-  if (!correctBranch || !correctAsset || !witnessed.valid || !witnessed.state.won) {
-    throw new Error('生成结果未通过本地复核，请重试');
-  }
-  return room;
-}
-
 async function nextStage(record) {
-  const request = { index: run.index + 1, seed: run.seed, remembered: record.fact,
-    recent: run.recent, library: run.assetLibrary };
+  const request = {protocolVersion:2, index: run.index + 1, seed: run.seed, remembered: record.fact,phrase:record.phrase};
   let verified;
-  let room;
   const liveEvents = [];
   const active = new Map();
   let lastEvent;
@@ -771,26 +758,17 @@ async function nextStage(record) {
     refreshGenerationProgress();
   }
   try {
-    verified = await post('/api/next', request, report);
-    room = verifyNextRoom(verified, request);
-  } catch {
-    active.clear();
-    if (liveEvents.length) report({ stage: 'fallback', status: 'running', detail: '连接中断，正在准备内置关卡' });
-    verified = await generateRoom(request);
-    room = verifyNextRoom(verified, request);
+    const result = await advanceRun(run,request,{
+      generateRemote: (body,onProgress) => post('/api/next',body,onProgress),
+      generateOffline: (body,onProgress) => generateRoom(body,{onProgress}),onProgress:report
+    });
+    run = result.nextRun;
+    verified = result.level;
   } finally {
     refreshGenerationProgress = () => {};
     generationProgress.hidden = true;
   }
 
-  run = { ...run, room, index: request.index, current: makeState(room, record.fact),
-    startFact: record.fact, entryPhrase: record.phrase, latestPhrase: '',
-    greenhouseExit: run.index === 0 ? { state: run.current, phrase: run.latestPhrase, resetRecord: run.resetRecord } : null,
-    resetRecord: null,
-    assetLibrary: mergeAssetLibrary(run.assetLibrary, room.assets),
-    recent: [...run.recent, verified.signature].filter(signature => typeof signature === 'string' && signature.length < 5200).slice(-6),
-    verification: { attempts: verified.attempts, impact: verified.impact, assetProof: verified.assetProof,
-      collaboration: verified.collaboration ?? liveEvents, source: verified.source } };
   element('translation-status').hidden = true;
   element('translation-retry').hidden = true;
   note = verified.source === 'offline' && stateOfModel === 'model'
@@ -848,7 +826,7 @@ previewDialog.addEventListener('close', async () => {
       render();
     }
   } else {
-    const before = { water: run.current.values.water, power: run.current.values.power };
+    const before = {...run.current.values};
     run.current = restoreFact(run.room, run.current, saved.fact);
     run.resetRecord = readResetRecord(run.room, { roomId: run.room.id, fact: saved.fact, before });
     element('reset-result').open = Boolean(run.resetRecord);
@@ -868,23 +846,13 @@ previewDialog.addEventListener('close', async () => {
   }
 });
 
-for (const button of facts) {
-  button.addEventListener('click', () => {
-    if (awaitingInput()) return;
-    const field = button.dataset.fact;
-    phraseField.value = memoryText(field);
-    clearError();
-    if (offeredBranch(field)) void prepareMemory(phraseField.value);
-    else phraseField.focus();
-  });
-}
 phraseField.addEventListener('input', clearError);
 
 for (const button of document.querySelectorAll('[data-preview-fact]')) {
   button.addEventListener('click', () => {
     if (!previewDialog.open || !preview || busy || run.current.won || run.room.technique !== 'greenhouse') return;
     const field = button.dataset.previewFact;
-    const fact = verifyPhraseFact({ field, value: run.current.values[field] }, run.current.values);
+    const fact = captureFact(run.room,run.current,'resource_'+field);
     const phrase = memoryText(field);
     phraseField.value = phrase;
     revealPreview({ phrase, fact });
@@ -987,6 +955,17 @@ languagePicker.addEventListener('change', () => {
   void translateSavedRoom();
 });
 element('translation-retry').addEventListener('click', () => { void translateSavedRoom(); });
+function exportStored(key, name) {
+  try {
+    const raw = browserStorage.getItem(key);
+    if (raw === null) { note = '没有可导出的存档。'; render(); return; }
+    const url = URL.createObjectURL(new Blob([raw],{type:'application/json;charset=utf-8'}));
+    const anchor = document.createElement('a'); anchor.href=url; anchor.download=name; anchor.click();
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
+  } catch { note = '浏览器拒绝读取存档，请检查权限。'; render(); }
+}
+element('export-save').addEventListener('click',()=>exportStored(SAVE_KEY,'one-sentence-world-run.json'));
+element('export-backup').addEventListener('click',()=>exportStored(BACKUP_KEY,'one-sentence-world-backup-v060.json'));
 staticLanguage();
 render();
 fetch('/api/health').then(response => response.json()).then(data => {

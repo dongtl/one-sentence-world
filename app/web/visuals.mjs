@@ -47,6 +47,17 @@ function drawRecipe(ctx, recipe, active) {
   }
 }
 
+export function paintDevice(ctx, room, object, values) {
+  const bound = object.stateField ? values[object.stateField] : undefined;
+  const recipe = room.assets?.[object.kind];
+  if (recipe) {
+    drawRecipe(ctx, recipe, bound === undefined ? testConditions(object.visualWhen, values) : bound === 1);
+    return;
+  }
+  const projected = bound === undefined ? values : {...values, bloom: bound, route: bound, power: bound,deviceState:bound};
+  device(ctx, object, projected);
+}
+
 function device(ctx, object, values) {
   const energized = values.power > 0;
   switch (object.kind) {
@@ -132,6 +143,14 @@ function device(ctx, object, values) {
       stripe(ctx, values.route === 1 ? 23 : 29, values.route === 1 ? 20 : 14,
         values.route === 1 ? 14 : 2, values.route === 1 ? 2 : 14, '#476759');
       break;
+    case 'lock': {
+      const open = (values.deviceState ?? values.released ?? values.gate ?? 0) === 1;
+      ctx.beginPath();ctx.arc(open ? 39 : 30,19,12,Math.PI,open ? Math.PI*1.85:Math.PI*2);
+      ctx.strokeStyle=open?colors.mint:'#a8b6a4';ctx.lineWidth=5;ctx.stroke();ctx.lineWidth=1;
+      box(ctx,14,23,32,26,5,open?'#597e55':'#78674b',open?colors.mint:colors.gold);
+      circle(ctx,30,34,4,colors.ink);stripe(ctx,29,36,2,6,colors.ink);
+      break;
+    }
     default:
       box(ctx, 12, 12, 36, 35, 6, '#426357', '#739187');
       box(ctx, 18, 19, 24, 10, 3, '#1c372e');
@@ -216,9 +235,7 @@ export function paintBoard(canvas, room, state) {
     ctx.save();
     ctx.translate(object.at[0] * cell + 7, object.at[1] * cell + 1);
     ctx.scale(.76, .76);
-    const recipe = room.assets?.[object.kind];
-    if (recipe) drawRecipe(ctx, recipe, testConditions(object.visualWhen, state.values));
-    else device(ctx, object, state.values);
+    paintDevice(ctx, room, object, state.values);
     ctx.restore();
   }
 

@@ -62,6 +62,18 @@ h2, h3 { line-height: 1.35; }
 h1 { margin-block: 5px 4px; font-size: clamp(29px, 4vw, 42px); letter-spacing: -.045em; line-height: 1.25; overflow-wrap: anywhere; }
 .room-intro .muted { max-width: 72ch; }
 .inherited { color: var(--water); margin-top: 7px; font-size: 13px; overflow-wrap: anywhere; }
+.save-warning { border: 1px solid var(--gold); border-radius: 10px; padding: 14px; margin-bottom: 18px; color: var(--gold); }
+.save-warning p { margin: 0 0 10px; overflow-wrap: anywhere; }
+.save-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.carried-object::after { content: ''; position: absolute; inset: 2px; border: 2px dashed var(--mint); border-radius: 8px; pointer-events: none; }
+.branch-choices button[data-type="boolean"] strong { color: var(--mint); }
+#preview-source { color: var(--muted); font-size: 13px; }
+@media (max-width: 360px) {
+  .preview-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .preview-row .preview-status { grid-column: 1 / -1; }
+  .dialog-actions { flex-wrap: wrap; }
+  .dialog-actions button { flex: 1 1 100%; }
+}
 .world-rule { margin-top: 11px; padding-left: 12px; border-left: 2px solid var(--mint); max-width: 80ch;
   color: var(--text); font-size: 13px; overflow-wrap: anywhere; }
 .carry-explanation { margin-top: 6px; max-width: 80ch; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }

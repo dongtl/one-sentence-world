@@ -3,6 +3,8 @@
 
 import { isBeside, makeState, restoreFact, testConditions } from '../game/engine.mjs';
 import { CARRY_FIELDS, validateCarriedFact } from '../game/schema.mjs';
+import {bindFact} from '../game/facts.mjs';
+import {translate} from '../game/i18n.mjs';
 
 export const EXIT_MARKER = ':exit';
 
@@ -27,7 +29,7 @@ export function missionFor(room, state) {
   if (state.won) {
     return {
       step: greenhouse ? 4 : null, target: EXIT_MARKER, title: greenhouse ? '温室已通关' : '本关已通关',
-      description: greenhouse ? '选一句真实的事实作为下一关的起点。水位和电量会打开两条不同的路线。' :
+      description: greenhouse ? '选一句真实的事实作为下一关的起点。水位、电量或幼苗开花状态，将影响下一关。' :
         '选一句真实的状态带到下一关。新的房间会从这条事实开始。',
       action: { type: 'focus-memory', label: '选择下一关的记忆' }
     };
@@ -114,7 +116,8 @@ export function inspectMarker(room, state, id) {
   const interactive = object.actions.length > 0;
   const ready = interactive && object.actions.some(action => testConditions(action.when, state.values));
   const detail = (room.technique === 'greenhouse' && greenhouseDevice(object, state.values)) || {
-    status: object.visualWhen && testConditions(object.visualWhen, state.values) ? '已启动' :
+    status: object.stateField ? (state.values[object.stateField] === 1 ? '已启动' : '未启动') :
+      object.visualWhen && testConditions(object.visualWhen, state.values) ? '已启动' :
       interactive ? (ready ? '可操作' : '条件未满足') : '可查看',
     description: object.hint
   };
@@ -128,8 +131,26 @@ export function previewChanges(room, state, fact) {
   const after = makeState(room, fact).values;
   return Object.entries(CARRY_FIELDS).map(([field, definition]) => ({
     field, label: definition.label, before: state.values[field], after: after[field],
-    max: definition.max, retained: field === fact.field
+    max: definition.max, retained: field === (fact.definition?.field ?? fact.field)
   }));
+}
+
+export function previewFactChange(room, state, fact) {
+  const {field,value} = bindFact(room, fact);
+  return {before: structuredClone(state),after: restoreFact(room,state,fact),kept: {field,value},
+    restored: Object.keys(room.fields).filter(key=>key!==field)};
+}
+
+export function factImpactText(room, proof, locale = 'zh-CN') {
+  if (!Number.isInteger(proof?.difference?.step)) return '';
+  const t = value => translate(value,locale,room);
+  const next = room.memoryFacts?.find(definition=>definition.id===proof.next?.definitionId);
+  const sentence = next?.statements[proof.next.value];
+  return locale === 'en' ? 'Step ' + proof.difference.step + ': ' + t(proof.difference.action) +
+    '. Kept: ' + t(proof.difference.kept) + ' Without: ' + t(proof.difference.removed) +
+    (next ? ' Step ' + proof.next.step + ' creates the next fact: ' + t(sentence) : '') :
+    '第 ' + proof.difference.step + ' 步：' + proof.difference.action + '。保留：' + proof.difference.kept +
+    ' 取掉：' + proof.difference.removed + (next ? ' 第 ' + proof.next.step + ' 步产生下一条事实：' + sentence : '');
 }
 
 export function resetConsequence(room, state, fact, completed = false) {
@@ -146,16 +167,18 @@ export function resetConsequence(room, state, fact, completed = false) {
 }
 
 export function readResetRecord(room, candidate) {
-  if (room.technique !== 'greenhouse' || candidate?.roomId !== room.id) return null;
+  if (candidate?.roomId !== room.id) return null;
   try {
     const fact = validateCarriedFact(candidate.fact);
+    if (fact.version !== 2 && room.technique !== 'greenhouse') return null;
+    const field = fact.version === 2 ? bindFact(room,fact).field : fact.field;
     const before = {};
-    for (const [field, definition] of Object.entries(CARRY_FIELDS)) {
-      const value = candidate.before?.[field];
+    for (const [key, definition] of Object.entries(fact.version === 2 ? room.fields : CARRY_FIELDS)) {
+      const value = candidate.before?.[key];
       if (!Number.isInteger(value) || value < 0 || value > definition.max) return null;
-      before[field] = value;
+      before[key] = value;
     }
-    if (before[fact.field] !== fact.value) return null;
+    if (before[field] !== fact.value) return null;
     return { roomId: room.id, fact, before };
   } catch {
     return null;

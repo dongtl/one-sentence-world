@@ -7,11 +7,24 @@ import test from 'node:test';
 import { findSolution, replay } from '../app/game/engine.mjs';
 import { generateRoom } from '../app/game/harness.mjs';
 import { languageFor, memorySentence, missingEnglish, roomTexts, translate } from '../app/game/i18n.mjs';
-import { readLocalMemory } from '../app/game/memory.mjs';
+import { readLocalMemory,readRoomMemory } from '../app/game/memory.mjs';
+import {captureFact} from '../app/game/facts.mjs';
 import { greenhouse } from '../app/game/rooms.mjs';
 import { validateRoom } from '../app/game/schema.mjs';
 import { modelFromEnvironment } from '../app/server/provider.mjs';
 import { createGameServer } from '../server.mjs';
+
+test('开花事实的中英文规范句指向同一条真实状态，新交互提示均有英文',()=>{
+  const state=replay(greenhouse,findSolution(greenhouse,null,{withRestore:true}).actions).state;
+  const fact=captureFact(greenhouse,state,'greenhouse_bloom');
+  assert.deepEqual(readRoomMemory('这株幼苗已经开花',greenhouse,state),fact);
+  assert.deepEqual(readRoomMemory('This seedling is blooming.',greenhouse,state),fact);
+  for(const text of ['这句事实改变了什么？· 含剧透','同一个对象及其外观进入下一关，只继承所选状态。',
+    '选择一条真实的资源或装置状态。下一关从这条事实开始，其余记忆被替换。',
+    '暂时无法生成下一关，本关进度仍保留。','导出主存档','导出旧备份']){
+    assert.doesNotMatch(translate(text,'en'),/[\u3400-\u9fff]/u);
+  }
+});
 
 test('内置关卡、记忆回放和所有水电事实都能用英文呈现', async () => {
   assert.equal(languageFor('en-GB'), 'en');

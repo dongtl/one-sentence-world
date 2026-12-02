@@ -3,10 +3,14 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { advance, findSolution, makeState, restoreFact } from '../app/game/engine.mjs';
+import { advance, findSolution, makeState, replay, restoreFact } from '../app/game/engine.mjs';
 import { greenhouse } from '../app/game/rooms.mjs';
 import { EXIT_MARKER, inspectMarker, missionFor, previewChanges, readResetRecord, resetConsequence } from '../app/web/presentation.mjs';
 import { translate } from '../app/game/i18n.mjs';
+import * as presentation from '../app/web/presentation.mjs';
+import {captureFact, listMemoryFacts} from '../app/game/facts.mjs';
+import {factRoom} from './helpers/facts-fixtures.mjs';
+import {generateRoom} from '../app/game/harness.mjs';
 
 test('温室目标根据房间状态和玩家位置，依次引导到通关', () => {
   const initial = makeState(greenhouse);
@@ -83,4 +87,47 @@ test('重置教学记录可随存档恢复，旧存档和无效记录不会伪�
   const before = { ...makeState(greenhouse), values: { ...makeState(greenhouse).values, ...record.before } };
   assert.deepEqual(previewChanges(greenhouse, before, record.fact).map(({ before, after, retained }) =>
     [before, after, retained]), [[3, 3, true], [0, 3, false]]);
+});
+
+test('通关温室才提供第三句事实，真假装置状态预览均与真实重置一致', () => {
+  const before=makeState(greenhouse);
+  assert.equal(listMemoryFacts(greenhouse,before).length,2);
+  const won=replay(greenhouse,findSolution(greenhouse,null,{withRestore:true}).actions).state;
+  assert.equal(listMemoryFacts(greenhouse,won).length,3);
+  assert.equal(typeof presentation.previewFactChange,'function');
+  const room=factRoom();
+  for(const value of [0,1]) {
+    const state={...makeState(room),values:{...makeState(room).values,bloom:value,water:3,power:0}};
+    const fact=captureFact(room,state,'flower_bloom');
+    const snapshot=structuredClone(state);
+    const result=presentation.previewFactChange(room,state,fact);
+    assert.deepEqual(result.before,state); assert.deepEqual(result.after,restoreFact(room,state,fact));
+    assert.deepEqual(result.kept,{field:'bloom',value});
+    assert.deepEqual(result.restored.sort(),['gate','other_bloom','power','water']);
+    assert.deepEqual(state,snapshot);
+  }
+});
+
+test('影响说明来自实际验关证明，分别显示所用事实和下一条事实，不包含完整解法',async()=>{
+  assert.equal(typeof presentation.factImpactText,'function');
+  const won=replay(greenhouse,findSolution(greenhouse,null,{withRestore:true}).actions).state;
+  const fact=captureFact(greenhouse,won,'greenhouse_bloom');
+  const level=await generateRoom({protocolVersion:2,index:1,seed:781045,remembered:fact});
+  for(const language of ['zh-CN','en']) {
+    const text=presentation.factImpactText(level.room,level.factProof,language);
+    assert.ok(text.includes(String(level.factProof.difference.step)));
+    assert.ok(text.includes(String(level.factProof.next.step)));
+    assert.ok(text.includes(translate(level.room.memoryFacts.find(d=>d.id===level.factProof.next.definitionId).statements[1],language,level.room)));
+    if(language==='en')assert.doesNotMatch(text,/[\u3400-\u9fff]/u);
+    assert.ok(text.length<900);
+  }
+});
+
+test('装置重置记录包含实际发生前的状态，可验证后随存档恢复',()=>{
+  const room=factRoom();
+  const state={...makeState(room),values:{...makeState(room).values,bloom:1,water:3,power:0}};
+  const fact=captureFact(room,state,'flower_bloom');
+  const record={roomId:room.id,fact,before:state.values};
+  assert.deepEqual(readResetRecord(room,structuredClone(record)),record);
+  assert.equal(readResetRecord(room,{...record,before:{...record.before,bloom:0}}),null);
 });
