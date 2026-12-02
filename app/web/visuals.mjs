@@ -1,0 +1,231 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// Copyright (c) 2026 Dong.
+
+import { testConditions } from '../game/engine.mjs';
+import { ASSET_PALETTE } from '../game/schema.mjs';
+
+const cell = 60;
+const colors = {
+  floor: ['#283e34', '#2c4438'], wall: '#1d3128', ink: '#101d17',
+  mint: '#d5f8b5', water: '#91dae1', gold: '#f0c889'
+};
+
+function box(ctx, x, y, width, height, radius, fill, stroke) {
+  ctx.beginPath();
+  ctx.roundRect(x, y, width, height, radius);
+  ctx.fillStyle = fill;
+  ctx.fill();
+  if (stroke) {
+    ctx.strokeStyle = stroke;
+    ctx.stroke();
+  }
+}
+
+function circle(ctx, x, y, radius, fill) {
+  ctx.beginPath();
+  ctx.arc(x, y, radius, 0, Math.PI * 2);
+  ctx.fillStyle = fill;
+  ctx.fill();
+}
+
+function stripe(ctx, x, y, width, height, color) {
+  ctx.fillStyle = color;
+  ctx.fillRect(x, y, width, height);
+}
+
+function drawRecipe(ctx, recipe, active) {
+  for (const [shape, x, y, width, height, color] of active ? recipe.active : recipe.idle) {
+    const ink = ASSET_PALETTE[color];
+    if (shape === 'rect') {
+      stripe(ctx, x, y, width, height, ink);
+    } else {
+      ctx.beginPath();
+      ctx.ellipse(x + width / 2, y + height / 2, width / 2, height / 2, 0, 0, Math.PI * 2);
+      ctx.fillStyle = ink;
+      ctx.fill();
+    }
+  }
+}
+
+function device(ctx, object, values) {
+  const energized = values.power > 0;
+  switch (object.kind) {
+    case 'tank':
+    case 'source': {
+      const amount = object.kind === 'source' ? 3 : values.water;
+      box(ctx, 12, 8, 36, 42, 7, '#508982', '#a1c9aa');
+      box(ctx, 16, 15, 28, 29, 5, '#1e4947');
+      if (amount > 0) {
+        box(ctx, 17, 43 - amount * 8, 26, amount * 8, 3, colors.water);
+        stripe(ctx, 19, 44 - amount * 8, 22, 1, '#bbebed');
+      }
+      box(ctx, 28, 5, 4, 11, 2, colors.water);
+      stripe(ctx, 14, 45, 32, 2, '#a1c9aa');
+      for (let i = 0; i < 3; i++) stripe(ctx, 36, 20 + i * 6, 5, 1, '#a3c8be');
+      break;
+    }
+    case 'battery':
+    case 'crank':
+      box(ctx, 9, 15, 40, 28, 5, '#81634b', '#e0b780');
+      box(ctx, 48, 22, 6, 14, 2, '#cf9c6c');
+      for (let i = 0; i < 3; i++) {
+        box(ctx, 14 + i * 11, 20, 8, 18, 2, i < values.power ? colors.gold : '#45392d');
+      }
+      if (object.kind === 'crank') box(ctx, 25, 8, 9, 7, 2, '#cf9c6c');
+      break;
+    case 'pump':
+    case 'frost': {
+      const cold = object.kind === 'frost';
+      box(ctx, 8, 32, 44, 15, 5, cold ? '#37616a' : '#367971', '#a8d1b9');
+      box(ctx, 45, 34, 11, 10, 2, cold ? '#78a4ae' : colors.water);
+      circle(ctx, 28, 28, 16, cold ? '#8ac8d3' : '#81ba9b');
+      circle(ctx, 28, 28, 6, '#2f6050');
+      if (!cold) {
+        ctx.beginPath();
+        ctx.arc(28, 28, 11, Math.PI, Math.PI * 1.72);
+        ctx.strokeStyle = '#c2e3a7';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.lineWidth = 1;
+      }
+      circle(ctx, 40, 16, 3, energized ? colors.mint : '#526d64');
+      if (cold) {
+        stripe(ctx, 27, 20, 2, 15, '#d2f6ee');
+        stripe(ctx, 21, 26, 14, 2, '#d2f6ee');
+      }
+      break;
+    }
+    case 'lamp':
+      if (values.bloom) circle(ctx, 30, 29, 27, '#efd8993d');
+      box(ctx, 27, 21, 6, 24, 2, '#a99460');
+      ctx.beginPath();
+      ctx.moveTo(19, 12);
+      ctx.lineTo(40, 12);
+      ctx.lineTo(49, 27);
+      ctx.lineTo(10, 27);
+      ctx.closePath();
+      ctx.fillStyle = values.bloom ? '#ffe1a2' : '#b49c62';
+      ctx.fill();
+      box(ctx, 12, 25, 35, 4, 2, values.bloom ? '#fff2be' : '#dfca8c');
+      box(ctx, 17, 43, 26, 5, 2, '#9c8856');
+      break;
+    case 'plant':
+      box(ctx, 28, 17, 4, 19, 2, '#93bf85');
+      circle(ctx, 24, 21, 7, '#86c28b');
+      circle(ctx, 35, 17, 8, '#abda95');
+      if (values.bloom) {
+        for (let i = 0; i < 5; i++) {
+          const angle = (Math.PI * 2 * i) / 5;
+          circle(ctx, 30 + Math.cos(angle) * 6, 13 + Math.sin(angle) * 6, 5, '#e9a88d');
+        }
+        circle(ctx, 30, 13, 4, '#f4da9a');
+      }
+      box(ctx, 18, 32, 24, 17, 4, '#af795f');
+      box(ctx, 16, 31, 28, 5, 2, '#e6ae86');
+      break;
+    case 'valve':
+    case 'switch':
+      box(ctx, 9, 25, 42, 12, 4, '#65736b');
+      box(ctx, 24, 13, 12, 31, 4, '#698d76');
+      circle(ctx, 30, 21, 11, '#2a4d42');
+      circle(ctx, 30, 21, 8, '#a3c6a0');
+      stripe(ctx, values.route === 1 ? 23 : 29, values.route === 1 ? 20 : 14,
+        values.route === 1 ? 14 : 2, values.route === 1 ? 2 : 14, '#476759');
+      break;
+    default:
+      box(ctx, 12, 12, 36, 35, 6, '#426357', '#739187');
+      box(ctx, 18, 19, 24, 10, 3, '#1c372e');
+      circle(ctx, 22, 37, 3, energized ? colors.mint : '#64756d');
+      circle(ctx, 32, 37, 3, colors.gold);
+  }
+}
+
+function drawWater(ctx, open, countdown, bridge) {
+  const frozen = open && !bridge;
+  box(ctx, 1, 1, 58, 58, 4, frozen ? '#57939d' : '#254755');
+  for (const row of [13, 29, 45]) {
+    stripe(ctx, 7 + (row % 5), row, 39 - row % 7, 1, frozen ? '#aaddde' : '#447582');
+  }
+  if (open && bridge) {
+    box(ctx, 3, 9, 54, 42, 5, '#846147', '#edc58f');
+    for (const row of [13, 23, 33, 43]) stripe(ctx, 5, row, 50, 2, '#b48862');
+    stripe(ctx, 4, 9, 52, 3, '#e5bc93');
+    stripe(ctx, 4, 47, 52, 3, '#e5bc93');
+  }
+  if (frozen) {
+    stripe(ctx, 35, 18, 1, 25, '#82bdc5');
+    stripe(ctx, 17, 33, 26, 1, '#98cfd3');
+  }
+  if (open && countdown != null) {
+    ctx.font = '700 12px monospace';
+    if (bridge) box(ctx, 6, 34, 19, 15, 3, '#403627');
+    ctx.fillStyle = '#f8fff0';
+    ctx.fillText(String(countdown), 10, bridge ? 46 : 52);
+  }
+}
+
+export function paintBoard(canvas, room, state) {
+  const width = room.grid[0].length * cell;
+  const height = room.grid.length * cell;
+  const pixelRatio = Math.min(window.devicePixelRatio || 1, 2.5);
+  const bounds = canvas.getBoundingClientRect();
+  const displayWidth = Math.max(1, Math.round(bounds.width * pixelRatio));
+  const displayHeight = Math.max(1, Math.round(bounds.height * pixelRatio));
+  if (canvas.width !== displayWidth) canvas.width = displayWidth;
+  if (canvas.height !== displayHeight) canvas.height = displayHeight;
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(displayWidth / width, 0, 0, displayHeight / height, 0, 0);
+  ctx.fillStyle = colors.ink;
+  ctx.fillRect(0, 0, width, height);
+  const waterOpen = room.water?.length && testConditions(room.water, state.values);
+  const bridge = room.technique === 'bridge';
+  const waterTimer = room.water?.find(([field]) => room.timers.includes(field))?.[0];
+  const timer = state.values[waterTimer];
+
+  for (const [y, row] of room.grid.entries()) {
+    for (const [x, symbol] of [...row].entries()) {
+      ctx.save();
+      ctx.translate(x * cell, y * cell);
+      if (symbol === '~') {
+        drawWater(ctx, waterOpen, timer, bridge);
+      } else {
+        const wall = symbol === '#';
+        box(ctx, 1, 1, 58, 58, 3, wall ? colors.wall : colors.floor[(x + y) % 2]);
+        if (wall) {
+          stripe(ctx, 6, 5, 48, 2, '#426051');
+          stripe(ctx, 5, 52, 50, 3, '#11221a');
+        } else if ((x * 11 + y * 17) % 4 === 0) {
+          stripe(ctx, 8, 8, 2, 2, '#657963');
+          stripe(ctx, 49, 49, 2, 2, '#657963');
+        }
+      }
+      ctx.restore();
+    }
+  }
+
+  const exitOpen = testConditions(room.exit.when, state.values);
+  ctx.save();
+  ctx.translate(room.exit.at[0] * cell, room.exit.at[1] * cell);
+  box(ctx, 14, 5, 32, 35, 5, exitOpen ? '#33523f' : '#5b5135', exitOpen ? colors.mint : '#b99c62');
+  box(ctx, 20, 10, 20, 27, 3, exitOpen ? '#1c392d' : '#51442d');
+  stripe(ctx, exitOpen ? 20 : 29, 10, 2, 26, exitOpen ? colors.mint : '#b99c62');
+  circle(ctx, 37, 16, 2.8, exitOpen ? colors.mint : colors.gold);
+  ctx.restore();
+
+  for (const object of room.objects) {
+    ctx.save();
+    ctx.translate(object.at[0] * cell + 7, object.at[1] * cell + 1);
+    ctx.scale(.76, .76);
+    const recipe = room.assets?.[object.kind];
+    if (recipe) drawRecipe(ctx, recipe, testConditions(object.visualWhen, state.values));
+    else device(ctx, object, state.values);
+    ctx.restore();
+  }
+
+  const px = state.x * cell + 30;
+  const py = state.y * cell + 24;
+  circle(ctx, px, py + 5, 16, '#11251c');
+  box(ctx, px - 13, py - 4, 26, 18, 7, '#62a482');
+  circle(ctx, px, py - 6, 10, colors.mint);
+  box(ctx, px - 6, py - 8, 12, 4, 2, '#223e32');
+}

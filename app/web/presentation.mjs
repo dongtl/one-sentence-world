@@ -1,0 +1,163 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// Copyright (c) 2026 Dong.
+
+import { isBeside, makeState, restoreFact, testConditions } from '../game/engine.mjs';
+import { CARRY_FIELDS, validateCarriedFact } from '../game/schema.mjs';
+
+export const EXIT_MARKER = ':exit';
+
+const greenhouseVerbs = { pump: '启动灌水泵', lamp: '打开育苗灯' };
+
+function objectAction(room, state, object) {
+  if (!isBeside(state, object.at)) {
+    return { type: 'walk', at: object.at, adjacent: true, label: '走到' + object.label + '旁' };
+  }
+  const ready = object.actions.some(action => testConditions(action.when, state.values));
+  if (!ready) return null;
+  const verb = room.technique === 'greenhouse' ? greenhouseVerbs[object.id] : null;
+  return { type: 'operate', id: object.id, label: verb ?? ('操作' + object.label) };
+}
+
+function walkToExit(room) {
+  return { type: 'walk', at: room.exit.at, adjacent: false, label: '走到出口' };
+}
+
+export function missionFor(room, state) {
+  const greenhouse = room.technique === 'greenhouse';
+  if (state.won) {
+    return {
+      step: greenhouse ? 4 : null, target: EXIT_MARKER, title: greenhouse ? '温室已通关' : '本关已通关',
+      description: greenhouse ? '选一句真实的事实作为下一关的起点。水位和电量会打开两条不同的路线。' :
+        '选一句真实的状态带到下一关。新的房间会从这条事实开始。',
+      action: { type: 'focus-memory', label: '选择下一关的记忆' }
+    };
+  }
+  const exitOpen = testConditions(room.exit.when, state.values);
+  if (exitOpen) {
+    return {
+      step: greenhouse ? 3 : null, target: EXIT_MARKER,
+      title: greenhouse ? '幼苗开花了' : '出口已经打开',
+      description: room.technique === 'bridge' ? '走到对岸的出口。人在近岸、桥已落下时，可以再次升桥。' :
+        '出口已经打开，走到出口即可过关。', action: walkToExit(room)
+    };
+  }
+  if (room.technique === 'bridge') {
+    const gate = room.objects.find(object => room.assets[object.kind]?.role === 'bridge');
+    return { step: null, target: state.turn === 0 ? gate?.id ?? null : null,
+      title: '走到水道对岸', description: room.intro, action: null };
+  }
+  if (!greenhouse) {
+    return { step: null, target: null, title: '打开出口', description: room.exit.hint, action: null };
+  }
+
+  const { water, power } = state.values;
+  if (power === 0) {
+    const full = water === 3;
+    return {
+      step: full ? 1 : 0, target: full ? 'tank' : 'battery',
+      title: full ? '水满了，灯却没电' : '先恢复电池',
+      description: full ? '把满水位写成一句话。重置后水位会留下，电池会回到满电。' :
+        '电池已经没电。记住当前水位再重置，电池就会恢复到满电。',
+      action: { type: 'remember-water', label: full ? '记住「水箱是满的」' : '保留水位，恢复电池' }
+    };
+  }
+
+  const full = water === 3;
+  const id = full ? 'lamp' : 'pump';
+  const object = room.objects.find(candidate => candidate.id === id);
+  return {
+    step: full ? 2 : 0, target: object?.id ?? null,
+    title: full ? '点亮育苗灯' : '先灌满水箱',
+    description: full ? '水留下了，电池也有电了。打开育苗灯，让幼苗开花。' :
+      '灌水泵会灌满水箱，同时用光整块电池。',
+    action: object ? objectAction(room, state, object) : null
+  };
+}
+
+function greenhouseDevice(object, values) {
+  const { water, power, bloom } = values;
+  switch (object.id) {
+    case 'pump':
+      if (water === 3) return { status: '已经灌满', description: '水箱已经有 3 格水，可以把水位写成一句话。' };
+      if (power === 0) return { status: '需要电量', description: '记住当前水位再重置，可以恢复电量。' };
+      return { status: '可启动', description: '启动后，水量升到 3 / 3，电量降到 0 / 3。' };
+    case 'lamp':
+      if (bloom) return { status: '已点亮', description: '幼苗已经开花，出口已打开。' };
+      if (water < 3) return { status: '需要满水', description: '点灯要同时满足满水和有电。先让水箱灌满。' };
+      if (power === 0) return { status: '需要电量', description: '水已经够了。保留水位并重置，就能给灯恢复电力。' };
+      return { status: '可点亮', description: '水和电都够了。打开灯，幼苗就会开花。' };
+    case 'tank':
+      return { status: water === 3 ? '已灌满' : '水量 ' + water + ' / 3',
+        description: '现在水箱有 ' + water + ' 格水。水位可以跨过重置。' };
+    case 'battery':
+      return { status: power ? '电量 ' + power + ' / 3' : '已耗尽',
+        description: '现在电池有 ' + power + ' 格电。保留水位时，重置会恢复 3 格电。' };
+    case 'flower':
+      return { status: bloom ? '已开花' : '未开花', description: '有充足的水和光时，幼苗会开花并打开出口。' };
+    default:
+      return null;
+  }
+}
+
+export function inspectMarker(room, state, id) {
+  if (id === EXIT_MARKER) {
+    const open = testConditions(room.exit.when, state.values);
+    return {
+      name: '出口', status: state.won ? '已抵达' : open ? '已开启' : '锁定',
+      tone: open ? 'ready' : 'blocked',
+      description: open ? '达到出口条件。走到这里即可离开房间。' : room.exit.hint,
+      action: open && !state.won ? walkToExit(room) : null
+    };
+  }
+  const object = room.objects.find(candidate => candidate.id === id);
+  if (!object) return { name: '设备详情', description: '选择地图上的设备，查看它的用途和操作条件。' };
+  const interactive = object.actions.length > 0;
+  const ready = interactive && object.actions.some(action => testConditions(action.when, state.values));
+  const detail = (room.technique === 'greenhouse' && greenhouseDevice(object, state.values)) || {
+    status: object.visualWhen && testConditions(object.visualWhen, state.values) ? '已启动' :
+      interactive ? (ready ? '可操作' : '条件未满足') : '可查看',
+    description: object.hint
+  };
+  return {
+    name: object.label, ...detail, tone: ready ? 'ready' : interactive ? 'blocked' : 'neutral',
+    action: interactive && !state.won ? objectAction(room, state, object) : null
+  };
+}
+
+export function previewChanges(room, state, fact) {
+  const after = makeState(room, fact).values;
+  return Object.entries(CARRY_FIELDS).map(([field, definition]) => ({
+    field, label: definition.label, before: state.values[field], after: after[field],
+    max: definition.max, retained: field === fact.field
+  }));
+}
+
+export function resetConsequence(room, state, fact, completed = false) {
+  if (room.technique !== 'greenhouse') return '角色回到入口，其他设备回到本关起始状态。';
+  const { water, power } = restoreFact(room, state, fact).values;
+  if (water === 3 && power > 0) {
+    return completed ? '水留下了，重置恢复了电。现在两个条件同时成立，可以点灯了。' :
+      '确认后，水位会保留，电量会恢复到满电。两项条件同时成立，就可以点灯。';
+  }
+  if (fact.field === 'power' && power === 0) {
+    return '这句话成立，但保留的是空电量。重置后仍然没电，还要先恢复电池。';
+  }
+  return '重置后水箱还没满，需要先灌水。每次只能保留一项，其余状态恢复到本关起点。';
+}
+
+export function readResetRecord(room, candidate) {
+  if (room.technique !== 'greenhouse' || candidate?.roomId !== room.id) return null;
+  try {
+    const fact = validateCarriedFact(candidate.fact);
+    const before = {};
+    for (const [field, definition] of Object.entries(CARRY_FIELDS)) {
+      const value = candidate.before?.[field];
+      if (!Number.isInteger(value) || value < 0 || value > definition.max) return null;
+      before[field] = value;
+    }
+    if (before[fact.field] !== fact.value) return null;
+    return { roomId: room.id, fact, before };
+  } catch {
+    return null;
+  }
+}

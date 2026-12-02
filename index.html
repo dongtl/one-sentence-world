@@ -1,0 +1,209 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+     Copyright (c) 2026 Dong. -->
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101913">
+  <meta name="description" data-i18n-content="用一句真实的话保留世界的一部分。其余状态恢复初始。" content="用一句真实的话保留世界的一部分。其余状态恢复初始。">
+  <title data-i18n="世界只存一句话">世界只存一句话</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="brand"><span class="brand-mark" aria-hidden="true"></span><span data-i18n="世界只存一句话">世界只存一句话</span></div>
+      <div class="header-actions">
+        <span id="generation-mode" class="mode" data-i18n="内置生成">内置生成</span>
+        <label class="language-picker"><span class="sr-only">语言 / Language</span>
+          <select id="language" aria-label="语言 / Language">
+            <option value="zh-CN">中文</option>
+            <option value="en">English</option>
+          </select>
+        </label>
+        <button id="new-game" data-i18n="新游戏" class="quiet" type="button">新游戏</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="page">
+    <section class="room-intro" aria-labelledby="room-title">
+      <p id="room-tag" class="room-tag"></p>
+      <h1 id="room-title"></h1>
+      <p id="room-intro" class="muted"></p>
+      <p id="world-rule" class="world-rule" hidden data-i18n="每次重置，可以保留一条已经成立的事实。其余状态回到本关起点。">每次重置，可以保留一条已经成立的事实。其余状态回到本关起点。</p>
+      <p id="inherited" class="inherited" hidden></p>
+      <p id="carry-explanation" class="carry-explanation" hidden></p>
+      <p id="translation-status" class="translation-status" role="status" hidden></p>
+      <button id="translation-retry" class="text-button" type="button" data-i18n="重试翻译" hidden>重试翻译</button>
+    </section>
+
+    <div class="layout">
+      <section class="panel mission-panel" aria-labelledby="mission-title">
+        <ol id="tutorial-steps" class="tutorial-steps" aria-label="温室进度" data-i18n-aria="温室进度" hidden>
+          <li><span aria-hidden="true">1</span><span data-i18n="灌水">灌水</span></li>
+          <li><span aria-hidden="true">2</span><span data-i18n="留水">留水</span></li>
+          <li><span aria-hidden="true">3</span><span data-i18n="点灯">点灯</span></li>
+          <li><span aria-hidden="true">4</span><span data-i18n="出门">出门</span></li>
+        </ol>
+        <div class="mission-copy" aria-live="polite">
+          <h2 id="mission-title" data-i18n="本关目标">本关目标</h2>
+          <p id="mission-description" class="muted"></p>
+        </div>
+        <button id="mission-action" class="primary" type="button" hidden></button>
+        <div class="mission-meters" aria-label="房间状态" data-i18n-aria="房间状态">
+          <div id="water-meter" class="meter water" role="meter" aria-label="水箱储量" data-i18n-aria="水箱储量" aria-valuemin="0" aria-valuemax="3" aria-valuenow="0">
+            <div class="meter-heading"><span data-i18n="水箱储量">水箱储量</span><strong>0 / 3</strong></div>
+            <div class="segments" aria-hidden="true"><i></i><i></i><i></i></div>
+          </div>
+          <div id="power-meter" class="meter power" role="meter" aria-label="电池电量" data-i18n-aria="电池电量" aria-valuemin="0" aria-valuemax="3" aria-valuenow="3">
+            <div class="meter-heading"><span data-i18n="电池电量">电池电量</span><strong>3 / 3</strong></div>
+            <div class="segments" aria-hidden="true"><i></i><i></i><i></i></div>
+          </div>
+          <p id="condition-summary" class="condition-summary" hidden></p>
+        </div>
+        <details id="reset-result" class="reset-result" hidden>
+          <summary id="reset-result-title" data-i18n="刚才的重置改变了什么？">刚才的重置改变了什么？</summary>
+          <p id="reset-result-fact" class="reset-result-fact"></p>
+          <ul id="reset-result-states" class="reset-states" aria-label="最近一次重置前后状态" data-i18n-aria="最近一次重置前后状态"></ul>
+          <p id="reset-result-message" class="reset-result-message" role="status"></p>
+        </details>
+      </section>
+
+      <section class="panel board-panel" aria-labelledby="board-title">
+        <div class="panel-heading">
+          <h2 id="board-title"></h2>
+          <div class="board-info">
+            <span id="turn" class="round-count" data-i18n="回合 00">回合 00</span>
+            <span id="exit-status" class="exit-status" data-i18n="出口锁定">出口锁定</span>
+          </div>
+        </div>
+        <div id="board-wrap" class="board-wrap">
+          <canvas id="board" tabindex="0" aria-label="房间地图。用方向键移动，用 E 操作相邻设备。" data-i18n-aria="房间地图。用方向键移动，用 E 操作相邻设备。"></canvas>
+          <div id="map-markers" class="map-markers" role="group" aria-label="地图设备" data-i18n-aria="地图设备"></div>
+          <span id="player-marker" class="player-marker" aria-hidden="true"><span class="map-caption" data-i18n="你">你</span></span>
+        </div>
+        <div class="board-controls">
+          <p class="map-intention" data-i18n="点设备查看 · 点地砖移动">点设备查看 · 点地砖移动</p>
+          <p class="key-hints"><kbd>WASD</kbd><span data-i18n="或方向键移动">或方向键移动</span><kbd>E</kbd><span data-i18n="操作">操作</span></p>
+          <div class="touch-controls" aria-label="逐格移动" data-i18n-aria="逐格移动">
+            <button class="quiet" type="button" data-dx="0" data-dy="-1" aria-label="向上走" data-i18n-aria="向上走">↑</button>
+            <button class="quiet" type="button" data-dx="-1" data-dy="0" aria-label="向左走" data-i18n-aria="向左走">←</button>
+            <button class="quiet" type="button" data-dx="0" data-dy="1" aria-label="向下走" data-i18n-aria="向下走">↓</button>
+            <button class="quiet" type="button" data-dx="1" data-dy="0" aria-label="向右走" data-i18n-aria="向右走">→</button>
+          </div>
+        </div>
+        <section id="inspector" class="inspector" aria-labelledby="inspection-name">
+          <div class="inspection-copy" aria-live="polite">
+            <div class="inspection-heading">
+              <h3 id="inspection-name" data-i18n="设备详情">设备详情</h3>
+              <span id="inspection-status" class="inspection-status" hidden></span>
+            </div>
+            <p id="inspection-description" class="muted" data-i18n="选择地图上的设备，查看它的用途和操作条件。">选择地图上的设备，查看它的用途和操作条件。</p>
+          </div>
+          <button id="inspection-action" class="quiet" type="button" hidden></button>
+        </section>
+        <div class="board-footer">
+          <p id="game-note" class="game-note" role="status"></p>
+          <div class="board-options">
+            <button id="greenhouse-replay" class="text-button" type="button" hidden data-i18n="回温室换一句">回温室换一句</button>
+            <button id="restart-room" class="text-button" type="button" data-i18n="重开本关">重开本关</button>
+          </div>
+        </div>
+        <p id="branch-return-hint" class="branch-return-hint" hidden data-i18n="想比较另一种选择？点「回温室换一句」，回到同一个出口重新选择。">想比较另一种选择？点「回温室换一句」，回到同一个出口重新选择。</p>
+      </section>
+
+      <aside class="sidebar" aria-label="存档和说明" data-i18n-aria="存档和说明">
+        <details id="memory-panel" class="panel memory-panel">
+          <summary id="memory-title" data-i18n="保留一句话">保留一句话</summary>
+          <p id="memory-description" class="muted" data-i18n="重置前写一句已经成立的话。只保留这一项，其他状态回到关卡起点。">重置前写一句已经成立的话。只保留这一项，其他状态回到关卡起点。</p>
+          <p id="autosave-status" class="autosave-status"></p>
+          <form id="memory-form">
+            <div id="memory-choices" class="suggestions" aria-label="选择当前事实" data-i18n-aria="选择当前事实">
+              <button type="button" data-fact="water" data-i18n="记住水位">记住水位</button>
+              <button type="button" data-fact="power" data-i18n="记住电量">记住电量</button>
+            </div>
+            <label class="sr-only" for="memory-phrase" data-i18n="写下一条真实事实">写下一条真实事实</label>
+            <textarea id="memory-phrase" rows="2" maxlength="120" autocomplete="off"
+              aria-describedby="memory-description" placeholder="例如，水箱是满的" required></textarea>
+            <p id="memory-error" class="error" role="alert" hidden></p>
+            <button type="submit" id="memory-submit" class="primary" data-i18n="预览保留后的世界">预览保留后的世界</button>
+            <p id="generation-progress" class="generation-progress" role="status" hidden></p>
+          </form>
+        </details>
+
+        <details class="panel help-panel">
+          <summary data-i18n="玩法说明">玩法说明</summary>
+          <ul>
+            <li data-i18n="靠近设备后可以操作。点设备查看，点地砖会沿可走的路线移动。移动一格或操作一次各消耗一回合。">靠近设备后可以操作。点设备查看，点地砖会沿可走的路线移动。移动一格或操作一次各消耗一回合。</li>
+            <li data-i18n="重置前可以把当前水位或电量写成一句话，只留这一项。角色和其余状态回到本关起点。">重置前可以把当前水位或电量写成一句话，只留这一项。角色和其余状态回到本关起点。</li>
+            <li data-i18n="走到开启的出口后，选一句真实的状态带到下一关。游玩进度会自动保存在当前浏览器。">走到开启的出口后，选一句真实的状态带到下一关。游玩进度会自动保存在当前浏览器。</li>
+            <li data-i18n="「重开本关」恢复进入本关时的状态；「新游戏」会从温室重新开始。">「重开本关」恢复进入本关时的状态；「新游戏」会从温室重新开始。</li>
+          </ul>
+        </details>
+
+        <details id="trace" class="panel trace-panel" hidden>
+          <summary data-i18n="关卡生成记录">关卡生成记录</summary>
+          <div id="trace-content" class="trace-content"></div>
+        </details>
+      </aside>
+    </div>
+    <footer class="license-footer">© 2026 Dong · <span data-i18n="限非商业使用">限非商业使用</span> ·
+      <a href="/LICENSE" data-i18n="许可条款">许可条款</a>
+    </footer>
+  </main>
+
+  <dialog id="memory-dialog" aria-labelledby="preview-title">
+    <form method="dialog">
+      <h2 id="preview-title" data-i18n="预览保留后的世界">预览保留后的世界</h2>
+      <p id="preview-phrase" class="preview-phrase"></p>
+      <section id="preview-comparison" class="preview-comparison" aria-labelledby="preview-comparison-title" hidden>
+        <h3 id="preview-comparison-title" data-i18n="比较两种选择">比较两种选择</h3>
+        <p class="muted" data-i18n="预览不会改变世界，确认后才会重置。">预览不会改变世界，确认后才会重置。</p>
+        <div class="preview-options" role="group" aria-label="选择要保留的状态" data-i18n-aria="选择要保留的状态">
+          <button id="preview-water" type="button" class="preview-option" data-preview-fact="water" aria-pressed="false"></button>
+          <button id="preview-power" type="button" class="preview-option" data-preview-fact="power" aria-pressed="false"></button>
+        </div>
+      </section>
+      <div id="preview-carry" class="fact-preview" hidden>
+        <span class="muted" data-i18n="下一关继承">下一关继承</span>
+        <strong id="preview-fact"></strong>
+      </div>
+      <div id="preview-reset" class="preview-reset">
+        <p class="muted" data-i18n="当前 → 重置后">当前 → 重置后</p>
+        <ul id="preview-states" aria-label="重置前后状态" data-i18n-aria="重置前后状态"></ul>
+      </div>
+      <p id="preview-consequence" class="preview-note"></p>
+      <div class="dialog-actions">
+        <button class="quiet" value="edit" autofocus data-i18n="修改句子">修改句子</button>
+        <button id="preview-confirm" class="primary" value="confirm" data-i18n="重置并保留这一句">重置并保留这一句</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="restart-dialog" aria-labelledby="restart-title">
+    <form method="dialog">
+      <h2 id="restart-title" data-i18n="开始新游戏？">开始新游戏？</h2>
+      <p class="preview-note" data-i18n="本机当前的进度将从温室重新开始。">本机当前的进度将从温室重新开始。</p>
+      <div class="dialog-actions">
+        <button class="quiet" value="cancel" data-i18n="继续游玩">继续游玩</button>
+        <button class="primary" value="confirm" data-i18n="开始新游戏">开始新游戏</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="branch-dialog" aria-labelledby="branch-title">
+    <form method="dialog">
+      <h2 id="branch-title" data-i18n="回到温室出口？">回到温室出口？</h2>
+      <p class="preview-note" data-i18n="回到同一个通关结局，重新选一句。本次分支进度将重开。">回到同一个通关结局，重新选一句。本次分支进度将重开。</p>
+      <div class="dialog-actions">
+        <button class="quiet" value="cancel" autofocus data-i18n="继续当前关">继续当前关</button>
+        <button class="primary" value="confirm" data-i18n="回去换一句">回去换一句</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script type="module" src="/app/web/ui.mjs"></script>
+</body>
+</html>
