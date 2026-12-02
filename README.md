@@ -4,6 +4,25 @@ English · [简体中文](README.zh-CN.md)
 
 A browser puzzle game where one true sentence survives a reset. Carry a fact into the next room and let AI agents turn it into a new puzzle, with device drawings and a verified solution.
 
+![The greenhouse tutorial with its map, device inspector, objectives, and one-fact memory panel](docs/images/gameplay-en.png)
+
+*Actual v0.7.0 gameplay: explore the greenhouse, inspect devices, and choose what survives a reset.*
+
+**Explore → keep one true fact → reset → enter a puzzle shaped by that fact.**
+
+<details>
+<summary>See the reset preview and a real AI generation record</summary>
+
+**One sentence changes the reset.** Filling the tank drains the battery. Keep “The water tank is full” and reset: the water stays, while the battery returns to full charge. The preview compares what each choice preserves and restores.
+
+![Reset preview comparing water and battery choices, with before-and-after values](docs/images/memory-reset-en.png)
+
+**Agents design the room and draw its devices; the harness verifies the result.** This screenshot replays an accepted DeepSeek Flash run. The generated bridge puzzle uses the carried water fact, and its expanded record shows room design, solution validation, device drawing, and delivery.
+
+![An accepted AI-generated bridge puzzle with its actual agent collaboration and harness validation record](docs/images/agent-generation-en.png)
+
+</details>
+
 ## Supported devices and requirements
 
 This is a browser game. The machine running the server needs Node.js 22 or later. Players opening its website do not need Node.js or a model API key. The runtime has no npm dependencies, so `npm install` is not required.
