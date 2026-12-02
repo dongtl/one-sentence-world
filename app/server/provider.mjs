@@ -4,6 +4,44 @@
 import { ASSET_PALETTE, ASSET_ROLES, ASSET_SIZE, OBJECT_KINDS, TECHNIQUES, validateEnglish } from '../game/schema.mjs';
 import { missingEnglish } from '../game/i18n.mjs';
 
+export function expandRoomChanges(output, base) {
+  if (output?.room) return {...output,proposalMode:'room'};
+  const record = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+  const allowed = new Set(['id','schemaVersion','technique','title','intro','grid','start','exit','fields','objects','memoryFacts','timers','water']);
+  const objectKeys = new Set(['id','kind','at','label','hint','stateField','visualWhen','actions']);
+  function checkKeys(value,depth=0) {
+    if (depth>16) throw new Error('规则改动嵌套过深');
+    if (value && typeof value==='object') for(const [key,child] of Object.entries(value)) {
+      if (['__proto__','prototype','constructor'].includes(key)) throw new Error('规则改动包含非法键');
+      checkKeys(child,depth+1);
+    }
+  }
+  if (!record(output?.changes) || !record(base?.room) || JSON.stringify(output).length>24000) throw new Error('规则改动需要 changes 对象');
+  checkKeys(output);
+  if (Object.keys(output.changes).some(key=>!allowed.has(key))) throw new Error('规则改动包含不支持的房间字段');
+  const room = {...structuredClone(base.room),...structuredClone(output.changes)};
+  if (output.changes.fields != null) {
+    if (!record(output.changes.fields)) throw new Error('规则字段改动必须是字典');
+    room.fields={...structuredClone(base.room.fields),...output.changes.fields};
+  }
+  if (output.changes.objects != null) {
+    if (!Array.isArray(output.changes.objects) || output.changes.objects.length>14) throw new Error('装置改动数量无效');
+    const objects = new Map(base.room.objects.map(object=>[object.id,structuredClone(object)]));
+    const changed=new Set();
+    for(const patch of output.changes.objects) {
+      if (!record(patch) || typeof patch.id!=='string' || changed.has(patch.id) ||
+          Object.keys(patch).some(key=>!objectKeys.has(key))) throw new Error('装置改动必须指定唯一 id 和支持的字段');
+      changed.add(patch.id);objects.set(patch.id,{...objects.get(patch.id),...structuredClone(patch)});
+    }
+    room.objects=[...objects.values()];
+  }
+  if (output.briefs != null && !record(output.briefs)) throw new Error('素材需求必须是字典');
+  const used = new Set(room.objects.map(object=>object.kind));
+  const briefs = {...Object.fromEntries(Object.entries(base.briefs??{}).filter(([kind])=>used.has(kind))),
+    ...structuredClone(output.briefs??{})};
+  return {room,briefs,proposalMode:'changes'};
+}
+
 export function modelFromEnvironment(env, request = fetch) {
   if (!env.OSW_MODEL_URL || !env.OSW_MODEL_NAME) return null;
   const url = new URL(env.OSW_MODEL_URL);
@@ -18,6 +56,7 @@ export function modelFromEnvironment(env, request = fetch) {
 
   async function complete(system, details, deadline) {
     let result;
+    const planning = deepSeekFlash && details.task === 'design' && details.plan?.generic;
     const timeoutSignal = AbortSignal.timeout(timeout);
     const signal = deadline ? AbortSignal.any([deadline, timeoutSignal]) : timeoutSignal;
     const payload = {
@@ -30,7 +69,7 @@ export function modelFromEnvironment(env, request = fetch) {
     };
     if (deepSeekFlash) {
       payload.thinking = { type: 'disabled' };
-      payload.max_tokens = details.task === 'design' ? 6144 : details.task === 'draw' ? 1024 :
+      payload.max_tokens = planning ? 4096 : details.task === 'design' ? 6144 : details.task === 'draw' ? 1024 :
         details.task === 'translate' ? 4096 : 128;
     }
     try {
@@ -42,14 +81,20 @@ export function modelFromEnvironment(env, request = fetch) {
       throw new Error('模型连接超时或不可用');
     }
     if (!result.ok) throw new Error('模型服务拒绝生成，请检查服务配置（HTTP ' + result.status + '）');
+    let finishReason = 'unknown';
+    let contentInfo = 'no-content';
     try {
       const resultText = await result.text();
       if (resultText.length > 160000) throw new Error();
-      const message = JSON.parse(resultText).choices?.[0]?.message?.content;
+      const choice = JSON.parse(resultText).choices?.[0];
+      finishReason = typeof choice?.finish_reason === 'string' ? choice.finish_reason.slice(0,30) : 'unknown';
+      const message = choice?.message?.content;
+      contentInfo = typeof message === 'string' ? 'chars=' + message.length + ',first=' + (message.trim().codePointAt(0) ?? 'empty') : typeof message;
       if (typeof message !== 'string' || message.length > 24000) throw new Error();
       return JSON.parse(message);
     } catch {
-      throw new Error('模型没有返回可读取的 JSON 对象');
+      if (signal.aborted) throw new Error('模型连接超时或不可用');
+      throw new Error('模型没有返回可读取的 JSON 对象（' + details.task + ' / ' + finishReason + ' / ' + contentInfo + '）');
     }
   }
 
@@ -71,32 +116,18 @@ export function modelFromEnvironment(env, request = fetch) {
     modelName: env.OSW_MODEL_NAME,
     async design({ protocolVersion = 1, index, seed, remembered, attempt, feedback, previous, plan, recent, library, example }, deadline) {
       const instructions = plan.generic ? [
-        '你是一个事实驱动的二维解谜游戏设计师，只提交 JSON {"room":房间,"briefs":新素材任务字典}。',
-        'room.schemaVersion 必须为 2，technique 必须为 generated。示例用于格式和规则说明，允许重新设计地图。',
-        '只能用有限整数字段、条件、set/add 动作与格网。禁止输出程序、HTML、SVG、网址或其他可执行内容。',
-        '坐标是从零开始的 [列,行]。grid 为等宽字符串数组，只能有 # . ~，高度4至11，宽度5至13。',
-        '入口、出口、装置占不同的 . 格。设备在相邻格操作，一次移动或操作消耗一回合。',
-        '保留 water、power 两个字段，max 都为3。总共最多9个字段，每字段有start和max，最大max为12。',
-        'remembered 是程序已确认的唯一事实。其 definition.field 对应入关值 remembered.value。',
-        '该字段的默认 start 必须与继承值不同。引擎从默认状态开始，仅叠加这一个值。不要提供其他入关记忆。',
-        '二值事实的 definition 必须原样保留在 memoryFacts；同一对象的 id、kind、label、stateField 必须保持原样，只能改变坐标。',
-        '继承对象可以只读、actions为空。它的原配方在 catalogue 中，不能提交重画任务或改变原画法。',
-        'memoryFacts 至多包含两个二值定义，water/power资源定义会由程序补齐。',
-        '必须新提供一个不同的二值事实定义：id,subjectId,property,field,objectId,type:"boolean",max:1,label,statements:[0值句子,1值句子]。',
-        '新定义的field必须属于room.fields且max=1，objectId必须对应实际对象；对象stateField等于该field。不能绑定计时器。',
-        '新事实的字段、对象、身份与入关事实不同。规范句要准确说出这件对象的单一状态，不要包含两件事。',
-        'label和装置名最多28字，每句最多120字。需要两台不同装置的实际状态变化。',
-        '通关解法必须让新事实从默认值发生变化，且最终状态仍不同于默认值，供玩家再次带走。',
-        '通关路线须真正受继承事实影响；拿掉继承覆盖后，同一操作路线应失败。不能只在提示里声称有影响。',
-        '条件是 [字段,"="、">="或"<=",整数] 数组。动作有 when,set,add,text，按数组选择第一个满足when的动作。',
-        'timers 最多两个，每回合递减；~ 地格通行依赖 room.water 条件。可不用计时和水道。',
-        '新配方交给 briefs，每种kind提交 {role:"control"或"bridge"或"other",description:"外观需求"}。不要在room.assets内直接画图。',
-        '最多三种自定义配方，继承配方也算一种。新配方与库中kind不能重名。通关要操作新装置并改变其画面。',
-        '自定义装置有 visualWhen；如果绑定二值事实，必须恰好为 [[stateField,"=",1]]。',
-        'plan.requireNewAsset为true时，至少安排一个新绘制且实际使用的装置。否则可复用catalogue中已有kind。',
-        '不能只改名字或临时字段名。请改变地图布局或实际规则，让解法区别于示例与近期房间。',
-        '先提交中文提示，英文由独立请求补齐。提示必须写清实际目标和操作条件。',
-        '反馈来自确定性验收，修改反馈指出的问题。只输出JSON。'
+        'Edit the supplied verified puzzle. Return JSON {"changes":{...},"briefs":{...}} only. Do not output a complete room.',
+        'The base is previous when present, otherwise example. Omitted room properties stay unchanged. fields merge by field name; objects merge by id. An actions array replaces that device’s whole actions array.',
+        'Prefer ONE small mechanical change to an existing interactive device and update its Chinese hint/text to match. Do not add devices or redesign the map merely to look different.',
+        'For example, preserve an existing control action’s when/set, add a resource requirement such as ["power",">=",1] and consume it with add:{"power":-1}, provided the inherited starting state can afford it.',
+        'Copy actual existing object ids and field names from the base. Never use placeholder ids, ellipses, code, formulas or comments. Output concrete JSON values.',
+        'Keep the inherited fact definition and its subject id/kind/label/stateField unchanged. Keep its default different from remembered.value; the engine overlays only this value.',
+        'The base already supplies two required state-changing devices and an outgoing binary fact. Preserve that chain; you need not invent another fact definition.',
+        'The result must be solvable with the inherited fact, fail the same route without it, and produce the outgoing state at victory. Cosmetic or id-only changes are rejected.',
+        'Reuse the base briefs for its existing custom kinds: omit briefs if no new kind is added. A new custom kind requires the exact same briefs key with role and description. Builtin kinds never get briefs.',
+        'Permitted changes: title,intro,grid,start,exit,fields,objects,memoryFacts,timers,water. New fields/devices are allowed when needed, but preserve all invariants and limits. Coordinates are zero-based [column,row] and distinct floor tiles.',
+        'Conditions are arrays of [field,"="/">="/"<=",integer]; actions use when,set,add,text. Every action changes state. Read-only objects have actions:[]. Existing values and field maxima bound all effects.',
+        'If feedback is present, fix only that issue on previous; preserve all other valid data and briefs. Return JSON data only.'
       ] : [
         '你是解谜游戏的关卡设计师。提交 JSON 对象 {"room": 关卡, "briefs": 新素材任务字典}，沿用示例字段。',
         '优先沿用示例 grid、start、exit.at 和装置坐标，从关键互动规则设计不同的解法。提交前核对每个坐标。',
@@ -126,10 +157,13 @@ export function modelFromEnvironment(env, request = fetch) {
       return complete(instructions.join(' '), {
         task: 'design', protocolVersion, index, seed, remembered: plan.generic ? remembered : legacyFact,
         attempt, feedback, previous, example, plan,
+        ...(plan.generic ? {layoutHints:{validFloorTiles:example.room.grid.flatMap((row,y)=>
+          [...row].flatMap((tile,x)=>tile==='.'?[[x,y]]:[]))}} : {}),
         recent: recent.slice(-2), objectKinds: OBJECT_KINDS, assetRoles: ASSET_ROLES,
         catalogue: Object.entries(library).map(([id, { role }]) => ({ id, role })),
         techniques: plan.generic ? ['generated'] : TECHNIQUES.filter(technique => !['greenhouse', 'generated'].includes(technique)),
-      }, deadline).then(async output => {
+      }, deadline).then(async result => {
+        const output = plan.generic ? expandRoomChanges(result,previous??example) : result;
         if (!output?.room) throw new Error('关卡设计需要提交 room 和 briefs');
         output.room.translations = await completeEnglish(output.room, deadline);
         return output;

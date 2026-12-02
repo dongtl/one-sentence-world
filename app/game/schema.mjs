@@ -257,8 +257,8 @@ function normalizeRoom(input, library, briefs) {
     return normalized;
   });
   requireRule(Object.keys(assets).length <= ROOM_ASSET_LIMIT, '一个房间最多使用 3 种自定义装置配方');
-  requireRule([...Object.keys(declaredAssets), ...Object.keys(briefs)].every(id => Object.hasOwn(assets, id)),
-    '房间定义了未使用的装置配方');
+  const unusedAssets = [...Object.keys(declaredAssets), ...Object.keys(briefs)].filter(id => !Object.hasOwn(assets, id));
+  requireRule(unusedAssets.length === 0, '房间定义了未使用的装置配方：' + unusedAssets.join(', '));
 
   const timers = input.timers ?? [];
   requireRule(Array.isArray(timers) && timers.length <= 2 && new Set(timers).size === timers.length &&

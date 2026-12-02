@@ -10,6 +10,7 @@ import { buildGenericDraft } from '../app/game/generic-rooms.mjs';
 import { generationPlan } from '../app/game/rooms.mjs';
 import { makeState, replay } from '../app/game/engine.mjs';
 import { validateRoom, mergeAssetLibrary } from '../app/game/schema.mjs';
+import {validateRoomPlan} from '../app/game/schema.mjs';
 import { modelFromEnvironment } from '../app/server/provider.mjs';
 import { createGameServer } from '../server.mjs';
 import { factRoom, deviceRecipe } from './helpers/facts-fixtures.mjs';
@@ -50,6 +51,88 @@ test('新版出关返回实际继承和下一条事实证明，并能连续通�
     recent.push(level.signature);
     if (recent.length > 6) recent.shift();
   }
+});
+
+test('模型验收需要三类真实模型成功，离线可解与伪造证明不能替代',async()=>{
+  let smoke;await assert.doesNotReject(async()=>{smoke=await import('../scripts/verify-model.mjs')});
+  assert.equal(typeof smoke.summarizeModelChecks,'function');
+  assert.equal(typeof smoke.inspectModelLevel,'function');
+  const body=request();const level=await generateRoom(body);
+  const model={...level,source:'model',provenance:{...level.provenance,source:'model',model:'synthetic-test'},
+    collaboration:['design','rules','asset','publish'].map(stage=>({stage,status:'accepted'}))};
+  const result=smoke.inspectModelLevel(model,{...body,factType:'flower'});
+  assert.ok(Object.values(result.checks).every(value=>value===true));
+  const forged=smoke.inspectModelLevel({...model,solution:[]},{...body,factType:'flower'});
+  assert.equal(forged.checks.replay,false);
+  const changed=structuredClone(model);changed.room.objects.find(o=>o.id===body.remembered.definition.objectId).label='替身';
+  assert.equal(smoke.inspectModelLevel(changed,{...body,factType:'flower'}).checks.identity,false);
+  const accepted=['water','power','flower'].flatMap(factType=>[781045,24681357].map(seed=>({...result,factType,seed})));
+  assert.deepEqual(smoke.summarizeModelChecks(accepted),{passed:true,missingTypes:[]});
+  assert.deepEqual(smoke.summarizeModelChecks(accepted.map(item=>item.factType==='flower'?{...item,source:'offline'}:item)),
+    {passed:false,missingTypes:['flower']});
+  assert.equal(smoke.summarizeModelChecks(accepted.map(item=>item.factType==='flower'?{...item,checks:{...item.checks,newArt:false}}:item)).passed,false);
+});
+
+test('设计反馈指出未使用素材标识，通用模型请求提供可核对的示例地砖',async()=>{
+  const room=buildGenericDraft({...request(),index:1});
+  const plan=proposal(room);plan.briefs.orphan_device={role:'control',description:'未关联装置'};
+  assert.throws(()=>validateRoomPlan(plan),/未使用.*orphan_device/u);
+  const provider=modelFromEnvironment({OSW_MODEL_URL:'https://model.example/v1/chat/completions',OSW_MODEL_NAME:'fixture'},async(_,init)=>{
+    const payload=JSON.parse(init.body);const details=JSON.parse(payload.messages[1].content);
+    assert.equal(details.task,'design');
+    assert.ok(details.layoutHints.validFloorTiles.length>0);
+    assert.ok(details.layoutHints.validFloorTiles.every(([x,y])=>room.grid[y][x]==='.'));
+    return new Response(JSON.stringify({choices:[{message:{content:JSON.stringify(proposal(room))}}]}));
+  });
+  await provider.design({...request(),attempt:0,feedback:null,previous:null,plan:generationPlan(request()),recent:[],library:{},example:proposal(room)});
+});
+
+test('Flash 规则差量设计使用有界 JSON，截断错误包含阶段与结束原因',async()=>{
+  const room=buildGenericDraft(request());let calls=0;
+  const provider=modelFromEnvironment({OSW_MODEL_URL:'https://api.deepseek.com/chat/completions',OSW_MODEL_NAME:'deepseek-flash'},async(_,init)=>{
+    calls++;const body=JSON.parse(init.body);
+    assert.deepEqual(body.thinking,{type:'disabled'});assert.equal(body.reasoning_effort,undefined);
+    assert.equal(body.max_tokens,4096);
+    return new Response(JSON.stringify({choices:[{finish_reason:'length',message:{content:'{"room":'}}]}));
+  });
+  await assert.rejects(provider.design({...request(),attempt:0,plan:generationPlan(request()),recent:[],library:{},example:proposal(room)}),/design.*length/u);
+  assert.equal(calls,1);
+});
+
+test('模型可提交有界规则改动，程序补齐房间骨架后仍独立验关，不执行代码',async()=>{
+  let adapter;await assert.doesNotReject(async()=>{adapter=await import('../app/server/provider.mjs')});
+  assert.equal(typeof adapter.expandRoomChanges,'function');
+  const room=buildGenericDraft(request());const base=proposal(room);
+  const device=room.objects.find(o=>o.actions.length&&room.assets[o.kind]);
+  const action=structuredClone(device.actions[0]);action.when.push(['power','>=',1]);action.add={power:-1};
+  const patch={changes:{title:'花粉动力间',objects:[{id:device.id,actions:[action]}]}};
+  const expanded=adapter.expandRoomChanges(patch,base);
+  assert.equal(expanded.room.title,'花粉动力间');
+  assert.deepEqual(expanded.room.grid,room.grid);
+  assert.deepEqual(expanded.room.objects.find(o=>o.id===device.id).actions[0].add,{power:-1});
+  assert.deepEqual(expanded.briefs,base.briefs);
+  assert.notDeepEqual(expanded.room.objects,room.objects);
+  assert.deepEqual(base,proposal(room));
+  for(const invalid of [{changes:{script:'process.exit()'}},JSON.parse('{"changes":{"fields":{"__proto__":{"start":0,"max":1}}}}'),
+    {changes:{objects:[{actions:[]}]}}])assert.throws(()=>adapter.expandRoomChanges(invalid,base));
+});
+
+test('规则差量通过真实 provider 与素材工位后，才成为有新事实和绘图的模型关卡',async()=>{
+  const provider=modelFromEnvironment({OSW_MODEL_URL:'https://model.example/v1/chat/completions',OSW_MODEL_NAME:'delta-fixture'},async(_,init)=>{
+    const details=JSON.parse(JSON.parse(init.body).messages[1].content);let output;
+    if(details.task==='design'){
+      const device=details.example.room.objects.find(o=>details.example.briefs[o.kind]);
+      const action=structuredClone(device.actions[0]);action.when.push(['power','>=',1]);action.add={power:-1};
+      output={changes:{objects:[{id:device.id,actions:[action]}]}};
+    }else if(details.task==='draw')output=deviceRecipe;
+    else throw new Error('Unexpected task: '+details.task);
+    return new Response(JSON.stringify({choices:[{message:{content:JSON.stringify(output)}}]}));
+  });
+  const level=await generateRoom(request(),{provider});
+  assert.equal(level.source,'model');assert.ok(level.factProof.next);
+  assert.ok(level.assetProof.some(proof=>proof.mode==='new'));
+  assert.ok(replay(level.room,level.solution,flower()).state.won);
+  assert.ok(!replay(level.room,level.solution).state.won);
 });
 
 test('复制后只改对象与中间字段标识，仍然会被最近关卡去重拒绝', () => {

@@ -12,6 +12,7 @@ import {setTimeout as delay} from 'node:timers/promises';
 import {createGameServer} from '../server.mjs';
 import {findSolution} from '../app/game/engine.mjs';
 import {greenhouse} from '../app/game/rooms.mjs';
+import {missingEnglish} from '../app/game/i18n.mjs';
 
 const candidates=[process.env.BROWSER_PATH,'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
   'C:/Program Files/Google/Chrome/Application/chrome.exe','/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
@@ -20,7 +21,9 @@ const executable=candidates.find(path=>existsSync(path));
 if(!executable)throw new Error('Set BROWSER_PATH to an installed Chromium browser executable.');
 const output=resolve('work/browser-checks'); await mkdir(output,{recursive:true});
 const profile=await mkdtemp(join(tmpdir(),'osw-v070-owned-'));
-const server=createGameServer().listen(0,'127.0.0.1'); await once(server,'listening');
+const server=createGameServer({provider:{async translate(room){return {en:{...room.translations?.en,
+  ...Object.fromEntries(missingEnglish(room).map(text=>[text,'Migration fixture']))}}}}})
+  .listen(0,'127.0.0.1'); await once(server,'listening');
 const base='http://127.0.0.1:'+server.address().port;
 let browser,socket;
 async function poll(check,message){for(let i=0;i<140;i++){const result=await check();if(result)return result;await delay(100)}throw new Error(message)}
@@ -102,6 +105,15 @@ try {
   await choose(preserved.verification.factProof.next.definitionId);await confirm();
   assert.equal(await evaluate('localStorage.getItem("one-sentence-world/run/1")'),beforeFailure);
   assert.equal(await evaluate('document.querySelector("#memory-error").hidden'),false);
+  const legacy=JSON.parse(wonRaw);delete legacy.formatVersion;
+  delete legacy.room.schemaVersion;delete legacy.room.memoryFacts;legacy.room.title='迁移专用温室';
+  for(const object of legacy.room.objects)delete object.stateField;
+  const legacyRaw=JSON.stringify(legacy);
+  await evaluate('localStorage.setItem("one-sentence-world/run/1",'+JSON.stringify(legacyRaw)+');localStorage.removeItem("one-sentence-world/backup/0.6")');
+  await command('Page.reload');await ready();
+  await poll(()=>evaluate('document.querySelector("#room-title").textContent==="Migration fixture"'),'Legacy translation did not finish');
+  assert.equal(await evaluate('localStorage.getItem("one-sentence-world/run/1")'),legacyRaw,'Loading/auto translation must not migrate-write the original save');
+  assert.equal(await evaluate('localStorage.getItem("one-sentence-world/backup/0.6")'),null);
   assert.deepEqual(errors,[]);
   console.log('PASS | owned headless browser: tutorial, three choices, cancel, checkpoint return, binary carry, disconnect fallback, refresh, zh/en at 1440/390/320');
   console.log('Screenshots: '+output);

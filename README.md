@@ -99,11 +99,36 @@ Try the first greenhouse puzzle in this order:
 1. Follow the objective to find the pump and fill the tank. Pumping drains the battery.
 2. Write “The water tank is full”. Preview that only the water level is kept and that the reset restores the battery's starting charge.
 3. Use the restored charge and retained water to complete the lighting and growing objective, then walk to the exit.
-4. Choose a true fact at the exit to enter the next room. A full tank leads to the timed bridge canal; a full battery leads to the two-circuit switch room. “Choose another memory” returns from the second room to the same greenhouse ending so you can try the other branch.
+4. Choose a true fact at the exit. Keep the full tank for the timed bridge canal, the full battery for the two-circuit switch room, or the flowering seedling for a fact-driven generated room. “Choose another memory” returns from the second room to the same greenhouse ending.
 
 Timed devices count game turns. Clicking a distant tile can move several tiles in one action, consuming a turn for each step. Chinese and English facts work locally, including “The battery has 2 units of charge”. The sentence must match the current state.
 
 In the greenhouse, the reset dialog lets you compare keeping water versus battery. Previewing does not change progress; the reset happens only after confirmation. The objective card then shows the water and battery values before and after the latest reset, saved with the run. The second room explains the inherited memory, and “Choose another memory” lets you compare the other branch.
+
+## Facts become the next puzzle
+
+Before completing the greenhouse, you can retain water or power. Victory unlocks a third fact: **“This seedling is blooming.”** The same seedling, its identity and its appearance enter the next room. Its position may change. Its flowering state must affect a real operation in the verified solution.
+
+Every new generic room needs two state-changing operations on different devices and produces another carryable binary state along its solution, such as an unlocked latch. Finish the room and keep that new fact to continue the chain. It **replaces** the previous fact; memories do not accumulate into an inventory of powers. The first full-water/full-power rooms retain their teaching mechanics; subsequent protocol-2 rooms use the generic rules planner.
+
+Click a suggested fact to see its source object and canonical sentence. Reset previews show the actual state changes. Cancel changes nothing. A next-room transition is committed only after local validation and replay; a failed generation preserves the current room and greenhouse checkpoint. “What did this fact change? · Spoilers” is collapsed and explains actual counterfactual evidence when opened.
+
+Supported facts are existing water/power values 0–3 and declared device states 0/1, including a true zero state. Canonical Chinese and English sentences work locally. Other phrasing may be parsed by the configured model, but must still resolve to one declared fact matching the current state. Arbitrary new rules, relationships, executable code and multiple simultaneous facts are unsupported.
+
+The offline fallback has a bounded set of layouts and procedural drawing variants. It supports continued play, with recent-room checks, without promising infinitely unique puzzles. The project does not train a model or maintain a global asset collection. Model and offline sources are shown separately; a ready model indicator alone does not prove a room came from the model.
+
+| Bound | Current value |
+| --- | --- |
+| Fact definitions per room | 2 resources plus at most 2 device facts |
+| Active inherited facts | 1 |
+| Room size / devices / fields | 5–13 columns, 4–11 rows / 14 devices / 9 fields |
+| Custom drawing recipes | 3 per room, including carried art; latest 12 in the run cache |
+| Drawing layers | Up to 10 per idle/active state |
+| Search / recent-room checks | 16,000 states / latest 6 mechanical signatures |
+| Model generation | 2 attempts per task, 52-second total budget; 2 concurrent generation requests |
+| Protocol input / sequence bound | 64,000 bytes / room index up to 1,000,000 |
+
+The sequence bound is an integer guard, not a promise of one million authored levels. A carried object's recipe travels with its fact, so cache eviction does not replace its appearance.
 
 ## Configure AI generation
 
@@ -135,7 +160,9 @@ OSW_MODEL_API_KEY=your-key
 node --env-file=.env server.mjs
 ~~~
 
-Restart the server after editing `.env`. The key stays on the server, and phone and computer browsers use that server's model configuration. For official DeepSeek Flash, the adapter requests non-thinking JSON output for interactive generation.
+Restart the server after editing `.env`. The key stays on the server, and phone and computer browsers use that server's model configuration. Official DeepSeek Flash uses non-thinking JSON; generic design proposals have a 4,096-token cap and default 20-second request timeout. `OSW_MODEL_TIMEOUT_MS` can set 1,000–30,000ms; the total room budget remains 52 seconds.
+
+Generic design accepts bounded declarative changes over a supplied room or previous draft: fields merge by name and device changes merge by ID. The program supplies unchanged scaffolding; the model designs actual rules, requirements, costs and new device briefs. Full-room proposals remain supported. Both forms must change the example's mechanics and pass the same independent checks; name, color or prose changes alone do not qualify.
 
 The “AI connected” indicator, or a health response with `mode: "model"`, means that the server loaded model settings. Check the room's collaboration record to see whether an actual generation request succeeded.
 
@@ -154,11 +181,19 @@ Saved data includes the room, player position, turn count, water and battery val
 Keep these save rules in mind:
 
 - Each browser profile stores one run per origin. The scheme, hostname or IP, and port identify an origin. `localhost`, `127.0.0.1`, and the computer's LAN IP have separate saves, as do HTTP versus HTTPS and different ports.
-- Phones and computers save independently. A different device, browser, or browser profile cannot directly read the original save. Account-based cloud sync and save import/export are not implemented.
+- Phones and computers save independently. A different device, browser, or browser profile cannot directly read the original save. Account-based cloud sync and a general save-import interface are not implemented. Recovery warnings offer raw-file exports.
 - Keep the computer's IP and port stable for phone trials. Visiting a new IP assigned by the router opens a separate save location.
 - Clearing website data deletes the save. Private-browsing sessions generally do not retain it after closing. Blocked storage, insufficient space, or browser cleanup may also prevent progress from persisting.
 - Closing during next-room generation does not resume that task on reopening. The last saved game state is restored and generation needs to be requested again. Unconfirmed input and dialogs are not committed progress.
 - “Restart room” restores the current room's entry state. Confirming “New game” replaces the current run with a fresh greenhouse game.
+
+### Upgrading a 0.6 save and recovering backups
+
+The main key stays `one-sentence-world/run/1`; new saves contain `formatVersion: 2`. Loading legacy data does not erase it. Only the structurally known original greenhouse gains the new seedling identity; a saved model room is never guessed to contain that seedling merely because it has a field named `bloom`.
+
+Before the first migrated save is written, the exact original text is copied to `one-sentence-world/backup/0.6`. Later saves retain that backup. A different existing backup, a storage/quota error, or another tab changing the main save blocks the write and shows a warning. Malformed data starts a temporary in-memory game while retaining its text. A newer unsupported save version is never overwritten.
+
+If saving is blocked, keep the page open and use **Export run** and **Export old backup** in the warning. Keep both files before making changes. On desktop Chromium browsers, DevTools → Application → Local storage → the original game origin shows the two keys. After exporting both, an experienced user can restore a chosen file's complete JSON text into the main key and reload. Restoring old data uses the same migration protection; if a different backup conflicts, preserve it externally before removing only that conflicting backup entry. Do not clear all website data as a recovery step. Exported saves contain game state and generated content, so review them before sharing.
 
 ## Troubleshooting
 
@@ -178,10 +213,15 @@ Keep these save rules in mind:
 ~~~sh
 npm run demo
 npm run verify
+npm run verify:browser
 npm run verify:model
 ~~~
 
-Run these commands from the project folder. In Windows PowerShell, you can use `npm.cmd` in place of `npm`. The first two commands run without model credentials. `verify:model` reads the project's `.env` and uses the configured service to generate and validate both full-water and full-battery branches. This command consumes model usage. It reports a failure if either branch falls back to built-in content.
+Run these commands from the project folder. In Windows PowerShell, use `npm.cmd` if needed. The demo and unit tests need no model credentials. `verify:browser` uses its own headless Chromium process, temporary profile and ephemeral local server; it never attaches to your normal browser. Set `BROWSER_PATH` to an installed Chromium executable if automatic detection fails. It checks the tutorial, three choices, successive device facts, cancel/fallback/reload, and Chinese/English layouts at 1440/390/320px. This is not physical-device testing.
+
+`verify:model` reads the project's `.env` (or `OSW_MODEL_ENV_FILE`) and consumes model usage: exactly six room requests per round, seeds `[781045, 24681357]` × water/power/flower, at most two concurrently. It independently replays solutions with and without the fact and checks English, identity, rules, next facts and applicable new art. It requires at least one fully accepted **model** result for each type; offline successes do not count. Reports and screenshots go to ignored `work/`. A six-case smoke result is bounded evidence, not a statistical reliability estimate.
+
+The browser uses protocol 2. Existing clients omitting `protocolVersion`, or sending `1`, retain water/power APIs and the older planner. Protocol 2 uses complete version-2 fact tokens; `/api/memory` additionally validates a supplied room/current-state snapshot. This is single-player state validation, not server-authoritative anti-cheat.
 
 Use Node.js 22 or later for hosting. Set `PORT`, `HOST`, and model settings through server environment variables; hosted services commonly use `HOST=0.0.0.0`. Start with `npm start`, or `node --env-file=.env server.mjs` when managing settings in `.env`. No frontend build step is required: the same service serves the page and API. Health checks use `/api/health`. Configure an accessible HTTPS URL through your hosting platform for access across networks. The current version has no built-in account authentication or per-user model usage limits; provide those through the deployment environment before exposing a public model-backed service.
 

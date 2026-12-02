@@ -9,6 +9,7 @@ export function languageFor(preference) {
 }
 
 const english = new Map(Object.entries({
+  '从候选中保留一条当前真实的资源或装置状态。温室通关后可带走开花的幼苗，后续新事实替换旧事实。': 'Keep one currently true resource or device state. After the greenhouse, you can carry the blooming seedling. Each new fact replaces the old one.',
   '事实接力间': 'Fact relay room',
   '未启动': 'Inactive',
   '这句事实改变了什么？· 含剧透': 'What did this fact change? · Spoilers',
@@ -406,6 +407,8 @@ const english = new Map(Object.entries({
 }));
 
 const templates = [
+  ['模型没有返回可读取的 JSON 对象（{0}）', 'The model did not return readable JSON ({0}).'],
+  ['房间定义了未使用的装置配方：{0}', 'The room defines unused device recipes: {0}'],
   ['你保留了「{0}」', 'You kept “{0}”.'],
   ['你带来的「{0}」已经生效。查看设备条件，找出这条记忆能帮上哪一步。', 'Your memory “{0}” is active. Inspect device requirements to find where it helps.'],
   ['第 {0} 关 / {1}', 'Room {0} / {1}'],

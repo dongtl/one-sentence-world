@@ -134,7 +134,7 @@ async function translateSavedRoom() {
     if (missingEnglish(updated).length) throw new Error('翻译缺少房间文本');
     run.room = updated;
     invalidateLanguage();
-    persist();
+    if (!saveContext.needsBackup && !saveContext.warning) persist();
     render();
   } catch {
     if (run.room === original) {

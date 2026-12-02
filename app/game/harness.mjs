@@ -268,7 +268,7 @@ export async function generateRoom({ protocolVersion = 1, index, seed, remembere
       return { ...checked, source, attempts, ...(collaboration.length && { collaboration }),
         ...(protocolVersion === 2 ? {protocolVersion, provenance: {
           model: source === 'model' ? String(provider?.modelName ?? 'custom-provider') : null,
-          promptVersion: 'memory-facts-v1', source
+          promptVersion: 'memory-facts-v8', source
         }} : {}) };
     } catch (error) {
       attempts.push({ source, accepted: false, reason: String(error.message || error).slice(0, 190) });
