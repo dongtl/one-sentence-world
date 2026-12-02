@@ -1,0 +1,222 @@
+{
+  "fixtureDescription": "Synthetic snapshot generated with the published v0.6.0 engine; no player data.",
+  "index": 3,
+  "seed": 781045,
+  "room": {
+    "id": "old_model_chamber",
+    "technique": "frost",
+    "title": "旧模型存档测试间",
+    "intro": "让三格水面结冰，趁冰融化前走到岸对面。",
+    "grid": [
+      "#########",
+      "#...#...#",
+      "#...#...#",
+      "#..~~~..#",
+      "#...#...#",
+      "#...#...#",
+      "#########"
+    ],
+    "start": [
+      1,
+      3
+    ],
+    "exit": {
+      "at": [
+        7,
+        3
+      ],
+      "when": [],
+      "hint": "出口在水面另一侧"
+    },
+    "fields": {
+      "water": {
+        "start": 0,
+        "max": 3
+      },
+      "power": {
+        "start": 0,
+        "max": 3
+      },
+      "ice": {
+        "start": 0,
+        "max": 12
+      },
+      "bloom": {
+        "start": 0,
+        "max": 1
+      }
+    },
+    "objects": [
+      {
+        "id": "water_source",
+        "kind": "source",
+        "at": [
+          1,
+          5
+        ],
+        "label": "补水装置",
+        "hint": "将水箱恢复至满水位。",
+        "actions": [
+          {
+            "when": [
+              [
+                "water",
+                "<=",
+                2
+              ]
+            ],
+            "set": {
+              "water": 3
+            },
+            "add": {},
+            "text": "补水完成"
+          }
+        ]
+      },
+      {
+        "id": "hand_crank",
+        "kind": "crank",
+        "at": [
+          3,
+          1
+        ],
+        "label": "手摇充电器",
+        "hint": "每次操作恢复一格电量。",
+        "actions": [
+          {
+            "when": [
+              [
+                "power",
+                "<=",
+                2
+              ]
+            ],
+            "set": {},
+            "add": {
+              "power": 1
+            },
+            "text": "电量增加一格"
+          }
+        ]
+      },
+      {
+        "id": "freezer",
+        "kind": "frost",
+        "at": [
+          3,
+          4
+        ],
+        "label": "冷却开关",
+        "hint": "需要水和 2 格电量。冰面维持 6 回合。",
+        "actions": [
+          {
+            "when": [
+              [
+                "water",
+                ">=",
+                1
+              ],
+              [
+                "power",
+                ">=",
+                2
+              ]
+            ],
+            "set": {
+              "ice": 6
+            },
+            "add": {},
+            "text": "冰面形成了，还剩 6 回合"
+          }
+        ]
+      },
+      {
+        "id": "battery",
+        "kind": "battery",
+        "at": [
+          2,
+          2
+        ],
+        "label": "电池组",
+        "hint": "查看冷却设备所需的电量。",
+        "actions": []
+      }
+    ],
+    "timers": [
+      "ice"
+    ],
+    "water": [
+      [
+        "ice",
+        ">=",
+        1
+      ]
+    ],
+    "assets": {},
+    "translations": {
+      "en": {
+        "旧模型存档测试间": "Saved model chamber fixture",
+        "让三格水面结冰，趁冰融化前走到岸对面。": "Freeze the three water tiles and cross before the ice melts.",
+        "出口在水面另一侧": "The exit is across the water.",
+        "补水装置": "Refill",
+        "将水箱恢复至满水位。": "Refills the tank to full.",
+        "补水完成": "Tank refilled.",
+        "手摇充电器": "Hand crank",
+        "每次操作恢复一格电量。": "Restores one battery unit per use.",
+        "电量增加一格": "Battery increased by one unit.",
+        "冷却开关": "Freeze switch",
+        "需要水和 2 格电量。冰面维持 6 回合。": "Needs water and 2 battery units. Ice lasts 6 turns.",
+        "冰面形成了，还剩 6 回合": "Ice formed for 6 turns.",
+        "电池组": "Battery pack",
+        "查看冷却设备所需的电量。": "Shows the power needed by the cooling equipment."
+      }
+    }
+  },
+  "current": {
+    "x": 1,
+    "y": 4,
+    "turn": 2,
+    "won": false,
+    "values": {
+      "water": 3,
+      "power": 3,
+      "ice": 0,
+      "bloom": 1
+    }
+  },
+  "startFact": {
+    "field": "power",
+    "value": 3
+  },
+  "entryPhrase": "电池是满的",
+  "latestPhrase": "",
+  "recent": [
+    "{\"grid\":[\"#########\",\"#...#...#\",\"#...#...#\",\"#..~~~..#\",\"#...#...#\",\"#...#...#\",\"#########\"],\"start\":[1,3],\"exit\":[7,3],\"goal\":[],\"fields\":{\"water\":{\"start\":0,\"max\":3},\"power\":{\"start\":0,\"max\":3},\"ice\":{\"start\":0,\"max\":12}},\"water\":[[\"ice\",\">=\",1]],\"timers\":[\"ice\"],\"objects\":[[\"water_source\",\"source\",[1,5],[[[[\"water\",\"<=\",2]],{\"water\":3},{}]]],[\"hand_crank\",\"crank\",[3,1],[[[[\"power\",\"<=\",2]],{},{\"power\":1}]]],[\"freezer\",\"frost\",[3,4],[[[[\"water\",\">=\",1],[\"power\",\">=\",2]],{\"ice\":6},{}]]],[\"battery\",\"battery\",[2,2],[]]]}"
+  ],
+  "verification": {
+    "attempts": [
+      {
+        "source": "model",
+        "accepted": true,
+        "reason": "Synthetic model-room fixture."
+      }
+    ],
+    "impact": {
+      "type": "route",
+      "moves": 10,
+      "baselineMoves": 18,
+      "difference": {
+        "step": 4,
+        "action": "操作冷却开关",
+        "kept": "冰面形成了，还剩 6 回合",
+        "removed": "无法执行。需要水和 2 格电量。冰面维持 6 回合。"
+      }
+    },
+    "assetProof": [],
+    "collaboration": [],
+    "source": "model"
+  },
+  "assetLibrary": {},
+  "greenhouseExit": null,
+  "resetRecord": null
+}

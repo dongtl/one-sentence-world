@@ -1,0 +1,449 @@
+{
+  "fixtureDescription": "Synthetic snapshot generated with the published v0.6.0 engine; no player data.",
+  "index": 1,
+  "seed": 781045,
+  "room": {
+    "id": "bridge_1_0",
+    "technique": "bridge",
+    "title": "浮桥渠",
+    "intro": "在岸边操作浮桥闸，趁桥落下前走到对岸。",
+    "grid": [
+      "###########",
+      "#...###...#",
+      "#...~~~...#",
+      "#...###...#",
+      "#...###...#",
+      "#...###...#",
+      "###########"
+    ],
+    "start": [
+      9,
+      3
+    ],
+    "exit": {
+      "at": [
+        1,
+        2
+      ],
+      "when": [
+        [
+          "deployed",
+          "=",
+          1
+        ]
+      ],
+      "hint": "穿过水道，找到对岸的出口"
+    },
+    "fields": {
+      "water": {
+        "start": 0,
+        "max": 3
+      },
+      "power": {
+        "start": 0,
+        "max": 3
+      },
+      "deck": {
+        "start": 0,
+        "max": 6
+      },
+      "deployed": {
+        "start": 0,
+        "max": 1
+      }
+    },
+    "objects": [
+      {
+        "id": "water_source",
+        "kind": "source",
+        "at": [
+          9,
+          4
+        ],
+        "label": "补水装置",
+        "hint": "将水箱恢复至满水位。",
+        "actions": [
+          {
+            "when": [
+              [
+                "water",
+                "<=",
+                2
+              ]
+            ],
+            "set": {
+              "water": 3
+            },
+            "add": {},
+            "text": "补水完成"
+          }
+        ]
+      },
+      {
+        "id": "hand_crank",
+        "kind": "crank",
+        "at": [
+          9,
+          1
+        ],
+        "label": "手摇充电器",
+        "hint": "每次操作恢复一格电量。",
+        "actions": [
+          {
+            "when": [
+              [
+                "power",
+                "<=",
+                2
+              ]
+            ],
+            "set": {},
+            "add": {
+              "power": 1
+            },
+            "text": "电量增加一格"
+          }
+        ]
+      },
+      {
+        "id": "floatgate",
+        "kind": "floatgate_gc7z",
+        "at": [
+          7,
+          3
+        ],
+        "label": "浮桥闸",
+        "hint": "需要 2 格水。站在闸旁、紧贴水道的地砖上操作。浮桥升起 6 回合。",
+        "actions": [
+          {
+            "when": [
+              [
+                "water",
+                ">=",
+                2
+              ],
+              [
+                "power",
+                ">=",
+                0
+              ]
+            ],
+            "set": {
+              "deck": 6,
+              "deployed": 1
+            },
+            "add": {},
+            "text": "浮桥升起了，还能撑 6 回合"
+          }
+        ],
+        "visualWhen": [
+          [
+            "deck",
+            ">=",
+            1
+          ]
+        ]
+      }
+    ],
+    "timers": [
+      "deck"
+    ],
+    "water": [
+      [
+        "deck",
+        ">=",
+        1
+      ]
+    ],
+    "assets": {
+      "floatgate_gc7z": {
+        "role": "bridge",
+        "idle": [
+          [
+            "rect",
+            8,
+            44,
+            44,
+            8,
+            "shadow"
+          ],
+          [
+            "rect",
+            10,
+            7,
+            4,
+            40,
+            "steel"
+          ],
+          [
+            "rect",
+            45,
+            7,
+            4,
+            40,
+            "steel"
+          ],
+          [
+            "rect",
+            7,
+            39,
+            45,
+            7,
+            "clay"
+          ],
+          [
+            "rect",
+            25,
+            46,
+            10,
+            4,
+            "water"
+          ],
+          [
+            "ellipse",
+            26,
+            45,
+            8,
+            8,
+            "amber"
+          ]
+        ],
+        "active": [
+          [
+            "rect",
+            8,
+            44,
+            44,
+            8,
+            "shadow"
+          ],
+          [
+            "rect",
+            10,
+            7,
+            4,
+            40,
+            "steel"
+          ],
+          [
+            "rect",
+            45,
+            7,
+            4,
+            40,
+            "steel"
+          ],
+          [
+            "rect",
+            7,
+            13,
+            45,
+            7,
+            "clay"
+          ],
+          [
+            "rect",
+            25,
+            20,
+            10,
+            4,
+            "lime"
+          ],
+          [
+            "ellipse",
+            26,
+            45,
+            8,
+            8,
+            "lime"
+          ]
+        ]
+      }
+    }
+  },
+  "current": {
+    "x": 8,
+    "y": 2,
+    "turn": 2,
+    "won": false,
+    "values": {
+      "water": 3,
+      "power": 0,
+      "deck": 0,
+      "deployed": 0
+    }
+  },
+  "startFact": {
+    "field": "water",
+    "value": 3
+  },
+  "entryPhrase": "水箱是满的",
+  "latestPhrase": "",
+  "recent": [
+    "{\"grid\":[\"###########\",\"#...###...#\",\"#...~~~...#\",\"#...###...#\",\"#...###...#\",\"#...###...#\",\"###########\"],\"start\":[9,3],\"exit\":[1,2],\"goal\":[[\"deployed\",\"=\",1]],\"fields\":{\"water\":{\"start\":0,\"max\":3},\"power\":{\"start\":0,\"max\":3},\"deck\":{\"start\":0,\"max\":6},\"deployed\":{\"start\":0,\"max\":1}},\"water\":[[\"deck\",\">=\",1]],\"timers\":[\"deck\"],\"objects\":[[\"water_source\",\"source\",[9,4],[[[[\"water\",\"<=\",2]],{\"water\":3},{}]]],[\"hand_crank\",\"crank\",[9,1],[[[[\"power\",\"<=\",2]],{},{\"power\":1}]]],[\"floatgate\",\"custom\",[7,3],[[[[\"water\",\">=\",2],[\"power\",\">=\",0]],{\"deck\":6,\"deployed\":1},{}]]]]}"
+  ],
+  "verification": {
+    "attempts": [
+      {
+        "source": "offline",
+        "accepted": true,
+        "reason": "通关解法与记忆对照通过，装置画法随操作改变"
+      }
+    ],
+    "impact": {
+      "type": "route",
+      "moves": 10,
+      "baselineMoves": 11,
+      "difference": {
+        "step": 4,
+        "action": "操作浮桥闸",
+        "kept": "浮桥升起了，还能撑 6 回合",
+        "removed": "无法执行。需要 2 格水。站在闸旁、紧贴水道的地砖上操作。浮桥升起 6 回合。"
+      }
+    },
+    "assetProof": [
+      {
+        "kind": "floatgate_gc7z",
+        "label": "浮桥闸",
+        "step": 4,
+        "mode": "new",
+        "wasActive": false,
+        "active": true,
+        "opensCrossing": true
+      }
+    ],
+    "collaboration": [],
+    "source": "offline"
+  },
+  "assetLibrary": {
+    "floatgate_gc7z": {
+      "role": "bridge",
+      "idle": [
+        [
+          "rect",
+          8,
+          44,
+          44,
+          8,
+          "shadow"
+        ],
+        [
+          "rect",
+          10,
+          7,
+          4,
+          40,
+          "steel"
+        ],
+        [
+          "rect",
+          45,
+          7,
+          4,
+          40,
+          "steel"
+        ],
+        [
+          "rect",
+          7,
+          39,
+          45,
+          7,
+          "clay"
+        ],
+        [
+          "rect",
+          25,
+          46,
+          10,
+          4,
+          "water"
+        ],
+        [
+          "ellipse",
+          26,
+          45,
+          8,
+          8,
+          "amber"
+        ]
+      ],
+      "active": [
+        [
+          "rect",
+          8,
+          44,
+          44,
+          8,
+          "shadow"
+        ],
+        [
+          "rect",
+          10,
+          7,
+          4,
+          40,
+          "steel"
+        ],
+        [
+          "rect",
+          45,
+          7,
+          4,
+          40,
+          "steel"
+        ],
+        [
+          "rect",
+          7,
+          13,
+          45,
+          7,
+          "clay"
+        ],
+        [
+          "rect",
+          25,
+          20,
+          10,
+          4,
+          "lime"
+        ],
+        [
+          "ellipse",
+          26,
+          45,
+          8,
+          8,
+          "lime"
+        ]
+      ]
+    }
+  },
+  "greenhouseExit": {
+    "state": {
+      "x": 7,
+      "y": 3,
+      "turn": 8,
+      "won": true,
+      "values": {
+        "water": 3,
+        "power": 3,
+        "bloom": 1
+      }
+    },
+    "phrase": "水箱是满的",
+    "resetRecord": {
+      "roomId": "greenhouse",
+      "fact": {
+        "field": "water",
+        "value": 3
+      },
+      "before": {
+        "water": 3,
+        "power": 0
+      }
+    }
+  },
+  "resetRecord": null
+}

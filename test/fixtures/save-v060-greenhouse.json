@@ -1,0 +1,177 @@
+{
+  "fixtureDescription": "Synthetic snapshot generated with the published v0.6.0 engine; no player data.",
+  "index": 0,
+  "seed": 781045,
+  "room": {
+    "id": "greenhouse",
+    "technique": "greenhouse",
+    "title": "最后一株幼苗",
+    "intro": "用水泵灌满水箱。电量耗尽后，用一句话保住水位，再点亮育苗灯。",
+    "grid": [
+      "#########",
+      "#.......#",
+      "#..#....#",
+      "#..#....#",
+      "#.......#",
+      "#.......#",
+      "#########"
+    ],
+    "start": [
+      1,
+      4
+    ],
+    "exit": {
+      "at": [
+        7,
+        3
+      ],
+      "when": [
+        [
+          "bloom",
+          "=",
+          1
+        ]
+      ],
+      "hint": "让幼苗开花，出口才会开启"
+    },
+    "fields": {
+      "water": {
+        "start": 0,
+        "max": 3
+      },
+      "power": {
+        "start": 3,
+        "max": 3
+      },
+      "bloom": {
+        "start": 0,
+        "max": 1
+      }
+    },
+    "objects": [
+      {
+        "id": "pump",
+        "kind": "pump",
+        "at": [
+          2,
+          2
+        ],
+        "label": "灌水泵",
+        "hint": "灌水需要电量。它会用完整块电池。",
+        "actions": [
+          {
+            "when": [
+              [
+                "power",
+                ">=",
+                1
+              ],
+              [
+                "water",
+                "<=",
+                2
+              ]
+            ],
+            "set": {
+              "water": 3,
+              "power": 0
+            },
+            "add": {},
+            "text": "水箱灌满了，电池已耗尽。现在可以写下水箱的事实。"
+          }
+        ]
+      },
+      {
+        "id": "tank",
+        "kind": "tank",
+        "at": [
+          4,
+          2
+        ],
+        "label": "水箱",
+        "hint": "水位可以作为一句记忆跨过重置。",
+        "actions": []
+      },
+      {
+        "id": "battery",
+        "kind": "battery",
+        "at": [
+          1,
+          5
+        ],
+        "label": "电池",
+        "hint": "重置会将电池恢复到这一关的初始电量。",
+        "actions": []
+      },
+      {
+        "id": "lamp",
+        "kind": "lamp",
+        "at": [
+          6,
+          2
+        ],
+        "label": "育苗灯",
+        "hint": "需要满水箱和可用电量。",
+        "actions": [
+          {
+            "when": [
+              [
+                "water",
+                "=",
+                3
+              ],
+              [
+                "power",
+                ">=",
+                1
+              ],
+              [
+                "bloom",
+                "=",
+                0
+              ]
+            ],
+            "set": {
+              "bloom": 1
+            },
+            "add": {},
+            "text": "育苗灯亮了。花已经打开，前往出口。"
+          }
+        ]
+      },
+      {
+        "id": "flower",
+        "kind": "plant",
+        "at": [
+          6,
+          4
+        ],
+        "label": "幼苗",
+        "hint": "同时得到水和光时会开花。",
+        "actions": []
+      }
+    ],
+    "timers": [],
+    "water": null,
+    "assets": {}
+  },
+  "current": {
+    "x": 1,
+    "y": 2,
+    "turn": 3,
+    "won": false,
+    "values": {
+      "water": 3,
+      "power": 0,
+      "bloom": 0
+    }
+  },
+  "startFact": null,
+  "entryPhrase": "",
+  "latestPhrase": "",
+  "recent": [],
+  "verification": null,
+  "assetLibrary": {},
+  "greenhouseExit": null,
+  "resetRecord": null
+}
