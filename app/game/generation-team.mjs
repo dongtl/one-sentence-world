@@ -36,6 +36,7 @@ async function approveRules(context, provider, signals, reviewRules) {
     try {
       const output = await provider.design({ ...context, attempt, feedback, previous }, signal);
       requireTime(signal);
+      if (signals.prepareRoom && output?.room) output.room = signals.prepareRoom(output.room);
       previous = output;
       const plan = validateRoomPlan(output, context.library);
       previous = { room: withoutDrawings(plan.room), briefs: plan.briefs };
@@ -85,9 +86,9 @@ async function drawAsset(id, description, room, provider, signals, checkDrawing)
   throw new Error('「' + objects[0].label + '」绘制失败。' + feedback);
 }
 
-export async function generateWithTeam(context, { provider, emit, signal, reviewRules, checkDrawing }) {
+export async function generateWithTeam(context, { provider, emit, signal, reviewRules, checkDrawing, prepareRoom }) {
   const { example, ...input } = context;
-  const signals = { emit, signal };
+  const signals = { emit, signal, prepareRoom };
   const { checked, briefs, revision } = await approveRules(
     { ...input, example: examplePlan(example, context.library) }, provider, signals, reviewRules
   );
@@ -104,6 +105,8 @@ export async function generateWithTeam(context, { provider, emit, signal, review
   requireTime(signal);
   const assets = Object.fromEntries(candidates.map(result => result.value));
   const room = validateRoom({ ...checked.room, assets }, { library: context.library });
+  const finalChecked = reviewRules(room);
+  requireTime(signal);
   emit({ stage: 'publish', status: 'accepted', attempt: revision, detail: '规则、图稿与通关证明已合并' });
-  return { ...checked, room };
+  return { ...finalChecked, room };
 }

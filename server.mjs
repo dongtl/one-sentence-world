@@ -6,7 +6,9 @@ import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
 import { generateRoom } from './app/game/harness.mjs';
-import { readLocalMemory, verifyPhraseFact } from './app/game/memory.mjs';
+import { readLocalMemory, verifyPhraseFact, readRoomMemory } from './app/game/memory.mjs';
+import { listMemoryFacts, captureFact } from './app/game/facts.mjs';
+import { readState } from './app/game/state.mjs';
 import { validateCarriedFact, validateRoom } from './app/game/schema.mjs';
 import { missingEnglish } from './app/game/i18n.mjs';
 import { modelFromEnvironment } from './app/server/provider.mjs';
@@ -42,7 +44,14 @@ function boundedInteger(value, low, high) {
   return Number.isInteger(value) && value >= low && value <= high;
 }
 
+function protocolFor(input) {
+  const version = input.protocolVersion ?? 1;
+  if (version !== 1 && version !== 2) throw new Error('不支持这个协议版本');
+  return version;
+}
+
 function levelRequest(input) {
+  const protocolVersion = protocolFor(input);
   if (!boundedInteger(input.index, 1, 1000000) || !boundedInteger(input.seed, 0, 0xffffffff)) {
     throw new Error('关卡序号或运行种子无效');
   }
@@ -51,11 +60,23 @@ function levelRequest(input) {
       recent.some(signature => typeof signature !== 'string' || signature.length > 5200)) {
     throw new Error('最近关卡记录超出范围');
   }
-  return { index: input.index, seed: input.seed, remembered: validateCarriedFact(input.remembered), recent,
+  const remembered = validateCarriedFact(input.remembered);
+  if ((protocolVersion === 2) !== (remembered.version === 2)) throw new Error('事实格式与协议版本不符');
+  return { protocolVersion, index: input.index, seed: input.seed, remembered, recent,
     library: input.library ?? {} };
 }
 
 function memoryRequest(input) {
+  const protocolVersion = protocolFor(input);
+  if (protocolVersion === 2) {
+    if (typeof input.phrase !== 'string' || !input.phrase.trim() || input.phrase.length > 120) {
+      throw new Error('需要一句 120 字以内的事实');
+    }
+    const room = validateRoom(input.room);
+    const current = readState(room, input.current);
+    if (!current) throw new Error('当前房间状态无效');
+    return {protocolVersion, phrase: input.phrase, room, current};
+  }
   if (typeof input.phrase !== 'string' || !input.phrase.trim() || input.phrase.length > 120 ||
       !boundedInteger(input.observed?.water, 0, 3) || !boundedInteger(input.observed?.power, 0, 3)) {
     throw new Error('需要一段≤120字的存档和当前水量、电量');
@@ -131,6 +152,26 @@ export function createGameServer({ provider = null } = {}) {
           return reply(response, 200, { translations });
         }
         if (path === '/api/memory') {
+          if (protocolFor(input) === 2) {
+            const {phrase, room, current} = memoryRequest(input);
+            try {
+              return reply(response, 200, {fact: readRoomMemory(phrase, room, current), source: 'local'});
+            } catch (localFailure) {
+              if (localFailure.code !== 'FACT_UNSUPPORTED') throw localFailure;
+              const candidates = listMemoryFacts(room, current);
+              const fact = await modelSlot(async active => {
+                if (typeof active?.parseFact !== 'function') throw localFailure;
+                const guessed = await active.parseFact({phrase, definitions: candidates.map(item => item.definition), observed: current.values});
+                if (!guessed || typeof guessed !== 'object' || Array.isArray(guessed) || guessed.unsupported ||
+                    Object.keys(guessed).length !== 2 || !Object.hasOwn(guessed, 'id') || !Object.hasOwn(guessed, 'value') ||
+                    !candidates.some(item => item.definition.id === guessed.id)) throw new Error('未能识别一条明确的当前事实');
+                const actual = captureFact(room, current, guessed.id);
+                if (guessed.value !== actual.value) throw new Error('这句话还不成立，请选择真实状态');
+                return actual;
+              });
+              return reply(response, 200, {fact, source: 'model'});
+            }
+          }
           const { phrase, observed } = memoryRequest(input);
           try {
             return reply(response, 200, { fact: readLocalMemory(phrase, observed), source: 'local' });

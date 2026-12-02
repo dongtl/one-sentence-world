@@ -12,6 +12,8 @@ const POSITIVE = /有水|有电|存水|还剩|还有|剩下|剩余|has (?:water|
 const CHINESE_NUMBER = { 零: 0, 一: 1, 两: 2, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9 };
 const ENGLISH_NUMBER = { zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9 };
 
+function memoryError(code, message) { return Object.assign(new Error(message), {code}); }
+
 export function verifyPhraseFact(candidate, values) {
   const fact = validateCarriedFact(candidate);
   const field = fact.version === 2 ? fact.definition.field : fact.field;
@@ -50,7 +52,7 @@ export function readLocalMemory(phrase, values) {
 }
 
 export function readRoomMemory(phrase, room, state) {
-  if (typeof phrase !== 'string' || !phrase.trim() || phrase.length > 120) throw new Error('请写一句 120 字以内的事实');
+  if (typeof phrase !== 'string' || !phrase.trim() || phrase.length > 120) throw memoryError('FACT_INVALID', '请写一句 120 字以内的事实');
   const key = sentenceKey(phrase);
   const definitions = listMemoryFacts(room, state).map(token => token.definition);
   const matches = [];
@@ -65,13 +67,32 @@ export function readRoomMemory(phrase, room, state) {
   }
   if (matches.length === 1) {
     const { definition, value } = matches[0];
-    if (state.values[definition.field] !== value) throw new Error('这句话还不成立，请选择真实状态');
+    if (state.values[definition.field] !== value) throw memoryError('FACT_FALSE', '这句话还不成立，请选择真实状态');
     return captureFact(room, state, definition.id);
   }
-  if (matches.length > 1 || /而且|并且|同时|\b(?:and|or)\b/i.test(phrase) || definitions.some(definition =>
+  const deviceAndResource = /[,，;；]/.test(phrase) && (WATER.test(phrase) || POWER.test(phrase)) &&
+    definitions.some(definition => {
+      if (definition.type !== 'boolean') return false;
+      const [a, b] = definition.statements.map(sentenceKey);
+      let end = 0;
+      while (end < a.length && a[end] === b[end]) end++;
+      const prefix = a.slice(0, end).trim();
+      const label = room.objects.find(object => object.id === definition.objectId)?.label;
+      return (prefix.length > 1 && key.includes(prefix)) || (label && key.includes(sentenceKey(label)));
+    });
+  if (matches.length > 1 || deviceAndResource || /而且|并且|同时|\b(?:and|or)\b/i.test(phrase) || definitions.some(definition =>
     definition.statements.some(statement => key.includes(sentenceKey(statement))))) {
-    throw new Error('每次只保留一条明确的事实');
+    throw memoryError('FACT_MULTIPLE', '每次只保留一条明确的事实');
   }
-  const legacy = readLocalMemory(phrase, state.values);
-  return captureFact(room, state, 'resource_' + legacy.field);
+  if (/或者|或是|也许|可能|不满|\b(?:maybe|perhaps|not full)\b/i.test(phrase)) {
+    throw memoryError('FACT_AMBIGUOUS', '请说明一条明确的当前状态');
+  }
+  try {
+    const legacy = readLocalMemory(phrase, state.values);
+    return captureFact(room, state, 'resource_' + legacy.field);
+  } catch (error) {
+    const code = /不成立|矛盾/.test(error.message) ? 'FACT_FALSE' :
+      /每次只留/.test(error.message) ? 'FACT_MULTIPLE' : 'FACT_UNSUPPORTED';
+    throw memoryError(code, error.message);
+  }
 }

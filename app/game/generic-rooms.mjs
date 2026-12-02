@@ -23,6 +23,22 @@ function controlRecipe(variant) {
     active: [['rect', x, 18, width, 24, 'lime'], ['ellipse', 20, 4, 20, 20, 'ivory']] };
 }
 
+export function namespaceNewFacts(room, {index, seed, remembered}) {
+  if (!room || !Array.isArray(room.memoryFacts) || room.memoryFacts.length > 4) return room;
+  const incoming = remembered?.version === 2 && remembered.definition.type === 'boolean' ? remembered.definition : null;
+  const reservedIds = new Set(incoming ? [incoming.id] : []);
+  const reservedSubjects = new Set(incoming ? [incoming.subjectId] : []);
+  let ordinal = 0;
+  const namespace = seed.toString(36) + '_' + index.toString(36);
+  return { ...room, memoryFacts: room.memoryFacts.map(definition => {
+    if (!definition || definition.type !== 'boolean' || (incoming &&
+        definition.field === incoming.field && definition.objectId === incoming.objectId)) return definition;
+    const suffix = ordinal++;
+    return { ...definition, id: allocate('f_' + namespace + '_' + suffix, reservedIds),
+      subjectId: allocate('d_' + namespace + '_' + suffix, reservedSubjects) };
+  }) };
+}
+
 export function buildGenericDraft({ index, seed, remembered, attempt = 0, library = {} }) {
   if (!Number.isInteger(index) || index < 1 || index > 1000000 || !Number.isInteger(seed) || seed < 0 ||
       seed > 0xffffffff || !Number.isInteger(attempt) || attempt < 0 || attempt > 7) throw new Error('通用关卡参数无效');

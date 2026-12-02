@@ -3,17 +3,31 @@
 
 import { findSolution, makeState, replay, terrainAt, testConditions } from './engine.mjs';
 import { generateWithTeam } from './generation-team.mjs';
-import { buildDraft, draftPlan } from './rooms.mjs';
-import { assetFingerprint, factLabel, validateAssetLibrary, validateCarriedFact, validateRoom } from './schema.mjs';
+import { buildDraft, generationPlan } from './rooms.mjs';
+import { buildGenericDraft, namespaceNewFacts } from './generic-rooms.mjs';
+import { assetFingerprint, factLabel, validateAssetLibrary, validateCarriedFact, validateRoom, mergeAssetLibrary } from './schema.mjs';
+import { assertInheritance, normalizeMemoryDefinitions } from './facts.mjs';
+import { missingEnglish } from './i18n.mjs';
 
-function mechanicalSignature(room, includeObjectIds = true) {
-  const objects = room.objects.map(object => [includeObjectIds ? object.id : null,
-    Object.hasOwn(room.assets, object.kind) ? 'custom' : object.kind, object.at,
-    object.actions.map(({ when, set, add }) => [when, set, add])]);
-  if (!includeObjectIds) objects.sort((a, b) => a[2][1] - b[2][1] || a[2][0] - b[2][0]);
+export function mechanicalSignature(room) {
+  const aliases = new Map([['water', 'water'], ['power', 'power']]);
+  const field = id => {
+    if (!aliases.has(id)) aliases.set(id, 'f' + aliases.size);
+    return aliases.get(id);
+  };
+  const conditions = list => list?.map(([id, operator, value]) => [field(id), operator, value]);
+  const effects = values => Object.entries(values).map(([id, value]) => [field(id), value])
+    .sort(([a], [b]) => a.localeCompare(b));
+  const objects = [...room.objects].sort((a, b) => a.at[1] - b.at[1] || a.at[0] - b.at[0])
+    .map(object => [object.at, object.actions.map(({when, set, add}) => [conditions(when), effects(set), effects(add)])]);
+  const goal = conditions(room.exit.when);
+  const water = conditions(room.water);
+  const timers = room.timers.map(field).sort();
+  for (const id of Object.keys(room.fields)) field(id);
+  const fields = [...aliases].filter(([id]) => Object.hasOwn(room.fields, id))
+    .map(([id, alias]) => [alias, room.fields[id].start, room.fields[id].max]);
   return JSON.stringify({
-    grid: room.grid, start: room.start, exit: room.exit.at, goal: room.exit.when, fields: room.fields,
-    water: room.water, timers: room.timers, objects
+    grid: room.grid, start: room.start, exit: room.exit.at, goal, fields, water, timers, objects
   });
 }
 
@@ -81,28 +95,42 @@ function inspectSolution(room, actions, fact, library) {
   const assetProof = new Map();
   const powerDevices = [new Set(), new Set()];
   const devices = new Map(room.objects.map(object => [object.id, object]));
+  const effectiveDevices = new Set();
+  const changedFields = new Map();
   let crossedWater = false;
   let before = makeState(room, fact);
+  if (fact.version === 2 && fact.subject?.recipe) {
+    const object = devices.get(fact.definition.objectId);
+    const active = testConditions(object.visualWhen, before.values);
+    assetProof.set(object.kind, {kind: object.kind, label: object.label, step: 0, mode: 'carried',
+      wasActive: active, active, opensCrossing: false});
+  }
   replay(room, actions, fact, (result, action, step) => {
     outcomes.push(result);
     const { state } = result;
     if (action.type === 'move' && terrainAt(room, state.x, state.y) === '~') crossedWater = true;
     if (action.type === 'interact' && result.changed) {
       const object = devices.get(action.id);
+      const operation = object.actions[result.interactionIndex];
+      for (const field of [...Object.keys(operation.set), ...Object.keys(operation.add)]) {
+        if (before.values[field] !== state.values[field]) {
+          effectiveDevices.add(object.id);
+          if (!changedFields.has(field)) changedFields.set(field, step);
+        }
+      }
       if (Object.hasOwn(room.assets, object.kind)) {
         const wasActive = testConditions(object.visualWhen, before.values);
         const active = testConditions(object.visualWhen, state.values);
         const opensCrossing = active && room.assets[object.kind].role === 'bridge' && room.water?.length > 0 &&
           !testConditions(room.water, before.values) && testConditions(room.water, state.values);
         const earlier = assetProof.get(object.kind);
-        if (wasActive !== active && (!earlier || (opensCrossing && !earlier.opensCrossing))) {
+        if (earlier?.mode !== 'carried' && wasActive !== active && (!earlier || (opensCrossing && !earlier.opensCrossing))) {
           const mode = Object.hasOwn(library, object.kind) ? 'reused' : 'new';
           assetProof.set(object.kind, { kind: object.kind, label: object.label, step, mode,
             wasActive, active, opensCrossing });
         }
       }
       const line = before.values.route;
-      const operation = object.actions[result.interactionIndex];
       if (room.technique === 'switchyard' && (line === 0 || line === 1) && state.values.route === line &&
           !testConditions(operation.when, { ...before.values, route: 1 - line })) {
         powerDevices[line].add(object.id);
@@ -111,24 +139,30 @@ function inspectSolution(room, actions, fact, library) {
     before = state;
   });
   const usedBothLines = [...powerDevices[0]].some(first => [...powerDevices[1]].some(second => first !== second));
-  return { outcomes, assetProof: [...assetProof.values()], usedBothLines, crossedWater };
+  return { outcomes, assetProof: [...assetProof.values()], usedBothLines, crossedWater, effectiveDevices, changedFields,
+    finalState: before };
 }
 
-export function checkDraft(candidate, remembered, recent = [], { library = {}, plan = {}, reference = {} } = {}) {
+export function checkDraft(candidate, remembered, recent = [], { library = {}, plan = {}, reference = {}, protocolVersion = 1 } = {}) {
   const fact = validateCarriedFact(remembered);
   const room = validateRoom(candidate, { library });
-  const checked = checkRules(room, fact, recent, library, plan);
+  const checked = checkRules(room, fact, recent, library, plan, protocolVersion);
   const checkDrawing = drawingChecker(library, reference);
   for (const [kind, recipe] of Object.entries(room.assets)) checkDrawing(kind, recipe);
+  if (protocolVersion === 2 && missingEnglish(room).length) throw new Error('翻译缺少房间文本');
   return checked;
 }
 
-function checkRules(room, fact, recent, library, plan) {
+function checkRules(room, fact, recent, library, plan, protocolVersion = 1) {
+  if (protocolVersion === 1 && (fact.version === 2 || room.schemaVersion === 2 || room.technique === 'generated')) {
+    throw new Error('旧协议不能接收装置事实或通用关卡');
+  }
+  const binding = assertInheritance(room, fact);
   if (room.technique === 'greenhouse') throw new Error('生成关卡需要使用后续关卡的机制');
   if (plan.technique && room.technique !== plan.technique) {
     throw new Error('这一句对应 ' + plan.technique + ' 玩法，请依照分支要求生成');
   }
-  if (room.fields[fact.field].start === fact.value) {
+  if (room.fields[binding.field].start === binding.value) {
     throw new Error('默认值已经等于 ' + factLabel(fact) + '，请让继承值真正改变起点');
   }
   const signature = mechanicalSignature(room);
@@ -141,6 +175,20 @@ function checkRules(room, fact, recent, library, plan) {
   }
 
   const observed = inspectSolution(room, solution.actions, fact, library);
+  let nextFact = null;
+  if (room.technique === 'generated') {
+    if (observed.effectiveDevices.size < 2) throw new Error('通用关卡需要实际操作两台不同装置');
+    const next = normalizeMemoryDefinitions(room).find(definition => definition.type === 'boolean' &&
+      definition.id !== binding.definition.id && definition.subjectId !== binding.definition.subjectId &&
+      definition.field !== binding.field && observed.changedFields.has(definition.field) &&
+      observed.finalState.values[definition.field] !== room.fields[definition.field].start);
+    if (!next) throw new Error('通关解法没有产生下一条不同的装置事实');
+    nextFact = {definitionId: next.id, subjectId: next.subjectId, objectId: next.objectId, field: next.field,
+      value: observed.finalState.values[next.field], step: observed.changedFields.get(next.field)};
+    if (plan.requireNewAsset && !observed.assetProof.some(proof => proof.mode === 'new')) {
+      throw new Error('这一关需要新绘并实际使用一件装置');
+    }
+  }
   if (Object.keys(room.assets).length !== observed.assetProof.length) {
     throw new Error('每个自定义配方都要在通关时至少被操作一次，且操作要改变它的显示状态');
   }
@@ -173,6 +221,11 @@ function checkRules(room, fact, recent, library, plan) {
     solution: solution.actions,
     explored: solution.explored,
     assetProof: observed.assetProof,
+    ...(protocolVersion === 2 ? {factProof: {
+      carried: {definitionId: binding.definition.id, subjectId: binding.definition.subjectId,
+        objectId: binding.definition.objectId, field: binding.field, value: binding.value},
+      next: nextFact, difference
+    }} : {}),
     impact: {
       type: baseline.status === 'unsolved' ? 'required' : 'route',
       moves: solution.actions.length,
@@ -182,11 +235,23 @@ function checkRules(room, fact, recent, library, plan) {
   };
 }
 
-export async function generateRoom({ index, seed, remembered, recent = [], library: entries = {} },
+export async function generateRoom({ protocolVersion = 1, index, seed, remembered, recent = [], library: entries = {} },
   { provider, onProgress, signal } = {}) {
   const fact = validateCarriedFact(remembered);
-  const library = validateAssetLibrary(entries);
-  const plan = draftPlan(index, fact, library);
+  let library = validateAssetLibrary(entries);
+  if (fact.version === 2 && fact.subject?.recipe) {
+    const {kind, recipe} = fact.subject;
+    if (Object.hasOwn(library, kind) && JSON.stringify(library[kind]) !== JSON.stringify(recipe)) {
+      throw new Error('继承配方与素材库发生冲突');
+    }
+    library = mergeAssetLibrary(library, {[kind]: recipe});
+  }
+  const plan = generationPlan({protocolVersion, index, remembered: fact, library});
+  const legacyFact = fact.version === 2 ? {field: fact.definition.field, value: fact.value} : fact;
+  const build = attempt => plan.generic ? buildGenericDraft({index, seed, attempt, remembered: fact, library}) :
+    buildDraft({index, seed, attempt, remembered: legacyFact, library});
+  const prepareRoom = candidate => protocolVersion === 2 && plan.generic ?
+    namespaceNewFacts(candidate, {index, seed, remembered: fact}) : candidate;
   const attempts = [];
   const collaboration = [];
   const startedAt = performance.now();
@@ -200,7 +265,11 @@ export async function generateRoom({ index, seed, remembered, recent = [], libra
       const checked = await produce();
       const appearance = checked.assetProof.length ? '，装置画法随操作改变' : '';
       attempts.push({ source, accepted: true, reason: '通关解法与记忆对照通过' + appearance });
-      return { ...checked, source, attempts, ...(collaboration.length && { collaboration }) };
+      return { ...checked, source, attempts, ...(collaboration.length && { collaboration }),
+        ...(protocolVersion === 2 ? {protocolVersion, provenance: {
+          model: source === 'model' ? String(provider?.modelName ?? 'custom-provider') : null,
+          promptVersion: 'memory-facts-v1', source
+        }} : {}) };
     } catch (error) {
       attempts.push({ source, accepted: false, reason: String(error.message || error).slice(0, 190) });
       return null;
@@ -208,20 +277,22 @@ export async function generateRoom({ index, seed, remembered, recent = [], libra
   };
 
   if (provider) {
-    const example = buildDraft({ index, seed, remembered: fact, library });
-    const reference = plan.assetMode === 'new' ? example.assets : {};
+    const example = build(0);
+    const reference = plan.requireNewAsset ? Object.fromEntries(Object.entries(example.assets)
+      .filter(([kind]) => kind !== fact.subject?.kind)) : {};
     const budget = AbortSignal.timeout(52000);
     const deadline = signal ? AbortSignal.any([signal, budget]) : budget;
     if (typeof provider.design === 'function' && typeof provider.draw === 'function') {
       const exampleSignature = mechanicalSignature(validateRoom(example), false);
       const result = await runAttempt('model', () => generateWithTeam(
-        { index, seed, remembered: fact, plan, recent, library, example }, {
+        { protocolVersion, index, seed, remembered: fact, plan, recent, library, example }, {
           provider, emit, signal: deadline, checkDrawing: drawingChecker(library, reference),
+          prepareRoom,
           reviewRules(room) {
             if (mechanicalSignature(room, false) === exampleSignature) {
               throw new Error('地图和操作规则与内置示例相同，请改动布局或关键交互');
             }
-            return checkRules(room, fact, recent, library, plan);
+            return checkRules(room, fact, recent, library, plan, protocolVersion);
           }
         }
       ));
@@ -229,12 +300,12 @@ export async function generateRoom({ index, seed, remembered, recent = [], libra
       if (!signal?.aborted) {
         emit({ stage: 'fallback', status: 'running', detail: '模型协作未能交付，正在准备内置关卡' });
       }
-    } else {
+    } else if (protocolVersion === 1 && typeof provider.draft === 'function') {
       for (let attempt = 0; attempt < 2 && !deadline.aborted; attempt++) {
         const result = await runAttempt('model', async () => {
           const candidate = await provider.draft({ index, seed, remembered: fact, attempt,
             feedback: attempts.at(-1)?.reason ?? null, plan, library, example }, deadline);
-          return checkDraft(candidate, fact, recent, { library, plan, reference });
+          return checkDraft(candidate, fact, recent, { library, plan, reference, protocolVersion });
         });
         if (result) return result;
       }
@@ -244,8 +315,7 @@ export async function generateRoom({ index, seed, remembered, recent = [], libra
   for (let attempt = 0; attempt < 8; attempt++) {
     signal?.throwIfAborted();
     const result = await runAttempt('offline',
-      () => checkDraft(buildDraft({ index, seed, attempt, remembered: fact, library }),
-        fact, recent, { library, plan }));
+      () => checkDraft(build(attempt), fact, recent, { library, plan, protocolVersion }));
     if (result) return result;
   }
   const lastFailure = attempts.at(-1)?.reason;
