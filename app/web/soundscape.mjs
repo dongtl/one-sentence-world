@@ -12,7 +12,7 @@ const bounded = (value, fallback = 0) => Number.isFinite(value) ? Math.max(0, Ma
 const frequency = (root, semitones) => root * 2 ** (semitones / 12);
 
 export function musicPhrase(scene, bar = 0) {
-  const score = SCENES[scene] ?? SCENES.relay;
+  const score = Object.hasOwn(SCENES, scene) ? SCENES[scene] : SCENES.relay;
   const cycle = Number.isInteger(bar) && bar >= 0 ? bar % 4 : 0;
   const transpose = [0, -5, -3, 0][cycle];
   const notes = score.chord.map(offset => ({frequency: frequency(score.root, offset + transpose),
@@ -37,6 +37,10 @@ function tone(context, destination, {frequency: pitch, at, duration, gain, wave 
   source.onended = () => {source.disconnect(); envelope.disconnect();};
   source.start(at); source.stop(at + duration + 0.01);
   return source;
+}
+
+export function scheduleMusicPhrase(context, destination, scene, bar = 0, when = context.currentTime) {
+  return musicPhrase(scene, bar).map(note => tone(context, destination, {...note, at: when + note.at}));
 }
 
 export function scheduleCue(context, destination, kind, {when = context.currentTime, volume = 0.45, fact} = {}) {
@@ -85,7 +89,7 @@ export function createSoundscape(context) {
     if (dead || scene === null || context.state !== 'running') return;
     if (next < context.currentTime) next = context.currentTime + 0.03;
     if (next - context.currentTime > 1) return;
-    for (const note of musicPhrase(scene, bar++)) track(tone(context, filter, {...note, at: next + note.at}), musicNodes);
+    for (const node of scheduleMusicPhrase(context, filter, scene, bar++, next)) track(node, musicNodes);
     next += 8;
   }
   function stopMusic() {

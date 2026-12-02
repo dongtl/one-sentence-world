@@ -23,6 +23,14 @@ A browser puzzle game where one true sentence survives a reset. Carry a fact int
 
 </details>
 
+## Music, sound, and narration
+
+Click **Enable audio** above the room to start listening. **Music**, **Effects**, and **Voice** have independent on/off buttons. Expand **Volume and mute** for three volume sliders and **Mute all**. Settings survive reloads in the same browser; a newly opened page stays silent until enabled again. Backgrounding the page pauses audio. These settings are separate from your game save.
+
+The ambient score and interaction sounds are synthesized by original project code, including room variations and a short motif when a fact survives a reset. No music tracks, recordings, samples, voice models, paid TTS, or external audio downloads are required.
+
+Narration reads a few key moments in the selected UI language using an available **local device voice**. Voice availability and tone vary by browser and operating system. If no matching local voice exists, the written cue remains and the page explains the limitation; remote voices are not selected. System voices retain their platform's terms and are not bundled or relicensed by this repository. See [audio sources and behavior](NOTICE.md#audio--声音).
+
 ## Supported devices and requirements
 
 This is a browser game. The machine running the server needs Node.js 22 or later. Players opening its website do not need Node.js or a model API key. The runtime has no npm dependencies, so `npm install` is not required.
@@ -234,6 +242,7 @@ If saving is blocked, keep the page open and use **Export run** and **Export old
 npm run demo
 npm run verify
 npm run verify:browser
+npm run verify:audio
 npm run verify:model
 ~~~
 

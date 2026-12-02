@@ -28,6 +28,27 @@
   </header>
 
   <main class="page">
+    <section id="audio-controls" class="audio-controls" aria-label="声音与音乐">
+      <div class="audio-toolbar">
+        <button id="audio-start" class="quiet" type="button">开启声音</button>
+        <div class="audio-switches">
+          <button id="audio-music" class="quiet" type="button" aria-pressed="true">音乐: 开</button>
+          <button id="audio-effects" class="quiet" type="button" aria-pressed="true">音效: 开</button>
+          <button id="audio-narration" class="quiet" type="button" aria-pressed="true">旁白: 开</button>
+        </div>
+        <details id="audio-settings" class="audio-settings">
+          <summary id="audio-settings-title">音量与静音</summary>
+          <div class="audio-levels">
+            <label for="audio-volume-music"><span id="audio-label-music">音乐</span><output id="audio-value-music" for="audio-volume-music">20%</output><input id="audio-volume-music" type="range" min="0" max="100" value="20"></label>
+            <label for="audio-volume-effects"><span id="audio-label-effects">音效</span><output id="audio-value-effects" for="audio-volume-effects">45%</output><input id="audio-volume-effects" type="range" min="0" max="100" value="45"></label>
+            <label for="audio-volume-narration"><span id="audio-label-narration">旁白</span><output id="audio-value-narration" for="audio-volume-narration">85%</output><input id="audio-volume-narration" type="range" min="0" max="100" value="85"></label>
+            <button id="audio-mute-all" class="quiet" type="button">全部静音</button>
+          </div>
+        </details>
+      </div>
+      <p id="audio-status" class="audio-status" role="status">点击「开启声音」播放。音乐、音效和旁白可分别关闭。</p>
+      <p id="narration-caption" class="narration-caption" role="status" hidden></p>
+    </section>
     <section class="room-intro" aria-labelledby="room-title">
       <p id="room-tag" class="room-tag"></p>
       <h1 id="room-title"></h1>

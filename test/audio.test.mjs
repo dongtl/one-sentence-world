@@ -176,3 +176,13 @@ test('音频设备或设置存储失败时游戏仍能提供文字旁白', async
   assert.equal(controller.snapshot().audioAvailable, false);
   controller.dispose();
 });
+
+test('重开或返回其他房间时清除旧事实旁白，晚到的语音发现不能读旧提示', async () => {
+  const captions = []; const d = device(); const controller = d.controller({onCaption: text => captions.push(text)});
+  controller.setLanguage('en'); await controller.unlock();
+  controller.narrate('remember', {en: 'The tank is full', 'zh-CN': '水箱是满的'});
+  controller.cancelNarration();
+  assert.equal(controller.snapshot().caption, ''); assert.equal(captions.at(-1), '');
+  d.voicesChanged([english]); assert.equal(d.calls.spoken.length, 0);
+  controller.dispose();
+});

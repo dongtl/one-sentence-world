@@ -196,6 +196,11 @@ export function createAudioController({host = globalThis, storage, onChange = ()
       narrate('remember', fact);
     },
     narrate,
+    cancelNarration() {
+      if (disposed) return;
+      cancelSpeech(); caption = ''; captionCue = null; captionFact = null;
+      onCaption(''); notify();
+    },
     muteAll() {
       if (disposed) return;
       settings.music = settings.effects = settings.narration = false;

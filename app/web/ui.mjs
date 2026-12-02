@@ -12,6 +12,7 @@ import { EXIT_MARKER, factImpactText, inspectMarker, missionFor, previewFactChan
 import { paintBoard } from './visuals.mjs';
 import { advanceRun } from './progression.mjs';
 import { BACKUP_KEY, SAVE_KEY, loadSavedRun, persistSavedRun } from './saves.mjs';
+import { attachAudioControls } from './audio-ui.mjs';
 
 const element = id => document.getElementById(id);
 const canvas = element('board');
@@ -50,6 +51,7 @@ const browserStorage = {getItem: key => localStorage.getItem(key),setItem: (key,
 let saveContext = loadSavedRun(browserStorage, {freshRun,greenhouse});
 let run = saveContext.run;
 let language = savedLanguage();
+const audio = attachAudioControls({storage: browserStorage, language});
 let busy = false;
 let stateOfModel = 'offline';
 let selected = null;
@@ -403,6 +405,7 @@ function generationTrace() {
 
 function render() {
   const { room, current, index } = run;
+  audio.setScene(room);
   const type = ROOM_NAMES[room.technique];
   const open = testConditions(room.exit.when, current.values);
   const mission = missionFor(room, current);
@@ -542,10 +545,12 @@ function showError(message) {
 
 function act(action) {
   if (awaitingInput() || run.current.won) return;
+  const before = run.current;
   const result = advance(run.room, run.current, action);
   run.current = result.state;
   note = result.note;
   if (result.changed) persist();
+  audio.feedback(run.room, before, action, result);
   render();
   if (run.current.won) missionButton.focus();
 }
@@ -598,12 +603,16 @@ function walkTo(at, adjacent = false) {
     return;
   }
   note = adjacent ? '已到设备旁。' : '';
+  let lastTransition;
   for (const action of path) {
+    const before = run.current;
     const result = advance(run.room, run.current, action);
     run.current = result.state;
+    lastTransition = {before, action, result};
     if (result.note) note = result.note;
   }
   if (path.length) persist();
+  if (lastTransition) audio.feedback(run.room, lastTransition.before, lastTransition.action, lastTransition.result);
   render();
   if (run.current.won) missionButton.focus();
 }
@@ -778,6 +787,8 @@ async function nextStage(record) {
   phraseField.value = '';
   memoryPanel.open = true;
   persist();
+  audio.setScene(run.room);
+  audio.remember({en: factSentence(record.fact, 'en', run.room), 'zh-CN': factSentence(record.fact, 'zh-CN', run.room)});
 }
 
 async function prepareMemory(phrase, captured) {
@@ -839,6 +850,7 @@ previewDialog.addEventListener('close', async () => {
     window.requestAnimationFrame(() => boardWrap.classList.add('restoring'));
     persist();
     render();
+    audio.remember({en: factSentence(saved.fact, 'en', run.room), 'zh-CN': factSentence(saved.fact, 'zh-CN', run.room)});
     if (run.room.technique === 'greenhouse' && missionAction) {
       missionButton.focus({ preventScroll: true });
       element('reset-result').scrollIntoView({ block: 'nearest' });
@@ -878,6 +890,7 @@ for (const button of document.querySelectorAll('[data-dx]')) {
   }));
 }
 element('restart-room').addEventListener('click', () => {
+  audio.cancelNarration();
   run.current = makeState(run.room, run.startFact);
   run.latestPhrase = '';
   run.resetRecord = null;
@@ -894,6 +907,7 @@ element('new-game').addEventListener('click', () => {
 });
 restartDialog.addEventListener('close', () => {
   if (restartDialog.returnValue !== 'confirm') return;
+  audio.cancelNarration();
   run = freshRun();
   note = '';
   selected = null;
@@ -912,6 +926,7 @@ element('greenhouse-replay').addEventListener('click', () => {
 branchDialog.addEventListener('close', () => {
   const checkpoint = run.greenhouseExit;
   if (branchDialog.returnValue !== 'confirm' || !checkpoint) return;
+  audio.cancelNarration();
   run = { ...run, room: greenhouse, index: 0, current: checkpoint.state,
     startFact: null, entryPhrase: '', latestPhrase: checkpoint.phrase, greenhouseExit: null,
     resetRecord: checkpoint.resetRecord ?? null,
@@ -952,6 +967,7 @@ languagePicker.addEventListener('change', () => {
   try { localStorage.setItem(LANGUAGE_KEY, language); } catch { /* Language remains active for this page. */ }
   invalidateLanguage();
   staticLanguage();
+  audio.setLanguage(language);
   element('translation-status').hidden = true;
   element('translation-retry').hidden = true;
   render();

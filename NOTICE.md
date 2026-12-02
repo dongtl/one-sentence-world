@@ -16,4 +16,14 @@ The code, room configurations, drawing recipes, interface text, documentation, a
 
 The PolyForm license text in LICENSE is reproduced from the official publication. Its text is supplied under the PolyForm Project's license-text permission. LICENSE 中的 PolyForm 原文来自官方发布，许可文本本身按 PolyForm 项目的文本使用授权提供。 [License-text permission / 文本授权](https://github.com/polyformproject/polyform-licenses#license)
 
+## Audio / 声音
+
+The note sequences, synthesis code, sound-effect patterns, and narration text in this project were created for One Sentence World. They are covered by the project's license. The music and effects do not contain third-party audio tracks, samples, recordings, soundfonts, or copied melodies. No paid music service, cloud TTS API, or downloadable voice model is used by the audio feature.
+
+本项目的乐句、声音合成代码、交互音效和旁白文字为《世界只存一句话》制作，适用项目许可。音乐和音效不包含第三方歌曲、采样、录音、音色库或复制的旋律。声音功能不使用收费音乐服务、云端配音接口或需要下载的语音模型。
+
+Optional narration uses the browser's Web Speech API, selecting only an installed voice reporting `localService === true` and matching Chinese or English. The project does not redistribute or claim copyright over system voices. Their availability, quality, and applicable terms depend on the device and browser. A missing local voice produces written cues rather than a remote voice fallback. Browser API documentation is a technical reference, not a general copyright clearance for other audio assets. [Local voice property](https://developer.mozilla.org/en-US/docs/Web/API/SpeechSynthesisVoice/localService), [voice enumeration](https://developer.mozilla.org/en-US/docs/Web/API/SpeechSynthesis/getVoices), [Web Audio practices](https://developer.mozilla.org/en-US/docs/Web/API/Web_Audio_API/Best_practices). Checked 2026-12-02.
+
+可选旁白通过浏览器 Web Speech API 使用匹配中文或英文、且报告 `localService === true` 的本地语音。项目不分发系统语音文件，也不主张拥有系统音色的版权；其可用性、音质和适用条款取决于设备与浏览器。缺少本地语音时使用文字提示，不切换远程语音。上述浏览器文档仅作为技术参考，不代表其他声音素材已取得版权许可。
+
 The licensing change applies from version 0.5.0. Earlier copies already distributed under MIT retain their original grant. 许可变更从 0.5.0 版本开始适用，此前已经按 MIT 分发的副本保留原有授权。
