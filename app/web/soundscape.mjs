@@ -81,9 +81,10 @@ export function createSoundscape(context) {
     const cleanup = node.onended;
     node.onended = () => {group.delete(node); cleanup?.();};
   }
-  function stopNodes(group) {
-    for (const node of group) {try {node.stop();} catch { /* Already ended. */ }}
-    group.clear();
+  function stopNodes(group, when = context.currentTime) {
+    for (const node of group) {try {node.stop(when);} catch { /* Already ended. */ }}
+    // Keep fading sources addressable so a subsequent explicit mute can stop them now.
+    if (when <= context.currentTime) group.clear();
   }
   function schedule() {
     if (dead || scene === null || context.state !== 'running') return;
@@ -92,18 +93,26 @@ export function createSoundscape(context) {
     for (const node of scheduleMusicPhrase(context, filter, scene, bar++, next)) track(node, musicNodes);
     next += 8;
   }
-  function stopMusic() {
+  function stopMusic(fade = 0) {
     if (timer !== null) clearInterval(timer);
     timer = null; scene = null;
-    musicBus.gain.cancelScheduledValues(context.currentTime);
-    musicBus.gain.setValueAtTime(0, context.currentTime);
-    stopNodes(musicNodes);
+    const now = context.currentTime;
+    const seconds = Number.isFinite(fade) ? Math.max(0, Math.min(0.3, fade)) : 0;
+    const current = musicBus.gain.value;
+    musicBus.gain.cancelScheduledValues(now);
+    if (seconds > 0 && current > 0) {
+      musicBus.gain.setValueAtTime(current, now);
+      musicBus.gain.linearRampToValueAtTime(0, now + seconds);
+      stopNodes(musicNodes, now + seconds);
+    } else {
+      musicBus.gain.setValueAtTime(0, now); stopNodes(musicNodes);
+    }
   }
   return {
-    setMusic(nextScene, volume) {
+    setMusic(nextScene, volume, {fade = 0} = {}) {
       if (dead) return;
       const level = bounded(volume);
-      if (!level) {stopMusic(); return;}
+      if (!level) {stopMusic(fade); return;}
       const normalized = Object.hasOwn(SCENES, nextScene) ? nextScene : 'relay';
       if (scene !== normalized || timer === null) {
         stopMusic(); scene = normalized; bar = 0; next = context.currentTime + 0.03;

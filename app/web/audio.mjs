@@ -31,8 +31,8 @@ export function selectLocalVoice(voices, language) {
 
 export function sceneForRoom(room) {
   if (room?.technique === 'greenhouse') return 'greenhouse';
-  if (['bridge', 'condenser'].includes(room?.technique)) return 'water';
-  if (['switchyard', 'relay'].includes(room?.technique)) return 'power';
+  if (['bridge', 'pressure', 'frost'].includes(room?.technique)) return 'water';
+  if (['switchyard', 'circuit'].includes(room?.technique)) return 'power';
   return 'relay';
 }
 
@@ -59,7 +59,8 @@ const NARRATION = {
 export function createAudioController({host = globalThis, storage, onChange = () => {}, onCaption = () => {},
   makeSoundscape = createSoundscape} = {}) {
   let settings = readAudioSettings(storage), language = 'zh-CN', visible = true, activated = false, disposed = false;
-  let context = null, soundscape = null, activation = null, scene = 'greenhouse', musicKey = '';
+  let context = null, soundscape = null, scene = 'greenhouse', musicKey = '';
+  let playbackQueue = Promise.resolve();
   let audioAvailable = typeof (host.AudioContext ?? host.webkitAudioContext) === 'function';
   let audioReady = false, storageAvailable = true, pendingSpeech = null, memoryTimer = null, memoryPause = false;
   let caption = '', captionCue = null, captionFact = null;
@@ -81,16 +82,16 @@ export function createAudioController({host = globalThis, storage, onChange = ()
     if (memoryTimer !== null) (host.clearTimeout ?? clearTimeout)(memoryTimer);
     memoryTimer = null; memoryPause = false;
   }
-  function syncMusic() {
+  function syncMusic(fade = 0) {
     if (!soundscape || disposed) return;
     const level = activated && visible && audioReady && settings.music && !memoryPause ? settings.musicVolume : 0;
     const key = scene + '/' + level;
     if (key === musicKey) return;
-    musicKey = key; soundscape.setMusic(scene, level);
+    musicKey = key; soundscape.setMusic(scene, level, {fade});
   }
   function textFor(cue, fact) {
     if (cue === 'remember' || cue === 'carry') {
-      const sentence = typeof fact?.[language] === 'string' ? fact[language].slice(0, 120) : '';
+      const sentence = typeof fact?.[language] === 'string' ? fact[language].slice(0, 240) : '';
       return language === 'en' ? 'The world remembers: ' + sentence : '世界记住了：' + sentence;
     }
     return NARRATION[cue]?.[language] ?? '';
@@ -126,23 +127,40 @@ export function createAudioController({host = globalThis, storage, onChange = ()
     notify();
   }
   speech?.addEventListener?.('voiceschanged', voiceChange);
+  function reconcilePlayback() {
+    // Native suspend/resume promises can settle in a different order from visibility events.
+    // Serialize them, and decide from current intent when each operation actually begins.
+    const operation = playbackQueue.then(async () => {
+      if (disposed) return false;
+      try {
+        if (context && visible && activated && context.state !== 'running' && context.state !== 'closed') await context.resume();
+        else if (context && (!visible || !activated) && context.state === 'running') await context.suspend();
+        audioReady = Boolean(visible && activated && context?.state === 'running');
+      } catch {
+        // A policy/device interruption can reject resume without removing Web Audio support.
+        audioReady = false;
+      }
+      if (disposed) return false;
+      syncMusic(); notify();
+      return audioReady;
+    });
+    playbackQueue = operation.then(() => {}, () => {});
+    return operation;
+  }
   async function unlock() {
     if (disposed || !visible) return false;
     activated = true;
-    if (activation) return activation;
-    activation = (async () => {
+    if (!context && audioAvailable) {
       try {
-        if (!context && audioAvailable) {
-          const Constructor = host.AudioContext ?? host.webkitAudioContext;
-          context = new Constructor(); soundscape = makeSoundscape(context);
-        }
-        if (context?.state === 'suspended') await context.resume();
-        audioReady = Boolean(context && context.state === 'running');
-      } catch {audioAvailable = false; audioReady = false;}
-      if (!disposed) {syncMusic(); notify();}
-      return audioReady;
-    })();
-    try {return await activation;} finally {activation = null;}
+        const Constructor = host.AudioContext ?? host.webkitAudioContext;
+        context = new Constructor(); soundscape = makeSoundscape(context);
+      } catch {
+        audioAvailable = false; audioReady = false;
+        try {context?.close()?.catch?.(() => {});} catch { /* A failed device is already unavailable. */ }
+        context = null; soundscape = null;
+      }
+    }
+    return reconcilePlayback();
   }
   return {
     snapshot, unlock,
@@ -151,7 +169,7 @@ export function createAudioController({host = globalThis, storage, onChange = ()
       settings[channel] = enabled;
       if (channel === 'narration' && !enabled) cancelSpeech();
       if (channel === 'effects' && !enabled) soundscape?.stop('effects');
-      if (channel === 'music' && !enabled) clearMemory();
+      if (channel === 'music' && !enabled) {clearMemory(); musicKey = '';}
       syncMusic(); persist(); notify();
     },
     setVolume(channel, value) {
@@ -159,6 +177,7 @@ export function createAudioController({host = globalThis, storage, onChange = ()
       settings[channel + 'Volume'] = volume(value, settings[channel + 'Volume']);
       if (channel === 'narration' && value <= 0) cancelSpeech();
       if (channel === 'effects' && value <= 0) soundscape?.stop('effects');
+      if (channel === 'music' && value <= 0) musicKey = '';
       syncMusic(); persist(); notify();
     },
     setScene(room) {if (disposed) return; scene = sceneForRoom(room); syncMusic();},
@@ -174,8 +193,7 @@ export function createAudioController({host = globalThis, storage, onChange = ()
       visible = Boolean(value);
       if (!visible) {
         clearMemory(); cancelSpeech(); soundscape?.stop(); musicKey = ''; audioReady = false;
-        try {await context?.suspend();} catch { /* A closed context is already quiet. */ }
-        notify();
+        await reconcilePlayback();
       } else if (activated) await unlock();
     },
     feedback(room, before, action, result) {
@@ -189,7 +207,7 @@ export function createAudioController({host = globalThis, storage, onChange = ()
     remember(fact) {
       if (disposed) return;
       if (activated && visible && audioReady) {
-        clearMemory(); memoryPause = true; syncMusic();
+        clearMemory(); memoryPause = true; syncMusic(0.16);
         if (settings.effects) soundscape?.effect('memory', settings.effectsVolume, fact);
         memoryTimer = (host.setTimeout ?? setTimeout)(() => {memoryTimer = null; memoryPause = false; syncMusic();}, 650);
       }

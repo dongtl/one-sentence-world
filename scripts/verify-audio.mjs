@@ -68,9 +68,15 @@ try {
   };
   await command('Runtime.enable'); await command('Page.enable'); await command('Network.enable');
   await command('Page.addScriptToEvaluateOnNewDocument', {source: `
-    globalThis.audioProbe={contexts:[],active:new Set(),speech:[]};
+    globalThis.audioProbe={contexts:[],active:new Set(),speech:[],gains:[],saveWrites:[]};
+    const nativeSet=Storage.prototype.setItem,nativeRemove=Storage.prototype.removeItem,nativeClear=Storage.prototype.clear;
+    const gameKeys=new Set(['one-sentence-world/run/1','one-sentence-world/backup/0.6']);
+    Storage.prototype.setItem=function(key,value){if(this===localStorage&&gameKeys.has(key))audioProbe.saveWrites.push({key,operation:'set'});return nativeSet.call(this,key,value)};
+    Storage.prototype.removeItem=function(key){if(this===localStorage&&gameKeys.has(key))audioProbe.saveWrites.push({key,operation:'remove'});return nativeRemove.call(this,key)};
+    Storage.prototype.clear=function(){if(this===localStorage)audioProbe.saveWrites.push({operation:'clear'});return nativeClear.call(this)};
     if(globalThis.AudioContext){const Native=AudioContext;globalThis.AudioContext=class extends Native{
       constructor(...args){super(...args);audioProbe.contexts.push(this)}
+      createGain(){const node=super.createGain();audioProbe.gains.push({context:this,node});return node}
       createOscillator(){const node=super.createOscillator(),start=node.start.bind(node),stop=node.stop.bind(node),ctx=this;
         node.start=(...args)=>{audioProbe.active.add(node);return start(...args)};
         node.stop=(time=0)=>{if(time<=ctx.currentTime+.005)audioProbe.active.delete(node);return stop(time)};
@@ -85,10 +91,22 @@ try {
   assert.equal(await evaluate('audioProbe.contexts.length'), 0, 'Loading must stay silent');
   assert.equal(await evaluate('audioProbe.speech.length'), 0);
   await click('#mission-action'); const preserved = await currentSave(); assert(preserved);
+  const writesBeforeAudio = await evaluate('audioProbe.saveWrites.length');
   await click('#audio-narration'); await volume('music', 0); await volume('effects', 70);
   assert.equal(await currentSave(), preserved, 'Settings must not write gameplay state');
+  assert.equal(await evaluate('audioProbe.saveWrites.length'), writesBeforeAudio);
+  await evaluate(`(async()=>{
+    globalThis.originalAudioConstructor=AudioContext;const context=new AudioContext();await context.suspend();
+    const resume=context.resume.bind(context);let denied=false;
+    context.resume=()=>{if(!denied){denied=true;return Promise.reject(new DOMException('Test playback policy interruption','NotAllowedError'))}return resume()};
+    globalThis.AudioContext=class {constructor(){return context}};
+  })()`);
+  await trustedClick('#audio-start');
+  await poll(() => evaluate('!document.querySelector("#audio-start").hidden&&/retry|重试/i.test(document.querySelector("#audio-start").textContent)'), 'A policy rejection must leave a retry button');
+  assert.equal(await evaluate('document.querySelector("#audio-music").disabled'), false);
   await trustedClick('#audio-start');
   await poll(() => evaluate('audioProbe.contexts[0]?.state==="running"'), 'Audio did not unlock');
+  await evaluate('globalThis.AudioContext=originalAudioConstructor;delete globalThis.originalAudioConstructor');
   assert.equal(await evaluate('audioProbe.active.size'), 0, 'Zero music volume must be silent');
   await volume('music', 25);
   await poll(() => evaluate('audioProbe.active.size>0'), 'No real music nodes started');
@@ -150,11 +168,25 @@ try {
     const backgroundQuiet=context.state==='suspended'&&audioProbe.active.size===0;
     await controller.setVisible(true);const resumed=context.state==='running'&&audioProbe.active.size>0;
     const count=audioProbe.contexts.length;for(let i=0;i<30;i++)controller.setScene(greenhouse);
-    const sameContext=count===audioProbe.contexts.length;controller.dispose();
+    const sameContext=count===audioProbe.contexts.length;
+    await new Promise(resolve=>setTimeout(resolve,220));
+    const musicGain=audioProbe.gains.find(entry=>entry.context===context).node.gain,beforeFade=musicGain.value;
+    controller.remember({en:'The water tank is full','zh-CN':'水箱是满的'});
+    const fadeStarted=musicGain.value>0&&audioProbe.active.size>0;
+    await new Promise(resolve=>setTimeout(resolve,80));
+    const fadeProgressed=musicGain.value>0&&musicGain.value<beforeFade;
+    controller.setEnabled('music',false);
+    const muteObserved={immediateGain:musicGain.value,nodes:audioProbe.active.size};
+    await new Promise(resolve=>setTimeout(resolve,20));muteObserved.afterRenderGain=musicGain.value;
+    const muteOverridesFade=muteObserved.nodes===0&&muteObserved.afterRenderGain===0;
+    controller.muteAll();
+    await new Promise(resolve=>setTimeout(resolve,700));
+    const noLateMusic=audioProbe.active.size===0;
+    controller.dispose();
     const disposedQuiet=audioProbe.active.size===0;
-    return {initialMusic,musicUnaffected,musicStopped,realEffect,effectsStopped,backgroundQuiet,resumed,sameContext,disposedQuiet};
+    return {initialMusic,musicUnaffected,musicStopped,realEffect,effectsStopped,backgroundQuiet,resumed,sameContext,fadeStarted,fadeProgressed,muteOverridesFade,noLateMusic,disposedQuiet,muteObserved};
   })()`);
-  assert(Object.values(lifecycle).every(value => value === true), JSON.stringify(lifecycle));
+  assert(Object.entries(lifecycle).filter(([key]) => key !== 'muteObserved').every(([,value]) => value === true), JSON.stringify(lifecycle));
   // The real controller/speech API is used, including text fallback on headless systems without voices.
   const speechCheck = await evaluate(`(async()=>{
     const {createAudioController}=await import('/app/web/audio.mjs');
@@ -165,6 +197,20 @@ try {
   })()`);
   assert.match(speechCheck.caption, /one true fact/i);
   assert.equal(await evaluate('audioProbe.speech.every(item=>item.local===true&&item.lang.toLowerCase().startsWith("en"))'), true);
+  const legacyRaw = await readFile(new URL('../test/fixtures/save-v060-greenhouse.json', import.meta.url), 'utf8');
+  await evaluate('localStorage.setItem("one-sentence-world/run/1",'+JSON.stringify(legacyRaw)+');localStorage.removeItem("one-sentence-world/backup/0.6")');
+  await command('Page.reload'); await ready();
+  assert.equal(await currentSave(), legacyRaw);
+  assert.deepEqual(await evaluate('audioProbe.saveWrites'), [], 'Loading a legacy save must not write either game key');
+  await evaluate('localStorage.setItem("one-sentence-world/run/1",localStorage.getItem("one-sentence-world/run/1"))');
+  assert.equal(await evaluate('audioProbe.saveWrites.length'), 1, 'The write detector must catch same-value writes');
+  await evaluate('audioProbe.saveWrites=[]');
+  await volume('effects', 33); await click('#audio-music'); await click('#audio-mute-all');
+  assert.equal(await currentSave(), legacyRaw);
+  assert.equal(await evaluate('localStorage.getItem("one-sentence-world/backup/0.6")'), null);
+  assert.deepEqual(await evaluate('audioProbe.saveWrites'), [], 'Audio settings must not write primary or migration backup');
+  await evaluate('localStorage.setItem("one-sentence-world/run/1",'+JSON.stringify(preserved)+')');
+  await command('Page.reload'); await ready();
   for (const width of [1440, 390, 320]) {
     await command('Emulation.setDeviceMetricsOverride', {width, height: 1080, deviceScaleFactor: 1, mobile: width < 600});
     for (const locale of ['zh-CN', 'en']) {
@@ -179,7 +225,8 @@ try {
   }
   assert.deepEqual(requests.filter(url => !url.startsWith(base) && !url.startsWith('data:')), []);
   assert.deepEqual(errors, []);
-  await writeFile(join(output, 'report.json'), JSON.stringify({passed: true, waveforms, lifecycle, voiceStatus: speechCheck.voiceStatus, screenshots: 6}, null, 2));
+  await writeFile(join(output, 'report.json'), JSON.stringify({passed: true, waveforms, lifecycle, voiceStatus: speechCheck.voiceStatus,
+    legacyAudioSaveWrites: 0, sameValueWriteDetectorVerified: true, playbackPolicyRetryVerified: true, screenshots: 6}, null, 2));
   console.log('PASS | real Web Audio waveforms; explicit activation; independent mute/zero/persistence; local-only speech or caption; sliders preserve save; zh/en 1440/390/320; no external audio requests.');
   console.log('Evidence: ' + output);
 } finally {

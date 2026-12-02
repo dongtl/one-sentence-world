@@ -10,16 +10,19 @@ const scoreURL = new URL('../app/web/soundscape.mjs', import.meta.url);
 const audio = existsSync(audioURL) ? await import(audioURL) : {};
 const score = existsSync(scoreURL) ? await import(scoreURL) : {};
 
-function device({voices = [], resumeGate, contextError = false} = {}) {
+function device({voices = [], resumeGate, suspendGate, resumeFailures = 0, contextError = false} = {}) {
   const values = new Map();
+  const contexts = [];
+  let signalSuspend;
+  const suspendStarted = new Promise(resolve => {signalSuspend = resolve;});
   const calls = {contexts: 0, music: [], effects: [], cancelled: 0, spoken: [], stops: 0, disposed: 0};
   const listeners = new Map();
   let availableVoices = voices;
   const host = {
     AudioContext: class {
-      constructor() { if (contextError) throw new Error('Unavailable'); calls.contexts++; this.state = 'suspended'; }
-      async resume() { if (resumeGate) await resumeGate; this.state = 'running'; }
-      async suspend() { this.state = 'suspended'; }
+      constructor() { if (contextError) throw new Error('Unavailable'); calls.contexts++; contexts.push(this); this.state = 'suspended'; }
+      async resume() { if (resumeFailures-- > 0) throw new Error('Playback temporarily denied'); if (resumeGate) await resumeGate; this.state = 'running'; }
+      async suspend() { signalSuspend(); if (suspendGate) await suspendGate; this.state = 'suspended'; }
       async close() { this.state = 'closed'; }
     },
     SpeechSynthesisUtterance: class { constructor(text) { this.text = text; } },
@@ -38,7 +41,7 @@ function device({voices = [], resumeGate, contextError = false} = {}) {
     effect: (kind, volume) => calls.effects.push({kind, volume}),
     stop: () => calls.stops++, dispose: () => calls.disposed++
   };
-  return {host, storage, calls, values, backend, listeners,
+  return {host, storage, calls, values, backend, listeners, contexts, suspendStarted,
     voicesChanged(next) { availableVoices = next; listeners.get('voiceschanged')?.(); },
     controller(options = {}) { return audio.createAudioController({host, storage, makeSoundscape: () => backend, ...options}); }};
 }
@@ -185,4 +188,45 @@ test('重开或返回其他房间时清除旧事实旁白，晚到的语音发�
   assert.equal(controller.snapshot().caption, ''); assert.equal(captions.at(-1), '');
   d.voicesChanged([english]); assert.equal(d.calls.spoken.length, 0);
   controller.dispose();
+});
+
+test('后台暂停尚未完成便回到前台，最终设备状态仍须恢复而非只更新界面', async () => {
+  let release;
+  const d = device({suspendGate: new Promise(resolve => {release = resolve;})});
+  const controller = d.controller(); await controller.unlock();
+  const hiding = controller.setVisible(false); await d.suspendStarted;
+  const showing = controller.setVisible(true); release();
+  await Promise.all([hiding, showing]);
+  assert.equal(d.contexts[0].state, 'running');
+  assert.equal(controller.snapshot().visible, true); assert.equal(controller.snapshot().audioReady, true);
+  controller.dispose();
+});
+
+test('浏览器暂时拒绝播放后保留重试能力，同一设备第二次允许时能恢复', async () => {
+  const d = device({resumeFailures: 1}); const controller = d.controller();
+  assert.equal(await controller.unlock(), false);
+  assert.equal(controller.snapshot().audioAvailable, true, 'A rejected resume is not missing Web Audio');
+  assert.equal(controller.snapshot().audioReady, false);
+  assert.equal(await controller.unlock(), true);
+  assert.equal(controller.snapshot().audioAvailable, true); assert.equal(controller.snapshot().audioReady, true);
+  assert.equal(d.calls.contexts, 1);
+  controller.dispose();
+});
+
+test('合法长英文事实的最后状态在字幕和旁白中完整保留', async () => {
+  const longFact = 'The carefully maintained greenhouse seedling beside the eastern irrigation channel, identified by its original blue ceramic pot, is now blooming.';
+  assert(longFact.length > 120 && longFact.length <= 240);
+  const d = device({voices: [english]}); const controller = d.controller();
+  controller.setLanguage('en'); await controller.unlock();
+  controller.narrate('remember', {en: longFact, 'zh-CN': '这株幼苗已经开花'});
+  assert.equal(controller.snapshot().caption, 'The world remembers: ' + longFact);
+  assert.equal(d.calls.spoken.at(-1).text, 'The world remembers: ' + longFact);
+  controller.dispose();
+});
+
+test('每一种已有关卡机制都匹配实际存在的主题，未知机制仍用通用配乐', () => {
+  for (const [technique, expected] of Object.entries({greenhouse: 'greenhouse', circuit: 'power', pressure: 'water',
+    frost: 'water', bridge: 'water', switchyard: 'power', generated: 'relay'})) {
+    assert.equal(audio.sceneForRoom({technique}), expected, technique);
+  }
 });

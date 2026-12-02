@@ -4,7 +4,7 @@ The user approved a quiet, mysterious sound direction: ambient music, interactio
 
 ## Approach and sources
 
-Use a small original score and synthesizer written for this project with Web Audio. Compose greenhouse, water, power, and relay variations from bounded room tags; generate effects from oscillators and filtered noise. This adds no recordings, samples, soundfonts, model weights, or runtime packages. Existing free downloadable music was considered but adds individual redistribution terms and cannot adapt as directly to generated rooms.
+Use a small original score and synthesizer written for this project with Web Audio. Compose greenhouse, water, power, and relay variations from bounded room tags; generate effects from oscillators. This adds no recordings, samples, soundfonts, model weights, or runtime packages. Existing free downloadable music was considered but adds individual redistribution terms and cannot adapt as directly to generated rooms.
 
 For narration, call only browser-exposed voices with `localService === true` matching the UI language. Do not download voices, export system speech recordings, call paid TTS, silently use remote voices, or claim ownership of a third-party voice. Device/browser terms still apply to the installed speech service. Where matching local speech is absent, keep the same original written caption and explain why speech is unavailable. This is device speech, not a consistent prerecorded actor across platforms.
 
