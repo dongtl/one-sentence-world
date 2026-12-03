@@ -52,6 +52,7 @@ async function approveRules(context, provider, signals, reviewRules) {
       return { checked, briefs: plan.briefs, revision: attempt + 1 };
     } catch (error) {
       feedback = reasonFor(error);
+      if(error.stage==='quality')stage='quality';
       record('rejected', feedback);
     }
   }
@@ -90,7 +91,7 @@ export async function generateWithTeam(context, { provider, emit, signal, review
   const { example, ...input } = context;
   const signals = { emit, signal, prepareRoom };
   const { checked, briefs, revision } = await approveRules(
-    { ...input, example: examplePlan(example, context.library) }, provider, signals, reviewRules
+    { ...input, ...(example?{example:examplePlan(example, context.library)}:{}) }, provider, signals, reviewRules
   );
   for (const proof of checked.assetProof) {
     if (proof.mode !== 'reused') continue;

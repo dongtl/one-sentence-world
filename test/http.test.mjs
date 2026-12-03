@@ -22,7 +22,7 @@ test('浏览器入口和默认 API 可以从同一服务器访问', async contex
   const client = await fetch(base + '/app/web/ui.mjs');
   assert.match(client.headers.get('content-type'), /javascript/);
   assert.equal((await fetch(base + '/app/server/provider.mjs')).status, 404);
-  assert.deepEqual(await (await fetch(base + '/api/health')).json(), { ok: true, mode: 'offline' });
+  assert.deepEqual(await (await fetch(base + '/api/health')).json(), { ok: true, mode: 'offline', qualityVersion: 1 });
   const post = (path, data) => fetch(base + path, {
     method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data)
   });

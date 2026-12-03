@@ -69,7 +69,7 @@ export function modelFromEnvironment(env, request = fetch) {
     };
     if (deepSeekFlash) {
       payload.thinking = { type: 'disabled' };
-      payload.max_tokens = planning ? 4096 : details.task === 'design' ? 6144 : details.task === 'draw' ? 1024 :
+      payload.max_tokens = details.task === 'plan-puzzle' ? 8192 : planning ? 4096 : details.task === 'design' ? 6144 : details.task === 'draw' ? 1024 :
         details.task === 'translate' ? 4096 : 128;
     }
     try {
@@ -114,6 +114,29 @@ export function modelFromEnvironment(env, request = fetch) {
 
   return {
     modelName: env.OSW_MODEL_NAME,
+    async planPuzzle({index,seed,remembered,history,target,attempt=0,feedback=null,previous=null},deadline) {
+      return complete([
+        'You design an ORIGINAL playable resource/state puzzle, not a patch to a supplied room. Submit one compact JSON puzzle program with programVersion:1.',
+        'First choose a real player challenge: resource allocation, conversion, order, reversible routing or timing, matching target.tags. Explain the tradeoff and how the carried fact changes the strategy in the bilingual challenge text.',
+        'The independent engine requires at least target.minInteractions necessary interactions and target.minDecisions consequential choice states. At a choice, different reachable useful operations must change win feasibility or the number of remaining interactions. Pure walking, two-button signal chains and irrelevant decoys do not qualify.',
+        'Compose 3–6 active devices and bounded conditions/effects freely. Never merely check memory, emit a signal and open a latch. Preserve no previous chain. A copied rule graph with new names, art, coordinates or a trivial cost tweak will be rejected.',
+        'Program keys: programVersion,title,intro,challenge,resources,fields,devices,exit,outgoing,timers(optional),layout(optional). title/intro/challenge are {zh,en} original strings. resources is {water:0..3,power:0..3}. fields declares up to 6 new {start:integer,max:1..12} entries; keep total fields including resources and memory at most 9.',
+        'CRITICAL SCHEMA: Declare outgoing.field in fields explicitly as {start:0,max:1}. A successful action ON outgoing.device must set this same field to 1, and exit must require it =1. The compiler does NOT invent this field or its effect for you. Do not choose the carried seedling or incoming subject as the outgoing device; create a different device with its own new state.',
+        'Reserved memory refers to remembered.definition.field. Its actual initial value is remembered.value; the compiler supplies a different default. For resource memory, memory is the SAME water or power field, not another resource: avoid contradictory conditions on these aliases. For binary memory, it is a separate 0/1 field bound to the carried object.',
+        'Memory MUST occur in when on a necessary winning operation, comparing to remembered.value (which can be 0). Merely mentioning the fact in prose is not inheritance. At least one winning route must depend on this condition; do not create a bypass that makes every device independent of memory.',
+        'devices is an array. Each device has key (short identifier), kind from programGuide.objectKinds, label:{zh,en}, hint:{zh,en}, optional stateField, and 1..4 ordered actions. Each action is {when:[[field,"=" or ">=" or "<=",integer],...],set:{field:integer},add:{field:integer},text:{zh,en}}. Omit empty set/add if desired. First matching action runs; every useful action changes actual state. Resource effects clamp at 0..3, so overflow can waste resources.',
+        'No failure/no-op actions: omit actions for unmet requirements; the engine already explains failed conditions. Do not add empty effects or add:0. Omit stateField unless binding to a declared field; never output an empty string. Use add for consumption, e.g. add:{power:-1}, not a fixed set:0 if the cost is one unit. Describe the exact effects that you actually implement.',
+        'exit is an array of conditions. outgoing is {device:deviceKey,field:newBooleanField,property:identifier,label:{zh,en},statements:{zh:[falseSentence,trueSentence],en:[falseSentence,trueSentence]}}. Its device must itself be operated to change this field in a winning solution, producing a different fact from the incoming one.',
+        'Use water/power as real limited resources. Have useful alternatives at some reachable resource state; a poor order or conversion may waste capacity, require recovery, or exhaust a needed resource. Keep at least one verified winning route. Do not fill a map with useless punish buttons.',
+        'Routing can use a two-action selector and genuinely different device conditions. Ordering should depend on previously changed progress fields. For timed puzzles, timers lists at most 2 extra fields, max <=12. Timers decrease each movement/operation/wait except the action setting that timer. Prepare resources before starting a short window; consider actual travel.',
+        'layout can be open/ring/split. Omit coordinates for safe compiler placement: device slots are in programGuide.deviceSlots, entry/exit are fixed. You may specify distinct valid at:[x,y] floor positions if necessary. Device tiles cannot be walked through. Do not invent grid, code, scripts or new operators.',
+        'All text is bilingual. Chinese title<=48,intro<=180,challenge<=360,device label<=28,hint<=120,action text<=90; English counterparts <=180/600/640/100/300/240. Fact sentences <=120 Chinese and <=240 English. State hints must match actual line, costs, capacity and timing. Keep labels readable.',
+        'The carried subject definition/appearance is supplied by the compiler. Refer to memory for its field; do not redefine it in fields or outgoing. Only one new outgoing fact is needed. Drawing assignments are created by the compiler, not by this program.',
+        'history describes actual previous mechanics. Choose a different dependency/strategy composition, not the same puzzle with different prose. On feedback, revise the previous program to fix the reported engine or gameplay failure. Return the entire program JSON, no markdown, private reasoning transcript, authored solution list or copied existing game content.'
+      ].join(' '),{task:'plan-puzzle',index,seed,remembered,history,target,attempt,feedback,previous,
+        programGuide:{objectKinds:OBJECT_KINDS,entry:[1,5],exit:[7,1],deviceSlots:[[3,1],[5,1],[7,3],[3,5],[5,5],[7,5]],
+          reservedFloor:[[1,1],[1,2],[2,5]],mapSize:[9,7],maxResources:3,maxFieldCount:9,maxActiveDevices:6}},deadline);
+    },
     async design({ protocolVersion = 1, index, seed, remembered, attempt, feedback, previous, plan, recent, library, example }, deadline) {
       const instructions = plan.generic ? [
         'Edit the supplied verified puzzle. Return JSON {"changes":{...},"briefs":{...}} only. Do not output a complete room.',

@@ -1,0 +1,84 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// Copyright (c) 2026 Dong.
+import {generateWithTeam} from './generation-team.mjs';
+import {compilePuzzle} from './puzzle-program.mjs';
+import {synthesizePuzzle,proceduralDrawings} from './puzzle-synthesis.mjs';
+import {puzzleTarget,readPuzzleHistory,reviewPuzzle} from './puzzle-quality.mjs';
+import {validateRoom} from './schema.mjs';
+
+export async function generatePuzzleRoom(request,{provider,onProgress,signal,onDiagnostic,diagnosticId}={},checks) {
+  const {index,seed,remembered,library={},recent=[]}=request;
+  const history=readPuzzleHistory(request.history),target=puzzleTarget({index,seed,history});
+  const context={index,seed,remembered,library,history,target};
+  const collaboration=[],attempts=[],programs=[],searchFailures=[];
+  const started=performance.now();let current,delivered,failure;
+  function emit(event){const stamped={...event,seq:collaboration.length+1,elapsedMs:Math.round(performance.now()-started)};
+    collaboration.push(stamped);onProgress?.(stamped);}
+  function inspect(room,plan,report=true){
+    const base=checks.reviewRules(room);
+    if(report)emit({stage:'quality',status:'running',detail:'分析可达状态、选择后果与近期机制',detailEn:'Analyze reachable states, consequential choices, and recent mechanics.'});
+    try{
+      const quality=reviewPuzzle(room,remembered,base.solution,{history,target});
+      if(report)emit({stage:'quality',status:'accepted',detail:'至少 '+quality.minInteractions+' 次必要交互，找到 '+quality.decisions+' 处有后果的选择',
+        detailEn:'Verified at least '+quality.minInteractions+' interactions and '+quality.decisions+' consequential choice states.'});
+      return {...base,qualityVersion:1,quality,brief:plan.brief,design:plan.program};
+    }catch(error){error.stage='quality';throw error;}
+  }
+  function finish(level,source){
+    attempts.push({source,accepted:true,reason:source==='model'?'模型规则与玩法验收通过':'内置程序与玩法验收通过'});
+    delivered={...level,source,protocolVersion:2,qualityVersion:1,attempts,collaboration,diagnosticId:diagnosticId??null,
+      provenance:{source,model:source==='model'?String(provider?.modelName??'custom-provider'):null,promptVersion:'puzzle-program-v1'}};
+    return delivered;
+  }
+  try{
+    signal?.throwIfAborted();
+    if(provider){
+      if(typeof provider.planPuzzle==='function'&&typeof provider.draw==='function'){
+        const timeout=AbortSignal.timeout(52000),deadline=signal?AbortSignal.any([signal,timeout]):timeout;
+        let previous=null;
+        const adapter={async design({attempt,feedback},activeSignal){
+          const program=await provider.planPuzzle({...context,attempt,feedback,previous},activeSignal);
+          previous=program;const artifact={attempt:attempt+1,program};programs.push(artifact);
+          try{current=compilePuzzle(program,context);artifact.compiled=true;
+            const {assets,...room}=current.room;return {room,briefs:current.briefs};
+          }catch(error){artifact.rejection=String(error.message).slice(0,190);throw error;}
+        },draw:(brief,activeSignal)=>provider.draw(brief,activeSignal)};
+        try{
+          const level=await generateWithTeam({protocolVersion:2,index,seed,remembered,library,recent,history,plan:{...target,qualityVersion:1}},
+            {provider:adapter,emit,signal:deadline,checkDrawing:checks.checkDrawing,
+              reviewRules:room=>{try{return inspect(room,current);}catch(error){if(programs.length)programs.at(-1).rejection=String(error.message).slice(0,190);throw error;}}});
+          return finish(level,'model');
+        }catch(error){attempts.push({source:'model',accepted:false,reason:String(error.message||error).slice(0,190)});}
+      }else attempts.push({source:'model',accepted:false,reason:'此服务未提供新规则程序设计接口'});
+      signal?.throwIfAborted();
+      emit({stage:'fallback',status:'running',detail:'模型未能交付合格挑战，尝试内置规则合成',detailEn:'The model did not deliver an accepted challenge. Trying procedural rule synthesis.'});
+    }
+    emit({stage:'design',status:'running',detail:'内置合成器组合资源、顺序、换向和计时规则',detailEn:'Procedural synthesis composes resource, ordering, routing, and timing rules.'});
+    for(let attempt=0;attempt<128;attempt++){
+      signal?.throwIfAborted();
+      try{
+        const plan=compilePuzzle(synthesizePuzzle({...context,attempt}),context);
+        const assets=proceduralDrawings(plan.briefs,{...context,attempt});
+        for(const [kind,recipe] of Object.entries(assets))checks.checkDrawing(kind,recipe);
+        const room=validateRoom({...plan.room,assets},{library:plan.library});
+        const level=inspect(room,plan,false);
+        current=plan;
+        emit({stage:'quality',status:'accepted',detail:'内置候选第 '+(attempt+1)+' 次通过规则、选择与去重验收',
+          detailEn:'Procedural candidate '+(attempt+1)+' passed rules, choices, and novelty checks.'});
+        emit({stage:'publish',status:'accepted',detail:'交付已验证的内置挑战',detailEn:'Deliver the verified procedural challenge.'});
+        return finish(level,'offline');
+      }catch(error){searchFailures.push({attempt:attempt+1,reason:String(error.message||error).slice(0,190)});}
+    }
+    throw new Error('内置合成未找到满足玩法目标的候选：'+(searchFailures.at(-1)?.reason??'unknown'));
+  }catch(error){failure=error;throw error;}
+  finally{
+    if(onDiagnostic){
+      const record={id:diagnosticId??null,index,seed,qualityVersion:1,source:delivered?.source??'failed',
+        model:provider?.modelName??null,target,history,remembered,brief:delivered?.brief??current?.brief??null,
+        quality:delivered?.quality??null,programs,design:delivered?.design??null,room:delivered?.room??null,
+        attempts,searchFailures,stages:collaboration,error:failure?String(failure.message).slice(0,250):null};
+      try{const saved=await onDiagnostic(record);if(delivered)delivered.diagnosticSaved=saved!==false;}
+      catch{if(delivered)delivered.diagnosticSaved=false;}
+    }
+  }
+}

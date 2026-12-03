@@ -8,6 +8,7 @@ import { buildGenericDraft, namespaceNewFacts } from './generic-rooms.mjs';
 import { assetFingerprint, factLabel, validateAssetLibrary, validateCarriedFact, validateRoom, mergeAssetLibrary } from './schema.mjs';
 import { assertInheritance, normalizeMemoryDefinitions } from './facts.mjs';
 import { missingEnglish } from './i18n.mjs';
+import { generatePuzzleRoom } from './puzzle-generator.mjs';
 
 export function mechanicalSignature(room) {
   const aliases = new Map([['water', 'water'], ['power', 'power']]);
@@ -234,8 +235,8 @@ function checkRules(room, fact, recent, library, plan, protocolVersion = 1) {
   };
 }
 
-export async function generateRoom({ protocolVersion = 1, index, seed, remembered, recent = [], library: entries = {} },
-  { provider, onProgress, signal } = {}) {
+export async function generateRoom({ protocolVersion = 1, qualityVersion, history = [], index, seed, remembered, recent = [], library: entries = {} },
+  { provider, onProgress, signal, onDiagnostic, diagnosticId } = {}) {
   const fact = validateCarriedFact(remembered);
   let library = validateAssetLibrary(entries);
   if (fact.version === 2 && fact.subject?.recipe) {
@@ -244,6 +245,13 @@ export async function generateRoom({ protocolVersion = 1, index, seed, remembere
       throw new Error('继承配方与素材库发生冲突');
     }
     library = mergeAssetLibrary(library, {[kind]: recipe});
+  }
+  if(qualityVersion!=null&&qualityVersion!==1)throw new Error('不支持这个玩法验收版本');
+  if(qualityVersion===1){
+    if(protocolVersion!==2||fact.version!==2)throw new Error('新玩法需要协议二和完整事实');
+    return generatePuzzleRoom({protocolVersion,qualityVersion,index,seed,remembered:fact,recent,library,history},
+      {provider,onProgress,signal,onDiagnostic,diagnosticId},{
+        reviewRules:room=>checkRules(room,fact,recent,library,{technique:'generated'},2),checkDrawing:drawingChecker(library,{})});
   }
   const plan = generationPlan({protocolVersion, index, remembered: fact, library});
   const legacyFact = fact.version === 2 ? {field: fact.definition.field, value: fact.value} : fact;

@@ -5,6 +5,8 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
+import { randomUUID } from 'node:crypto';
+import { loadEnvFile } from 'node:process';
 import { generateRoom } from './app/game/harness.mjs';
 import { readLocalMemory, verifyPhraseFact, readRoomMemory } from './app/game/memory.mjs';
 import { listMemoryFacts, captureFact } from './app/game/facts.mjs';
@@ -12,6 +14,8 @@ import { readState } from './app/game/state.mjs';
 import { validateCarriedFact, validateRoom } from './app/game/schema.mjs';
 import { missingEnglish } from './app/game/i18n.mjs';
 import { modelFromEnvironment } from './app/server/provider.mjs';
+import { readPuzzleHistory } from './app/game/puzzle-quality.mjs';
+import { createGenerationLogger } from './app/server/generation-log.mjs';
 
 const LIMIT = 64000;
 
@@ -70,8 +74,17 @@ function levelRequest(input) {
   }
   const remembered = validateCarriedFact(input.remembered);
   if ((protocolVersion === 2) !== (remembered.version === 2)) throw new Error('事实格式与协议版本不符');
+  let quality={};
+  if(input.qualityVersion!=null){
+    if(input.qualityVersion!==1||protocolVersion!==2)throw new Error('不支持这个玩法验收版本');
+    const raw=input.history??[];
+    if(!Array.isArray(raw)||raw.length>20)throw new Error('玩法历史超出范围');
+    const history=readPuzzleHistory(raw);
+    if(history.length!==raw.length)throw new Error('玩法历史格式无效');
+    quality={qualityVersion:1,history};
+  }
   return { protocolVersion, index: input.index, seed: input.seed, remembered, recent,
-    library: input.library ?? {} };
+    library: input.library ?? {},...quality };
 }
 
 function memoryRequest(input) {
@@ -128,7 +141,7 @@ async function streamLevel(response, generate) {
   }
 }
 
-export function createGameServer({ provider = null } = {}) {
+export function createGameServer({ provider = null, generationLogger = null } = {}) {
   let pendingModelRequests = 0;
 
   async function modelSlot(operation) {
@@ -144,7 +157,7 @@ export function createGameServer({ provider = null } = {}) {
   const server = createServer(async (request, response) => {
     const path = (request.url ?? '').split('?')[0];
     if ((request.method === 'GET' || request.method === 'HEAD') && path === '/api/health') {
-      return reply(response, 200, { ok: true, mode: provider ? 'model' : 'offline' });
+      return reply(response, 200, { ok: true, mode: provider ? 'model' : 'offline', qualityVersion: 1 });
     }
 
     if (request.method === 'POST' && ['/api/memory', '/api/next', '/api/localize'].includes(path)) {
@@ -198,9 +211,19 @@ export function createGameServer({ provider = null } = {}) {
         response.once('close', () => {
           if (!response.writableEnded) connection.abort();
         });
-        const generate = onProgress => modelSlot(active => generateRoom(draft, {
-          provider: active, onProgress, signal: connection.signal
-        }));
+        const diagnosticId=randomUUID();
+        const generate = onProgress => modelSlot(async active => {
+          const level=await generateRoom(draft, {
+            provider: active, onProgress, signal: connection.signal, diagnosticId,
+            onDiagnostic:typeof generationLogger==='function'?record=>generationLogger(record):undefined
+          });
+          if(draft.qualityVersion!==1&&typeof generationLogger==='function'){
+            try{level.diagnosticSaved=(await generationLogger({id:diagnosticId,index:draft.index,seed:draft.seed,source:level.source,
+              qualityVersion:0,remembered:draft.remembered,room:level.room,attempts:level.attempts,stages:level.collaboration??[]}))!==false;}
+            catch{level.diagnosticSaved=false;}
+          }
+          return {...level,diagnosticId};
+        });
         if (request.headers.accept?.toLowerCase().includes('application/x-ndjson')) {
           return await streamLevel(response, generate);
         }
@@ -234,12 +257,19 @@ export function createGameServer({ provider = null } = {}) {
   return server;
 }
 
+export function loadOptionalEnvironment(path=fileURLToPath(new URL('./.env',import.meta.url))) {
+  try{loadEnvFile(path);return true;}catch(error){if(error.code==='ENOENT')return false;throw error;}
+}
+
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  loadOptionalEnvironment();
   const host = process.env.HOST ?? '127.0.0.1';
   const port = Number(process.env.PORT ?? 4173);
   if (!boundedInteger(port, 1, 65535)) throw new Error('PORT 需要是 1 至 65535 之间的整数');
   const provider = modelFromEnvironment(process.env);
-  createGameServer({ provider }).listen(port, host, () => {
+  const generationLogger=createGenerationLogger({directory:fileURLToPath(new URL('./work/generation-runs/',import.meta.url)),
+    secrets:[process.env.OSW_MODEL_API_KEY].filter(Boolean)});
+  createGameServer({ provider, generationLogger }).listen(port, host, () => {
     console.log('世界只存一句话 · http://' + host + ':' + port + ' · ' +
       (provider ? '模型生成' : '内置生成'));
   });
