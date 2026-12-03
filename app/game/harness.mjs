@@ -251,7 +251,8 @@ export async function generateRoom({ protocolVersion = 1, qualityVersion, histor
     if(protocolVersion!==2||fact.version!==2)throw new Error('新玩法需要协议二和完整事实');
     return generatePuzzleRoom({protocolVersion,qualityVersion,index,seed,remembered:fact,recent,library,history},
       {provider,onProgress,signal,onDiagnostic,diagnosticId},{
-        reviewRules:room=>checkRules(room,fact,recent,library,{technique:'generated'},2),checkDrawing:drawingChecker(library,{})});
+        reviewRules:room=>checkRules(room,fact,recent,library,{technique:'generated'},2),checkDrawing:drawingChecker(library,{}),
+        newDrawingCheck:()=>drawingChecker(library,{})});
   }
   const plan = generationPlan({protocolVersion, index, remembered: fact, library});
   const legacyFact = fact.version === 2 ? {field: fact.definition.field, value: fact.value} : fact;

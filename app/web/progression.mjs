@@ -5,42 +5,60 @@ import {assertInheritance} from '../game/facts.mjs';
 import {checkDraft} from '../game/harness.mjs';
 import {generationPlan} from '../game/rooms.mjs';
 import {mergeAssetLibrary, validateCarriedFact} from '../game/schema.mjs';
+import {puzzleTarget,readPuzzleHistory,reviewPuzzle,puzzleHistoryEntry} from '../game/puzzle-quality.mjs';
 
-export async function advanceRun(run, request, {generateRemote, generateOffline, onProgress} = {}) {
+export async function advanceRun(run, request, {generateRemote, generateOffline, onProgress,signal} = {}) {
+  signal?.throwIfAborted();
   if (!run.current.won || request.protocolVersion !== 2 || request.index !== run.index + 1 ||
-      request.index > 1000000 || request.seed !== run.seed) throw new Error('关卡切换请求无效');
+      request.index > 1000000 || request.seed !== run.seed ||
+      (request.qualityVersion!=null&&request.qualityVersion!==1)) throw new Error('关卡切换请求无效');
   const fact = validateCarriedFact(request.remembered);
   const binding = assertInheritance(run.room, fact);
   if (fact.version !== 2 || run.current.values[binding.field] !== fact.value) throw new Error('这条事实还没有成立');
   const library = fact.subject?.recipe ? mergeAssetLibrary(run.assetLibrary, {[fact.subject.kind]: fact.subject.recipe}) : run.assetLibrary;
   const body = {protocolVersion: 2,index: request.index,seed: run.seed,remembered: fact,
-    recent: [...run.recent],library: structuredClone(library)};
-  const plan = generationPlan(body);
+    recent: [...run.recent],library: structuredClone(library),...(request.qualityVersion===1?
+      {qualityVersion:1,history:readPuzzleHistory(run.puzzleHistory)}:{})};
+  const plan = body.qualityVersion===1?{technique:'generated'}:generationPlan(body);
   function checkedLevel(result, offline) {
+    signal?.throwIfAborted();
     if (!result || !['model','offline'].includes(result.source) || result.protocolVersion !== 2) throw new Error('生成结果未通过本地复核，请重试');
     const checked = checkDraft(result.room, fact, body.recent, {library,plan,protocolVersion: 2});
     const witness = replay(checked.room, result.solution, fact);
     if (!witness.valid || !witness.state.won) throw new Error('生成结果未通过本地复核，请重试');
+    let quality;
+    if(body.qualityVersion===1){
+      if(result.qualityVersion!==1||!['title','goal','challenge'].every(key=>
+        ['zh','en'].every(locale=>typeof result.brief?.[key]?.[locale]==='string'&&result.brief[key][locale].trim()&&
+          result.brief[key][locale].length<=640&&(locale!=='en'||!/[\u3400-\u9fff]/u.test(result.brief[key][locale])))))
+        throw new Error('生成结果未通过本地复核，请重试');
+      quality=reviewPuzzle(checked.room,fact,checked.solution,{history:body.history,target:puzzleTarget(body)});
+    }
     const source = offline ? 'offline' : result.source;
-    return {...result,...checked,source,provenance: {...result.provenance,source,
+    return {...result,...checked,...(quality?{qualityVersion:1,quality}:{}),source,provenance: {...result.provenance,source,
       model: source === 'model' ? result.provenance?.model ?? null : null}};
   }
   let level;
   try {
     level = checkedLevel(await generateRemote(structuredClone(body), onProgress), false);
   } catch (remoteError) {
+    signal?.throwIfAborted();
     onProgress?.({stage:'fallback',status:'running',detail:'连接中断，正在准备内置关卡',detailEn:'Connection interrupted. Preparing an offline room.'});
     try { level = checkedLevel(await generateOffline(structuredClone(body), onProgress), true); }
     catch (offlineError) { throw new AggregateError([remoteError,offlineError], '暂时无法生成下一关，本关进度仍保留。'); }
   }
+  signal?.throwIfAborted();
   const room = level.room;
   const nextRun = {...run,formatVersion: 2,room,index: body.index,current: makeState(room, fact),
     startFact: fact,entryPhrase: typeof request.phrase === 'string' ? request.phrase.slice(0,120) : '',latestPhrase: '',
     greenhouseExit: run.index === 0 ? structuredClone({state: run.current,phrase: run.latestPhrase,resetRecord: run.resetRecord}) : null,
     resetRecord: null,assetLibrary: mergeAssetLibrary(run.assetLibrary, room.assets),
     recent: [...run.recent,level.signature].filter(value => typeof value === 'string' && value.length < 5200).slice(-6),
+    puzzleHistory: body.qualityVersion===1?[...body.history,puzzleHistoryEntry(level.quality,level.brief)].slice(-20):readPuzzleHistory(run.puzzleHistory),
     verification: {attempts: Array.isArray(level.attempts) ? level.attempts : [],impact: level.impact,
       assetProof: level.assetProof,factProof: level.factProof,source: level.source,provenance: level.provenance,
-      collaboration: level.collaboration ?? []}};
+      collaboration: level.collaboration ?? [],...(body.qualityVersion===1?{
+        qualityVersion:1,quality:level.quality,brief:level.brief,design:level.design,
+        diagnosticId:level.diagnosticId??null,diagnosticSaved:level.diagnosticSaved??null}:{} )}};
   return {nextRun,level};
 }

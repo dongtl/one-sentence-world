@@ -17,7 +17,7 @@ A browser puzzle game where one true sentence survives a reset. Carry a fact int
 
 ![Reset preview comparing water and battery choices, with before-and-after values](docs/images/memory-reset-en.png)
 
-**Agents design the room and draw its devices; the harness verifies the result.** This screenshot replays an accepted DeepSeek Flash run. The generated bridge puzzle uses the carried water fact, and its expanded record shows room design, solution validation, device drawing, and delivery.
+**Agents design the room and draw its devices; the harness verifies the result.** This historical v0.7.0 screenshot replays an accepted DeepSeek Flash run. The bridge puzzle uses the carried water fact. v0.8.0 replaces this template-based design path in the shipped browser with free puzzle programs and additional gameplay checks, described below.
 
 ![An accepted AI-generated bridge puzzle with its actual agent collaboration and harness validation record](docs/images/agent-generation-en.png)
 
@@ -70,7 +70,7 @@ npm start
 
 Open [the local game](http://127.0.0.1:4173/) once the server starts. Keep the terminal running while playing. Press `Ctrl+C` in that terminal to stop the server. After restarting the computer, return to the project folder, start the server again, and reopen the original URL to continue saved progress.
 
-`npm start` uses the process environment and defaults; it does not automatically read `.env`. If you have created `.env` for model settings, `HOST`, or `PORT`, stop the old process and start with this command instead:
+From v0.8.0, `npm start` automatically reads the optional project `.env`; existing process environment variables take precedence. Restart the old process after changing model settings, `HOST`, or `PORT`. This explicit form also works:
 
 ~~~sh
 node --env-file=.env server.mjs
@@ -127,7 +127,7 @@ Try the first greenhouse puzzle in this order:
 1. Follow the objective to find the pump and fill the tank. Pumping drains the battery.
 2. Write “The water tank is full”. Preview that only the water level is kept and that the reset restores the battery's starting charge.
 3. Use the restored charge and retained water to complete the lighting and growing objective, then walk to the exit.
-4. Choose a true fact at the exit. Keep the full tank for the timed bridge canal, the full battery for the two-circuit switch room, or the flowering seedling for a fact-driven generated room. “Choose another memory” returns from the second room to the same greenhouse ending.
+4. Choose a true fact at the exit: the tank level, battery charge, or flowering seedling. Each becomes input to the puzzle director, which designs a new resource, routing, order, conversion or timing challenge. “Choose another memory” returns from the second room to the same greenhouse ending.
 
 Timed devices count game turns. Clicking a distant tile can move several tiles in one action, consuming a turn for each step. Chinese and English facts work locally, including “The battery has 2 units of charge”. The sentence must match the current state.
 
@@ -137,7 +137,20 @@ In the greenhouse, the reset dialog lets you compare keeping water versus batter
 
 Before completing the greenhouse, you can retain water or power. Victory unlocks a third fact: **“This seedling is blooming.”** The same seedling, its identity and its appearance enter the next room. Its position may change. Its flowering state must affect a real operation in the verified solution.
 
-Every new generic room needs two state-changing operations on different devices and produces another carryable binary state along its solution, such as an unlocked latch. Finish the room and keep that new fact to continue the chain. It **replaces** the previous fact; memories do not accumulate into an inventory of powers. The first full-water/full-power rooms retain their teaching mechanics; subsequent protocol-2 rooms use the generic rules planner.
+After the authored greenhouse, the shipped browser requests free puzzle programs. A model designs actual conditions and effects without a reference checker/latch room. A compiler supplies identifiers, bilingual bindings, a compact layout and device drawing assignments. Every delivered room must require at least three interactions (four at later target tiers), contain useful choices with different consequences, use the inherited fact and produce a new carryable binary state. It **replaces** the previous fact; memories do not accumulate into an inventory of powers. Existing saved rooms remain playable; their next transition adopts the new generator.
+
+The director selects underrepresented combinations of resource allocation, conversion, routing, ordering and timing. An independent 16,000-state engine analysis checks actual necessary interactions and consequential choices. It rejects incomplete evidence, recent equivalent mechanics, repeated strategies and dominant profiles. Twenty compact history entries survive reloads. Cosmetic differences and a model's own difficulty claim do not establish variety or quality.
+
+![An actual v0.8.0 model-designed timed sequence puzzle, replayed in the browser with its honest model label](docs/images/puzzle-v080-en.png)
+
+*An accepted DeepSeek Flash program with ordering and timing. In a continuous 20-room online sample, 4 rooms came from the model and 16 from procedural fallback. The configured model's delivery remains limited. See [the bounded acceptance results](docs/releases/0.8.0.md).*
+
+<details>
+<summary>Actual engine evidence for this model room · Spoilers</summary>
+
+![The collapsed-by-default design panel opened to show the real challenge, four necessary interactions, choice evidence and source](docs/images/evidence-v080-en.png)
+
+</details>
 
 Click a suggested fact to see its source object and canonical sentence. Reset previews show the actual state changes. Cancel changes nothing. A next-room transition is committed only after local validation and replay; a failed generation preserves the current room and greenhouse checkpoint. “What did this fact change? · Spoilers” is collapsed and explains actual counterfactual evidence when opened.
 
@@ -152,8 +165,8 @@ The offline fallback has a bounded set of layouts and procedural drawing variant
 | Room size / devices / fields | 5–13 columns, 4–11 rows / 14 devices / 9 fields |
 | Custom drawing recipes | 3 per room, including carried art; latest 12 in the run cache |
 | Drawing layers | Up to 10 per idle/active state |
-| Search / recent-room checks | 16,000 states / latest 6 mechanical signatures |
-| Model generation | 2 attempts per task, 52-second total budget; 2 concurrent generation requests |
+| Search / recent-room checks | 16,000 states / 20 compact mechanic entries and 6 legacy signatures |
+| Model generation | Up to 4 program submissions, 2 drawing attempts, 52-second total budget; 2 concurrent generation requests |
 | Protocol input / sequence bound | 64,000 bytes / room index up to 1,000,000 |
 
 The sequence bound is an integer guard, not a promise of one million authored levels. A carried object's recipe travels with its fact, so cache eviction does not replace its appearance.
@@ -188,17 +201,23 @@ OSW_MODEL_API_KEY=your-key
 node --env-file=.env server.mjs
 ~~~
 
-Restart the server after editing `.env`. The key stays on the server, and phone and computer browsers use that server's model configuration. Official DeepSeek Flash uses non-thinking JSON; generic design proposals have a 4,096-token cap and default 20-second request timeout. `OSW_MODEL_TIMEOUT_MS` can set 1,000–30,000ms; the total room budget remains 52 seconds.
+Restart the server after editing `.env`. The key stays on the server. Official DeepSeek Flash uses fast JSON with an 8,192-token cap for new puzzle programs and a 30-second request allowance. Drawings and other short tasks default to 20 seconds; `OSW_MODEL_TIMEOUT_MS` controls these from 1,000–30,000ms. The total model-room allowance is 52 seconds. Reasoning-enabled experiments exhausted the smaller token/time budget before reliable final programs, so this version uses concrete program submissions and engine feedback. It never displays or stores a private reasoning transcript.
 
-Generic design accepts bounded declarative changes over a supplied room or previous draft: fields merge by name and device changes merge by ID. The program supplies unchanged scaffolding; the model designs actual rules, requirements, costs and new device briefs. Full-room proposals remain supported. Both forms must change the example's mechanics and pass the same independent checks; name, color or prose changes alone do not qualify.
+New designs use `programVersion:1`: bilingual objectives, resources, bounded integer fields, devices with declarative `when/set/add` actions, exit conditions and a new outgoing fact. The reserved `memory` alias refers to the actual carried state. No generated JavaScript executes. The model can revise its program after concrete compiler, solver or gameplay feedback. Older API clients retain the previous design contract for compatibility.
 
 The “AI connected” indicator, or a health response with `mode: "model"`, means that the server loaded model settings. Check the room's collaboration record to see whether an actual generation request succeeded.
 
-The room designer proposes a layout, rules, and asset briefs. The Harness checks a solution and replays it without the carried fact. Once the rules pass, asset agents draw requested devices in parallel. A failed drawing task retries independently. Each task has up to two attempts within a 52-second generation budget. The generation record shows task progress, feedback, retries, and any built-in fallback.
+The room designer proposes a program; the compiler creates layout bindings and asset briefs. The harness searches a solution, replays it without the carried fact, and checks actual gameplay quality. Up to four program submissions can repair concrete failures within the 52-second allowance. Once rules pass, asset agents draw new devices in parallel, with two attempts per drawing. Existing recipes may be reused. The generation record shows actual progress, feedback, retries and procedural fallback.
 
 New AI rooms include English text alongside their Chinese text. Older saved AI rooms can request an English translation through the configured model when English is selected. The result is saved with the room. A failed translation exposes a retry action.
 
 Canvas draws idle and active device recipes from the same state used by the game engine. Validated recipes can be reused in later rooms. This browser keeps the latest 12 recipes from the current run.
+
+### Inspect a room and diagnose repetition
+
+Expand **Room generation record → Puzzle design and evidence · Spoilers** to read the actual challenge brief, measured interaction count, consequential choice states and an example branch comparison. These are engine measurements, not a guarantee that a human will enjoy the room. The normal view keeps this analysis collapsed.
+
+**Export room diagnostics** downloads the current room, state, carried fact, verified evidence and compact history. It excludes typed player phrases, settings and credentials; review generated content before sharing. CLI servers also keep submitted programs, rejection reasons, source and final rooms in ignored `work/generation-runs/runs.ndjson` (four rotating files, about 4 MB each). A run ID connects the page to the log. Disconnected browser-only fallback is available in the export, not the server's disk log. A log write failure does not prevent play.
 
 ## Autosave and continuing a game
 
@@ -231,8 +250,8 @@ If saving is blocked, keep the page open and use **Export run** and **Export old
 | `package.json`, `server.mjs`, or `.env` cannot be found | Make sure the terminal is in the extracted project folder. Create `.env` before using `--env-file=.env` |
 | Startup fails with `EADDRINUSE` | Stop the old game process using the port, or change `PORT` in `.env` and visit the new port |
 | The computer can connect but the phone cannot | Confirm that `HOST=0.0.0.0` was loaded with `--env-file` and the server restarted. Check the computer's IP, shared LAN, firewall, and guest-network isolation. If a VPN or proxy is in use, check whether it blocks local subnet traffic |
-| Settings changed but the game still uses built-in generation | Uncomment the model entries and start with `node --env-file=.env server.mjs`. Existing process environment variables take precedence over `.env`, so check matching variables too |
-| The model indicator is ready but generation falls back | Inspect the room record for connection, format, rule, or drawing failures. `npm run verify:model` runs an online check and consumes model usage |
+| Settings changed but the game still uses built-in generation | Uncomment the model entries and restart with `npm start`. Existing process environment variables take precedence over `.env`; old running servers keep their previous configuration |
+| The model indicator is ready but generation falls back | Inspect or export the room record for connection, format, rule, gameplay or drawing failures. `npm run verify:puzzles -- --model` checks the new path and consumes model usage |
 | A restart appears to lose progress | Check the browser profile, scheme, hostname or IP, port, and whether website data was cleared. Return to the original browser and URL |
 | The browser reports that progress cannot be saved | Check private-browsing mode, website-storage permissions, and available storage space |
 
@@ -244,13 +263,17 @@ npm run verify
 npm run verify:browser
 npm run verify:audio
 npm run verify:model
+npm run verify:puzzles
+npm run verify:puzzles -- --model
 ~~~
 
 Run these commands from the project folder. In Windows PowerShell, use `npm.cmd` if needed. The demo and unit tests need no model credentials. `verify:browser` uses its own headless Chromium process, temporary profile and ephemeral local server; it never attaches to your normal browser. Set `BROWSER_PATH` to an installed Chromium executable if automatic detection fails. It checks the tutorial, three choices, successive device facts, cancel/fallback/reload, and Chinese/English layouts at 1440/390/320px. This is not physical-device testing.
 
 `verify:model` reads the project's `.env` (or `OSW_MODEL_ENV_FILE`) and consumes model usage: exactly six room requests per round, seeds `[781045, 24681357]` × water/power/flower, at most two concurrently. It independently replays solutions with and without the fact and checks English, identity, rules, next facts and applicable new art. It requires at least one fully accepted **model** result for each type; offline successes do not count. Reports and screenshots go to ignored `work/`. A six-case smoke result is bounded evidence, not a statistical reliability estimate.
 
-The browser uses protocol 2. Existing clients omitting `protocolVersion`, or sending `1`, retain water/power APIs and the older planner. Protocol 2 uses complete version-2 fact tokens; `/api/memory` additionally validates a supplied room/current-state snapshot. This is single-player state validation, not server-authoritative anti-cheat.
+`verify:puzzles` runs a continuous 20-room chain through the HTTP service and real engine, requiring distinct recent mechanics, at least four observed profiles and eight strategies in offline mode. `--model` loads the same optional model configuration and records every model result, rejection and procedural fallback separately. Add `--require-model` to fail unless all 20 rooms actually came from the model. Online checks consume model usage. Reports and room artifacts are ignored under `work/puzzles-offline/` or `work/puzzles-model/`. `verify:model` checks the legacy API, not the new browser path. Continuous samples do not prove infinite uniqueness or subjective fun.
+
+The browser uses protocol 2 with `qualityVersion:1`; health responses expose this capability. Existing clients without the quality flag keep the older planner; clients omitting `protocolVersion`, or sending `1`, retain water/power APIs. Protocol 2 uses complete version-2 fact tokens; `/api/memory` validates a supplied room/current-state snapshot. This is single-player state validation, not server-authoritative anti-cheat.
 
 Use Node.js 22 or later for hosting. Set `PORT`, `HOST`, and model settings through server environment variables; hosted services commonly use `HOST=0.0.0.0`. Start with `npm start`, or `node --env-file=.env server.mjs` when managing settings in `.env`. No frontend build step is required: the same service serves the page and API. Health checks use `/api/health`. Configure an accessible HTTPS URL through your hosting platform for access across networks. The current version has no built-in account authentication or per-user model usage limits; provide those through the deployment environment before exposing a public model-backed service.
 

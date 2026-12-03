@@ -110,3 +110,23 @@ test('不同线路约束独立任务不会被误判为三级进度链',()=>{
   assert(proof.tags.includes('routing'));
   assert(!proof.tags.includes('ordering'));
 });
+
+test('资源消耗与兑换按实际前后状态识别，不能只认 add 写法',()=>{
+  const room=choiceRoom(),fact=puzzleFact();
+  const changes={collector:{water:3,power:1},workshop:{water:1,power:0},output:{power:0}};
+  for(const object of room.objects)if(changes[object.id]){object.actions[0].set={...object.actions[0].set,...changes[object.id]};object.actions[0].add={};}
+  const converter=room.objects.find(o=>o.id==='converter');
+  converter.actions[0].set={water:0,power:1};converter.actions[0].add={};
+  converter.actions[1].set={water:1,power:0};converter.actions[1].add={};
+  const solution=findSolution(room,fact);assert.equal(solution.status,'solved');
+  const proof=quality.analyzePuzzle(room,fact,solution.actions);
+  assert(proof.tags.includes('resource'));assert(proof.tags.includes('exchange'));
+});
+
+test('真实三级依赖链使用 add 更新进度时仍识别顺序机制',()=>{
+  const room=choiceRoom(),fact=puzzleFact();room.objects.find(o=>o.id==='workshop').actions[0].when.push(['primed','=',1]);
+  for(const object of room.objects)for(const operation of object.actions)for(const [field,value] of Object.entries(operation.set))
+    if(['primed','built','ready'].includes(field)){delete operation.set[field];operation.add[field]=value;}
+  const solution=findSolution(room,fact);assert.equal(solution.status,'solved');
+  assert(quality.analyzePuzzle(room,fact,solution.actions).tags.includes('ordering'));
+});

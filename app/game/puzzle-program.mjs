@@ -3,8 +3,8 @@
 import {validateCarriedFact,validateRoomPlan,OBJECT_KINDS,mergeAssetLibrary} from './schema.mjs';
 import {sentenceKey} from './facts.mjs';
 
-const IDENTIFIER=/^[a-z][a-z0-9_]{0,23}$/;
-const validId=value=>typeof value==='string'&&IDENTIFIER.test(value)&&!['constructor','prototype'].includes(value);
+const IDENTIFIER=/^[a-z][a-z0-9_]{0,23}$/i;
+const validId=value=>typeof value==='string'&&IDENTIFIER.test(value)&&!['constructor','prototype'].includes(value.toLowerCase());
 const record=value=>value!==null&&typeof value==='object'&&!Array.isArray(value)&&[Object.prototype,null].includes(Object.getPrototypeOf(value));
 const requireValue=(condition,message)=>{if(!condition)throw new Error(message);};
 const LAYOUTS={
@@ -48,14 +48,21 @@ export function compilePuzzle(input,{index,seed,remembered,library={}}) {
   requireValue(record(input.fields)&&Object.keys(input.fields).length<=6,'程序额外字段数量无效');
   const aliases=new Map([['water','water'],['power','power'],['memory',inherited.field]]);
   for(const [alias,definition] of Object.entries(input.fields)){
-    requireValue(validId(alias)&&!['water','power','memory'].includes(alias)&&record(definition),'程序字段使用了保留别名');
+    requireValue(!['water','power','memory'].includes(alias),'Remove fields.'+alias+': this reserved alias is already supplied by the compiler. Use it in conditions, do not redeclare it.');
+    requireValue(validId(alias)&&record(definition),'Invalid field alias '+alias+': use 1–24 letters/digits/underscores starting with a letter and a {start,max} definition.');
     const id=allocate('s_'+namespace+'_'+aliases.size.toString(36));aliases.set(alias,id);fields[id]=structuredClone(definition);
   }
   requireValue(Object.keys(fields).length<=9,'程序字段超过引擎上限');
-  const resolve=alias=>{requireValue(aliases.has(alias),'程序引用未知字段 '+String(alias));return aliases.get(alias);};
+  const resolve=alias=>{requireValue(aliases.has(alias),'Unknown field '+String(alias)+'. Available aliases: '+[...aliases.keys()].join(', '));return aliases.get(alias);};
   const conditions=list=>{
     requireValue(Array.isArray(list),'程序条件必须是数组');
-    const mapped=list.map(condition=>{requireValue(Array.isArray(condition)&&condition.length===3,'程序条件格式错误');return [resolve(condition[0]),condition[1],condition[2]];});
+    const mapped=list.map(condition=>{
+      if(record(condition)){
+        requireValue(Object.keys(condition).length===3&&['field','op','value'].every(key=>Object.hasOwn(condition,key)),'程序具名条件格式错误');
+        condition=[condition.field,condition.op,condition.value];
+      }
+      requireValue(Array.isArray(condition)&&condition.length===3,'程序条件格式错误');return [resolve(condition[0]),condition[1],condition[2]];
+    });
     return [...new Map(mapped.map(condition=>[JSON.stringify(condition),condition])).values()];
   };
   const effects=value=>{
@@ -75,6 +82,18 @@ export function compilePuzzle(input,{index,seed,remembered,library={}}) {
   const outgoing=input.outgoing;
   requireValue(record(outgoing)&&deviceIds.has(outgoing.device)&&validId(outgoing.property)&&
     Object.hasOwn(input.fields,outgoing.field)&&input.fields[outgoing.field].max===1,'出关事实必须绑定新的二值装置字段');
+  const issues=[];
+  for(const device of input.devices)if(Array.isArray(device.actions))for(const [i,action] of device.actions.entries()){
+    if(record(action)&&Object.keys(action.set??{}).length===0&&Object.values(action.add??{}).every(value=>value===0))
+      issues.push(device.key+' action '+(i+1)+': no effects. Remove this failure/no-op action.');
+  }
+  const outgoingDevice=input.devices.find(device=>device.key===outgoing.device);
+  if(Array.isArray(outgoingDevice.actions)&&!outgoingDevice.actions.some(action=>
+    Object.hasOwn(action.set??{},outgoing.field)||Number(action.add?.[outgoing.field]??0)!==0))
+    issues.push(outgoing.device+': a successful action must change outgoing field '+outgoing.field+'; declare it in set/add and require it at exit.');
+  requireValue(!issues.length,issues.join(' '));
+  requireValue(input.timers==null||(Array.isArray(input.timers)&&input.timers.every(value=>typeof value==='string')),
+    'timers must contain names only, e.g. ["clock"]. Declare clock:{start:0,max:12} in fields, not an object in timers.');
   const outgoingField=resolve(outgoing.field),outgoingObject=deviceIds.get(outgoing.device);
   const reuse=index%3!==1?Object.entries(effectiveLibrary).reverse().find(([kind,recipe])=>kind!==fact.subject?.kind&&recipe.role==='control'):null;
   const customKind=reuse?.[0]??allocate('a_'+namespace);
@@ -115,7 +134,7 @@ export function compilePuzzle(input,{index,seed,remembered,library={}}) {
     sentences[value]=original.slice(0,120-suffix.length)+suffix;
     en[sentences[value]]=(outgoing.statements.en[value].slice(0,205)+' (new device '+index+')').slice(0,240);
   }
-  const definition={id:allocate('f_'+namespace),subjectId:allocate('d_'+namespace),property:outgoing.property,field:outgoingField,
+  const definition={id:allocate('f_'+namespace),subjectId:allocate('d_'+namespace),property:outgoing.property.toLowerCase(),field:outgoingField,
     objectId:outgoingObject,type:'boolean',max:1,label,statements:sentences};
   const exitHint='满足目标后，从出口离开。';en[exitHint]='Meet the objective, then leave through the exit.';
   const raw={schemaVersion:2,id:allocate('r_'+namespace),technique:'generated',title,intro,grid:LAYOUTS[layout],start:[1,5],

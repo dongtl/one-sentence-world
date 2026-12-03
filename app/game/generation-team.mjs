@@ -22,13 +22,13 @@ function requireTime(signal) {
   if (signal.aborted) throw new Error('本关模型生成时间已用完');
 }
 
-const reasonFor = error => String(error?.message || error).slice(0, 190);
+const reasonFor = error => String(error?.message || error).slice(0, 900);
 
 async function approveRules(context, provider, signals, reviewRules) {
   let feedback = null;
   let previous = null;
   const { emit, signal } = signals;
-  for (let attempt = 0; attempt < 2; attempt++) {
+  for (let attempt = 0; attempt < (signals.designAttempts??2); attempt++) {
     requireTime(signal);
     let stage = 'design';
     const record = (status, detail) => emit({ stage, status, attempt: attempt + 1, detail });
@@ -87,9 +87,9 @@ async function drawAsset(id, description, room, provider, signals, checkDrawing)
   throw new Error('「' + objects[0].label + '」绘制失败。' + feedback);
 }
 
-export async function generateWithTeam(context, { provider, emit, signal, reviewRules, checkDrawing, prepareRoom }) {
+export async function generateWithTeam(context, { provider, emit, signal, reviewRules, checkDrawing, prepareRoom,designAttempts=2 }) {
   const { example, ...input } = context;
-  const signals = { emit, signal, prepareRoom };
+  const signals = { emit, signal, prepareRoom,designAttempts };
   const { checked, briefs, revision } = await approveRules(
     { ...input, ...(example?{example:examplePlan(example, context.library)}:{}) }, provider, signals, reviewRules
   );

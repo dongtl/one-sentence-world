@@ -13,6 +13,7 @@ import { paintBoard } from './visuals.mjs';
 import { advanceRun } from './progression.mjs';
 import { BACKUP_KEY, SAVE_KEY, loadSavedRun, persistSavedRun } from './saves.mjs';
 import { attachAudioControls } from './audio-ui.mjs';
+import {buildRunDiagnostic} from './diagnostics.mjs';
 
 const element = id => document.getElementById(id);
 const canvas = element('board');
@@ -32,7 +33,7 @@ const memoryError = element('memory-error');
 const generationProgress = element('generation-progress');
 const languagePicker = element('language');
 let facts = [];
-const stageNames = { design: '关卡设计', rules: 'Harness 验关', asset: '素材绘制',
+const stageNames = { design: '关卡设计', rules: 'Harness 验关', quality:'玩法验收',asset: '素材绘制',
   publish: '交付关卡', fallback: '内置接手' };
 const stageStatuses = { running: '开始', accepted: '通过', rejected: '退回', reused: '复用' };
 const arrows = {
@@ -44,7 +45,7 @@ const walkSteps = [arrows.arrowup, arrows.arrowdown, arrows.arrowleft, arrows.ar
 function freshRun() {
   return { formatVersion: 2, index: 0, seed: crypto.getRandomValues(new Uint32Array(1))[0], room: greenhouse,
     current: makeState(greenhouse), startFact: null, entryPhrase: '', latestPhrase: '',
-    recent: [], verification: null, assetLibrary: {}, greenhouseExit: null, resetRecord: null };
+    recent: [], puzzleHistory:[],verification: null, assetLibrary: {}, greenhouseExit: null, resetRecord: null };
 }
 
 const browserStorage = {getItem: key => localStorage.getItem(key),setItem: (key,value) => localStorage.setItem(key,value)};
@@ -301,6 +302,11 @@ function stageLabel(event) {
   return stageNames[event.stage] + (typeof label === 'string' ? ' · ' + label : '');
 }
 
+function generationText(text,fallback){
+  const display=translated(text);
+  return language==='en'&&/[\u3400-\u9fff]/u.test(display)?fallback:display;
+}
+
 function renderCollaboration(container, events) {
   if (!Array.isArray(events)) return;
   const timeline = document.createElement('ol');
@@ -314,7 +320,8 @@ function renderCollaboration(container, events) {
     const meta = document.createElement('small');
     if (Number.isFinite(event.elapsedMs)) setText(meta, (event.elapsedMs / 1000).toFixed(1) + ' 秒');
     const detail = document.createElement('p');
-    setText(detail, language === 'en' && event.detailEn ? event.detailEn : event.detail);
+    detail.textContent=language==='en'?(event.detailEn??generationText(event.detail,
+      event.status==='rejected'?'Candidate rejected by validation. Export diagnostics for the original report.':'Processing the candidate.')):event.detail;
     item.append(heading, meta, detail);
     timeline.append(item);
   }
@@ -351,10 +358,37 @@ function generationTrace() {
     const entry = document.createElement('li');
     entry.className = attempt.accepted ? 'trace-ok' : 'trace-failed';
     entry.textContent = [translated(attempt.source === 'model' ? '模型' : '内置'),
-      translated(attempt.accepted ? '通过' : '需修正'), translated(attempt.reason)].join(' · ');
+      translated(attempt.accepted ? '通过' : '需修正'), language==='en'?(attempt.reasonEn??generationText(attempt.reason,
+        attempt.accepted?'Rule and gameplay checks passed.':'Candidate did not pass. Export diagnostics for the original report.')):attempt.reason].join(' · ');
     history.append(entry);
   }
   container.replaceChildren(detail, history);
+  if(verification.qualityVersion===1&&verification.quality?.exhaustive&&verification.brief?.challenge){
+    const design=document.createElement('details');design.id='puzzle-design';design.className='memory-impact puzzle-design';
+    const summary=document.createElement('summary');setText(summary,'关卡设计与玩法证据 · 含剧透');
+    const challenge=document.createElement('p');challenge.textContent=verification.brief.challenge[language==='en'?'en':'zh'];
+    const quality=document.createElement('p'),q=verification.quality;
+    quality.textContent=language==='en'?'Engine verified: at least '+q.minInteractions+' interactions · '+q.decisions+
+      ' consequential choice states · '+q.states+' reachable states.':'引擎验证：至少 '+q.minInteractions+' 次必要操作 · '+q.decisions+' 处有后果的选择状态 · '+q.states+' 个可达状态。';
+    const profiles={resource:['资源分配','Resource allocation'],exchange:['资源兑换','Conversion'],routing:['换向','Routing'],ordering:['操作顺序','Ordering'],timed:['计时','Timing']};
+    const tags=document.createElement('p');tags.textContent=(q.tags??[]).map(tag=>profiles[tag]?.[language==='en'?1:0]??tag).join(' · ');
+    design.append(summary,challenge,quality,tags);
+    if(q.choiceWitness?.options){
+      const choices=document.createElement('ul');
+      for(const option of q.choiceWitness.options){const row=document.createElement('li');
+        const object=run.room.objects.find(item=>item.id===option.objectId);
+        row.textContent=translated(object?.label??option.objectId)+' · '+(language==='en'?
+          (option.canWin?'Can still win; '+option.remainingInteractions+' further interactions.':'Cannot win from this branch.'):
+          (option.canWin?'仍可通关，后续至少 '+option.remainingInteractions+' 次操作':'此分支无法通关'));
+        choices.append(row);
+      }design.append(choices);
+    }
+    const log=document.createElement('p');log.className='muted';
+    log.textContent=verification.diagnosticId?(language==='en'?'Run ID: ':'运行编号：')+verification.diagnosticId+
+      (verification.diagnosticSaved===false?(language==='en'?' · Server log unavailable; export this room.':' · 服务端日志写入失败，可导出本关'):'' ):
+      (language==='en'?'Generated in this browser. Use Export room diagnostics to keep the evidence.':'本关在浏览器生成，可导出诊断保存证据。');
+    design.append(log);container.append(design);
+  }
   renderCollaboration(container, verification.collaboration);
   if (verification.provenance) {
     const origin = document.createElement('p');
@@ -746,7 +780,7 @@ function revealPreview(record) {
 }
 
 async function nextStage(record) {
-  const request = {protocolVersion:2, index: run.index + 1, seed: run.seed, remembered: record.fact,phrase:record.phrase};
+  const request = {protocolVersion:2,qualityVersion:1,index: run.index + 1, seed: run.seed, remembered: record.fact,phrase:record.phrase};
   let verified;
   const liveEvents = [];
   const active = new Map();
@@ -755,7 +789,7 @@ async function nextStage(record) {
   setText(generationProgress, '正在准备下一关…');
   refreshGenerationProgress = () => {
     const running = [...active.values()].map(event => translated(stageLabel(event))).join(language === 'en' ? ', ' : '、');
-    const detail = language === 'en' && lastEvent?.detailEn ? lastEvent.detailEn : lastEvent?.detail;
+    const detail = language==='en'&&lastEvent?(lastEvent.detailEn??generationText(lastEvent.detail,'Preparing the next challenge.')):lastEvent?.detail;
     setText(generationProgress, active.size ? '正在进行 ' + running + '…' : detail ?? '正在准备下一关…');
   };
   function report(event) {
@@ -930,7 +964,7 @@ branchDialog.addEventListener('close', () => {
   run = { ...run, room: greenhouse, index: 0, current: checkpoint.state,
     startFact: null, entryPhrase: '', latestPhrase: checkpoint.phrase, greenhouseExit: null,
     resetRecord: checkpoint.resetRecord ?? null,
-    recent: [], assetLibrary: {}, verification: null };
+    recent: [], puzzleHistory:[],assetLibrary: {}, verification: null };
   note = '已回到温室出口，可以换一句走另一条路线。';
   selected = null;
   phraseField.value = '';
@@ -987,6 +1021,11 @@ function exportStored(key, name) {
 }
 element('export-save').addEventListener('click',()=>exportStored(SAVE_KEY,'one-sentence-world-run.json'));
 element('export-backup').addEventListener('click',()=>exportStored(BACKUP_KEY,'one-sentence-world-backup-v060.json'));
+element('export-diagnostics').addEventListener('click',()=>{
+  const url=URL.createObjectURL(new Blob([JSON.stringify(buildRunDiagnostic(run),null,2)],{type:'application/json'}));
+  const link=document.createElement('a');link.href=url;link.download='one-sentence-world-room-'+run.index+'-diagnostics.json';
+  link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+});
 staticLanguage();
 render();
 fetch('/api/health').then(response => response.json()).then(data => {

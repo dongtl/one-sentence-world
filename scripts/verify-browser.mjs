@@ -16,6 +16,8 @@ import {validateRoom} from '../app/game/schema.mjs';
 import {factRoom,waitingRoom} from '../test/helpers/facts-fixtures.mjs';
 import {greenhouse} from '../app/game/rooms.mjs';
 import {missingEnglish} from '../app/game/i18n.mjs';
+import {inspectPuzzleLevel} from './verify-puzzles.mjs';
+import {puzzleHistoryEntry} from '../app/game/puzzle-quality.mjs';
 
 const candidates=[process.env.BROWSER_PATH,'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
   'C:/Program Files/Google/Chrome/Application/chrome.exe','/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
@@ -23,7 +25,7 @@ const candidates=[process.env.BROWSER_PATH,'C:/Program Files (x86)/Microsoft/Edg
 const executable=candidates.find(path=>existsSync(path));
 if(!executable)throw new Error('Set BROWSER_PATH to an installed Chromium browser executable.');
 const output=resolve('work/browser-checks'); await mkdir(output,{recursive:true});
-const profile=await mkdtemp(join(tmpdir(),'osw-v070-owned-'));
+const profile=await mkdtemp(join(tmpdir(),'osw-v080-owned-'));
 const server=createGameServer({provider:{async translate(room){return {en:{...room.translations?.en,
   ...Object.fromEntries(missingEnglish(room).map(text=>[text,'Migration fixture']))}}}}})
   .listen(0,'127.0.0.1'); await once(server,'listening');
@@ -56,7 +58,7 @@ try {
     catch(error){throw new Error(error.message+' '+JSON.stringify({errors,ui:await evaluate('({open:document.querySelector("#memory-dialog").open,busy:document.querySelector("#memory-submit").disabled,error:document.querySelector("#memory-error").textContent,warning:document.querySelector("#save-warning-message").textContent,progress:document.querySelector("#generation-progress").textContent})')}))}};
   const choose=async id=>{await click('[data-fact="'+id+'"]');await poll(()=>evaluate('document.querySelector("#memory-dialog").open'),'Fact preview did not open')};
   const setLanguage=async locale=>{await evaluate('document.querySelector("#language").value='+JSON.stringify(locale)+';document.querySelector("#language").dispatchEvent(new Event("change"))')};
-  const capture=async name=>{const shot=await command('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});await writeFile(join(output,name),Buffer.from(shot.data,'base64'))};
+  const capture=async(name,clip)=>{const shot=await command('Page.captureScreenshot',{format:'png',captureBeyondViewport:Boolean(clip),...(clip?{clip}:{})});await writeFile(join(output,name),Buffer.from(shot.data,'base64'))};
   let waitCount=0;
   const play=async(room,fact)=>{for(const action of findSolution(room,fact,{withRestore:room.technique==='greenhouse'}).actions){
     if(action.type==='move')await key(action.dx===1?'ArrowRight':action.dx===-1?'ArrowLeft':action.dy===1?'ArrowDown':'ArrowUp');
@@ -79,6 +81,8 @@ try {
       await poll(async()=> (await saved()).index===0,'Greenhouse checkpoint not restored')}
     await choose(id);await confirm();
     const stage=await saved();assert.equal(stage.index,1);assert.equal(stage.startFact.definition.id,id);
+    assert.equal(stage.verification.qualityVersion,1,'The shipped browser must adopt the new quality protocol');
+    assert(stage.verification.quality.minInteractions>=3);assert.equal(stage.puzzleHistory.length,1);
     assert.deepEqual(stage.greenhouseExit.state,JSON.parse(wonRaw).current);
   }
   const first=await saved();await play(first.room,first.startFact);assert.equal((await saved()).current.won,true);
@@ -86,8 +90,15 @@ try {
   await evaluate('globalThis.originalFetch=fetch;globalThis.fetch=(url,...args)=>String(url).includes("/api/next")?Promise.reject(new Error("simulated disconnect")):originalFetch(url,...args)');
   await choose(outgoing.definitionId);await confirm();
   const second=await saved();assert.equal(second.index,2);assert.equal(second.verification.source,'offline');
+  assert.equal(second.puzzleHistory.length,2);assert.equal(second.verification.qualityVersion,1);
   assert.equal(second.startFact.definition.id,outgoing.definitionId);
   await command('Page.reload');await ready();assert.deepEqual((await saved()).current,second.current);
+  await evaluate('globalThis.downloadedDiagnostic=null;globalThis.anchorClick=HTMLAnchorElement.prototype.click;HTMLAnchorElement.prototype.click=function(){if(this.download.includes("diagnostics"))globalThis.downloadedDiagnostic=fetch(this.href).then(r=>r.json());else anchorClick.call(this)}');
+  await click('#export-diagnostics');
+  const diagnostic=await evaluate('downloadedDiagnostic');assert.equal(diagnostic.index,2);assert.equal(diagnostic.qualityVersion,1);
+  assert.equal(diagnostic.room.id,second.room.id);assert.equal(diagnostic.verification.source,'offline');
+  assert(!Object.hasOwn(diagnostic,'entryPhrase')&&!Object.hasOwn(diagnostic,'latestPhrase'));
+  await evaluate('HTMLAnchorElement.prototype.click=anchorClick');
   for(const width of [1440,390,320]){
     await command('Emulation.setDeviceMetricsOverride',{width,height:1000,deviceScaleFactor:1,mobile:width<600});
     for(const locale of ['zh-CN','en']){await setLanguage(locale);
@@ -95,7 +106,15 @@ try {
       assert.doesNotMatch(await evaluate('document.querySelector("main").innerText'),/undefined/,'Room labels must be defined');
       if(locale==='en')assert.doesNotMatch(await evaluate('document.querySelector("main").innerText'),/[\u3400-\u9fff]/u);
       assert.equal(await evaluate('document.querySelector("#trace").open'),false);
-      await evaluate('scrollTo(0,0)');await capture('v070-'+width+'-'+locale+'.png');
+      assert.equal(await evaluate('document.querySelector("#export-diagnostics").hidden'),false);
+      await evaluate('document.querySelector("#trace").open=true');
+      assert.equal(await evaluate('document.querySelector("#puzzle-design").open'),false,'Challenge analysis should not spoil the default view');
+      await evaluate('document.querySelector("#puzzle-design").open=true');
+      if(locale==='en')assert.doesNotMatch(await evaluate('document.querySelector("#trace").innerText'),/[\u3400-\u9fff]/u);
+      assert.equal(await evaluate('document.documentElement.scrollWidth<=innerWidth'),true,'Expanded diagnostics overflow: '+width+'/'+locale);
+      await capture('v080-details-'+width+'-'+locale+'.png');
+      await evaluate('document.querySelector("#puzzle-design").open=false;document.querySelector("#trace").open=false;scrollTo(0,0)');
+      await capture('v080-'+width+'-'+locale+'.png');
     }
   }
   await play(second.room,second.startFact);
@@ -119,9 +138,9 @@ try {
   await poll(()=>evaluate('document.querySelector("#room-title").textContent==="Migration fixture"'),'Legacy translation did not finish');
   assert.equal(await evaluate('localStorage.getItem("one-sentence-world/run/1")'),legacyRaw,'Loading/auto translation must not migrate-write the original save');
   assert.equal(await evaluate('localStorage.getItem("one-sentence-world/backup/0.6")'),null);
-  async function loadSynthetic(room,current,startFact=null){
-    const data={formatVersion:2,index:2,seed:781045,room,current,startFact,entryPhrase:'',latestPhrase:'',recent:[],verification:null,
-      assetLibrary:room.assets??{},greenhouseExit:null,resetRecord:null};
+  async function loadSynthetic(room,current,startFact=null,verification=null,extra={}){
+    const data={formatVersion:2,index:2,seed:781045,room,current,startFact,entryPhrase:'',latestPhrase:'',recent:[],verification,
+      assetLibrary:room.assets??{},greenhouseExit:null,resetRecord:null,...extra};
     await evaluate('localStorage.setItem("one-sentence-world/run/1",'+JSON.stringify(JSON.stringify(data))+')');
     await command('Page.reload');await ready();
   }
@@ -136,13 +155,28 @@ try {
   const timedRoom=validateRoom(waitingRoom());const fullWater=captureFact(greenhouse,JSON.parse(wonRaw).current,'resource_water');
   await loadSynthetic(timedRoom,makeState(timedRoom,fullWater),fullWater);
   await play(timedRoom,fullWater);assert.equal((await saved()).current.won,true,'Validated waiting solution must be playable');
+  if(process.env.OSW_BROWSER_PUZZLE_ARTIFACT){
+    const {request,level}=JSON.parse(await readFile(process.env.OSW_BROWSER_PUZZLE_ARTIFACT,'utf8'));
+    const checked=inspectPuzzleLevel(level,request);assert.equal(level.source,'model','Show only an actually accepted model artifact');
+    const {room,solution,signature,...verification}=level;
+    await loadSynthetic(room,makeState(room,request.remembered),request.remembered,verification,
+      {index:request.index,seed:request.seed,puzzleHistory:[...request.history,puzzleHistoryEntry(checked.quality,level.brief)].slice(-20)});
+    await command('Emulation.setDeviceMetricsOverride',{width:1440,height:1000,deviceScaleFactor:1,mobile:false});
+    for(const locale of ['zh-CN','en']){
+      await setLanguage(locale);await evaluate('scrollTo(0,0)');await capture('v080-model-'+locale+'.png');
+      await evaluate('document.querySelector("#trace").open=true;document.querySelector("#puzzle-design").open=true;document.querySelector("#trace").scrollIntoView({block:"end"})');
+      if(locale==='en')assert.doesNotMatch(await evaluate('document.querySelector("#trace").innerText'),/[\u3400-\u9fff]/u);
+      const clip=await evaluate('(()=>{const r=document.querySelector("#trace").getBoundingClientRect();return {x:r.x+scrollX,y:r.y+scrollY,width:r.width,height:r.height,scale:1}})()');
+      await capture('v080-model-evidence-'+locale+'.png',clip);await evaluate('document.querySelector("#trace").open=false');
+    }
+  }
   assert.deepEqual(errors,[]);
-  console.log('PASS | owned headless browser: tutorial, three choices, cancel, checkpoint return, binary carry, disconnect fallback, refresh, wait key/button, direct IDs with ambiguous English, no migration write on load, zh/en at 1440/390/320');
+  console.log('PASS | owned headless browser: tutorial, three choices, new quality protocol/history, diagnostic download, cancel, checkpoint return, binary carry, disconnect fallback, refresh, wait key/button, direct IDs with ambiguous English, no migration write on load, zh/en at 1440/390/320');
   console.log('Screenshots: '+output);
 } finally {
   socket?.close();if(browser){browser.kill();await Promise.race([once(browser,'exit').catch(()=>{}),delay(3000)])}
   await new Promise(resolve=>server.close(resolve));
-  const checked=resolve(profile);if(checked.startsWith(resolve(tmpdir())+ (process.platform==='win32'?'\\':'/'))&&checked.includes('osw-v070-owned-')){
+  const checked=resolve(profile);if(checked.startsWith(resolve(tmpdir())+ (process.platform==='win32'?'\\':'/'))&&checked.includes('osw-v080-owned-')){
     await rm(checked,{recursive:true,force:true,maxRetries:5,retryDelay:100}).catch(()=>{});
   }
 }

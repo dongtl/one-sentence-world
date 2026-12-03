@@ -6,6 +6,7 @@ import {findSolution, makeState, replay} from '../app/game/engine.mjs';
 import {captureFact} from '../app/game/facts.mjs';
 import {greenhouse} from '../app/game/rooms.mjs';
 import {generateRoom} from '../app/game/harness.mjs';
+import {puzzleHistoryEntry} from '../app/game/puzzle-quality.mjs';
 
 const won = replay(greenhouse, findSolution(greenhouse, null, {withRestore: true}).actions).state;
 const run = () => ({formatVersion: 2,seed: 781045,index: 0,room: greenhouse,current: structuredClone(won),
@@ -54,4 +55,35 @@ test('伪造成功标签或无效解法不能提交进度，错误请求不会�
     generateRemote: async () => {called=true;return level}, generateOffline: async()=>level
   }));
   assert.equal(called,false);
+});
+
+test('新浏览器协议复核玩法并追加有界历史，满水也进入自由程序关卡',async()=>{
+  const {advanceRun}=await api();const current=run(),before=structuredClone(current);
+  const req={...request(current),qualityVersion:1,remembered:captureFact(greenhouse,won,'resource_water')};
+  let sent;
+  const {nextRun,level}=await advanceRun(current,req,{generateRemote:async body=>{sent=body;return generateRoom(body);}});
+  assert.equal(sent.qualityVersion,1);assert.deepEqual(sent.history,[]);
+  assert.equal(level.room.technique,'generated');assert(level.quality.minInteractions>=3);
+  assert.deepEqual(nextRun.puzzleHistory,[puzzleHistoryEntry(level.quality,level.brief)]);
+  assert.equal(nextRun.verification.qualityVersion,1);assert(nextRun.verification.brief.challenge.en);
+  assert.deepEqual(current,before);
+});
+
+test('旧服务器贴上伪造质量标签仍被拒绝，本地回退也必须通过新门槛',async()=>{
+  const {advanceRun}=await api(),current=run();const before=structuredClone(current);
+  const req={...request(current),qualityVersion:1};
+  const forged={...await generateRoom(request(current)),qualityVersion:1,quality:{minInteractions:99,decisions:99}};
+  let fallback=0;
+  const result=await advanceRun(current,req,{generateRemote:async()=>forged,generateOffline:async body=>{fallback++;return generateRoom(body);}});
+  assert.equal(fallback,1);assert.equal(result.level.source,'offline');assert(result.level.quality.minInteractions<99);
+  await assert.rejects(advanceRun(current,req,{generateRemote:async()=>forged,generateOffline:async()=>forged}));
+  assert.deepEqual(current,before);
+});
+
+test('取消新关卡生成不进入回退，也不提交存档或历史',async()=>{
+  const {advanceRun}=await api(),current=run(),before=structuredClone(current),controller=new AbortController();let fallback=0;
+  await assert.rejects(advanceRun(current,{...request(current),qualityVersion:1},{signal:controller.signal,
+    generateRemote:async body=>{const level=await generateRoom(body);controller.abort();return level;},
+    generateOffline:async()=>{fallback++;throw new Error('unexpected');}}),{name:'AbortError'});
+  assert.equal(fallback,0);assert.deepEqual(current,before);
 });

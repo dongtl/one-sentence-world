@@ -46,10 +46,10 @@ test('有限合成也能承接水电所有值及成立的假装置事实',()=>{
   const origin=choiceRoom(),initial=puzzleFact();
   const candidates=[initial,{...initial,value:0},...['water','power'].flatMap(field=>[0,1,2,3].map(value=>
     captureFact(origin,{...makeState(origin,initial),values:{...makeState(origin,initial).values,[field]:value}},'resource_'+field)))];
-  for(const remembered of candidates){
-    const target=puzzleTarget({index:1,seed:24681357});let accepted=false,lastError;
+  for(const seed of [24681357,781045])for(const remembered of candidates){
+    const target=puzzleTarget({index:1,seed});let accepted=false,lastError;
     for(let attempt=0;attempt<128;attempt++)try{
-      const context={index:1,seed:24681357,remembered,library:{},history:[],target,attempt};
+      const context={index:1,seed,remembered,library:{},history:[],target,attempt};
       const compiled=compilePuzzle(synth.synthesizePuzzle(context),context);
       const room=validateRoom({...compiled.room,assets:synth.proceduralDrawings(compiled.briefs,context)},{library:compiled.library});
       const solution=findSolution(room,remembered);if(solution.status!=='solved')throw new Error(solution.status);

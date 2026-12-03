@@ -282,6 +282,9 @@ kbd { font: 700 11px/1.1 ui-monospace, Consolas, monospace; color: var(--text); 
 .trace-ok { color: var(--mint); }
 .trace-failed { color: var(--gold); }
 .generation-progress { margin: 10px 0 0; color: var(--water); font-size: 13px; overflow-wrap: anywhere; }
+.puzzle-design { overflow-wrap: anywhere; }
+.puzzle-design p { line-height: 1.65; }
+.puzzle-design ul { padding-left: 20px; }
 .team-timeline { display: grid; gap: 6px; margin: 8px 0 2px; padding: 0; list-style: none; }
 .team-timeline li { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px;
   padding: 7px 8px; border: 1px solid var(--line); border-radius: 7px; color: var(--muted); }

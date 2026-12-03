@@ -17,7 +17,6 @@ export function synthesizePuzzle({index,seed,remembered,history=[],target=puzzle
   const outputResource=inputResource==='water'?'power':'water';
   const name=id=>id==='water'?'水':'电',nameEn=id=>id==='water'?'water':'power';
   const resourceStarts={water:random(3),power:1+random(3)};
-  if(fact.definition.type==='resource')resourceStarts[fact.definition.field==='water'?'power':'water']=3;
   const sourceCost=1;
   const needsSupply=exchange||(fact.definition.type==='resource'&&fact.value===0);
   const sourceGain=needsSupply?1+random(2):0;

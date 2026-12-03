@@ -9,6 +9,7 @@ import { makeState } from '../app/game/engine.mjs';
 import { listMemoryFacts,captureFact } from '../app/game/facts.mjs';
 import {factRoom} from './helpers/facts-fixtures.mjs';
 import {validateRoom} from '../app/game/schema.mjs';
+import {readPuzzleHistory} from '../app/game/puzzle-quality.mjs';
 
 const saveKey = 'one-sentence-world/run/1';
 const backupKey = 'one-sentence-world/backup/0.6';
@@ -31,6 +32,18 @@ async function api() {
   await assert.doesNotReject(async () => { module = await import('../app/web/saves.mjs'); });
   return module;
 }
+
+test('可选玩法历史按二十条校验，旧存档和坏历史载入均不写盘',async()=>{
+  const {loadSavedRun}=await api();
+  const entry={v:1,mechanics:'1234567890abcdef',strategy:'fedcba0987654321',profile:'exchange+resource',interactions:4,decisions:2,tier:2,title:'Challenge'};
+  for(const puzzleHistory of [undefined,[entry],Array(24).fill(entry),[{...entry,env:'secret',mechanics:'invalid'}]]){
+    const data={...JSON.parse(fixture('greenhouse')),formatVersion:2,puzzleHistory};
+    const raw=JSON.stringify(data),storage=new Storage({[saveKey]:raw});
+    const result=loadSavedRun(storage,options);assert.equal(result.warning,'');
+    assert.deepEqual(result.run.puzzleHistory,readPuzzleHistory(puzzleHistory));
+    assert.deepEqual(storage.writes,[]);assert.equal(storage.getItem(saveKey),raw);
+  }
+});
 
 test('旧存档载入不写入，关卡状态、语言、温室检查点和证明保持原数据', async () => {
   const {loadSavedRun} = await api();

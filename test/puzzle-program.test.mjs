@@ -69,3 +69,33 @@ test('资源零值和二值假事实都被原样映射，不替换成模型猜�
     assert.notEqual(compiled.room.fields[field].start,value);
   }
 });
+
+test('具名条件对象与旧三元组具有完全相同语义，未知键和运算符仍拒绝',()=>{
+  const input=choiceProgram(),expected=compiler.compilePuzzle(input,context());
+  const conditions=list=>list.map(([field,op,value])=>({field,op,value}));
+  input.exit=conditions(input.exit);for(const device of input.devices)for(const action of device.actions)action.when=conditions(action.when);
+  assert.deepEqual(compiler.compilePuzzle(input,context()).room,expected.room);
+  input.devices[0].actions[0].when[0].script='bad';assert.throws(()=>compiler.compilePuzzle(input,context()));
+});
+
+test('模型使用驼峰别名时只规范内部标识，不改变规则或继承身份',()=>{
+  const input=choiceProgram();input.fields.gateOpen=input.fields.ready;delete input.fields.ready;
+  for(const device of input.devices){if(device.stateField==='ready')device.stateField='gateOpen';
+    for(const action of device.actions){for(const condition of action.when)if(condition[0]==='ready')condition[0]='gateOpen';
+      if(Object.hasOwn(action.set,'ready')){action.set.gateOpen=action.set.ready;delete action.set.ready;}}}
+  input.exit=[['gateOpen','=',1]];input.outgoing.field='gateOpen';input.outgoing.property='gateOpen';
+  const {room}=compiler.compilePuzzle(input,context());assertInheritance(room,context().remembered);
+  const result=findSolution(room,context().remembered);assert.equal(result.status,'solved');assert(replay(room,result.actions,context().remembered).state.won);
+});
+
+test('无状态变化动作返回具体装置与修复提示，使模型一次能定位失败项',()=>{
+  const input=choiceProgram();input.devices[0].actions[0].set={};input.devices[0].actions[0].add={};
+  assert.throws(()=>compiler.compilePuzzle(input,context()),/collector.*action 1.*Remove/s);
+});
+
+test('协议退回指出确切保留别名与计时格式，不能只给含糊字段错误',()=>{
+  const input=choiceProgram();input.fields.memory={start:1,max:1};
+  assert.throws(()=>compiler.compilePuzzle(input,context()),/Remove fields.memory/);
+  delete input.fields.memory;input.timers=[{field:'clock',start:0,max:12}];
+  assert.throws(()=>compiler.compilePuzzle(input,context()),/timers.*names.*fields/s);
+});

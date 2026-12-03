@@ -171,14 +171,15 @@ export function analyzePuzzle(room,fact,solution,{maxStates=16000}={}) {
       decisions.push({values:group.values,area:group.area,options:options.slice(0,6)});
     }
   }
-  const selected=[],selectedOperations=[];
+  const selected=[],selectedOperations=[];let before=makeState(room,fact).values;
   replay(room,solution,fact,(result,action)=>{if(action.type==='interact'){
     const key=action.id+'/'+result.interactionIndex;selected.push(coarse.actionColors.get(key)??'other');
-    selectedOperations.push({object:room.objects.find(o=>o.id===action.id),operation:room.objects.find(o=>o.id===action.id).actions[result.interactionIndex]});
-  }});
+    selectedOperations.push({object:room.objects.find(o=>o.id===action.id),operation:room.objects.find(o=>o.id===action.id).actions[result.interactionIndex],
+      delta:Object.fromEntries(['water','power'].map(id=>[id,result.state.values[id]-before[id]]))});
+  }before=result.state.values;});
   const tags=[];
-  if(selectedOperations.some(({operation})=>Object.entries(operation.add).some(([id,value])=>['water','power'].includes(id)&&value<0)))tags.push('resource');
-  if(selectedOperations.some(({operation})=>['water','power'].some(id=>operation.add[id]>0)&&['water','power'].some(id=>operation.add[id]<0)))tags.push('exchange');
+  if(selectedOperations.some(({delta})=>Object.values(delta).some(value=>value<0)))tags.push('resource');
+  if(selectedOperations.some(({delta})=>Object.values(delta).some(value=>value>0)&&Object.values(delta).some(value=>value<0)))tags.push('exchange');
   if(selectedOperations.some(({object})=>[...used.values()].filter(item=>item.object.id===object.id).length>1))tags.push('routing');
   const reversible=new Set();
   for(const id of relevant){
@@ -189,8 +190,15 @@ export function analyzePuzzle(room,fact,solution,{maxStates=16000}={}) {
     if([...byDevice.values()].some(values=>values.size>1))reversible.add(id);
   }
   const progressField=id=>!['water','power',fact.definition.field].includes(id)&&!room.timers.includes(id)&&!reversible.has(id);
+  const changedByRule=new Map();
+  for(const node of graph.nodes)for(const edge of node.edges){
+    const key=edge.action.id+'/'+edge.operation;if(edge.action.type!=='interact'||!used.has(key)||
+      !Number.isFinite(graph.distance[edge.from])||!Number.isFinite(graph.distance[edge.to]))continue;
+    if(!changedByRule.has(key))changedByRule.set(key,new Set());
+    for(const id of relevant)if(node.state.values[id]!==graph.nodes[edge.to].state.values[id])changedByRule.get(key).add(id);
+  }
   const depth=new Map([...relevant].map(id=>[id,0]));
-  for(let step=0;step<4;step++)for(const {operation} of used.values())for(const id of Object.keys(operation.set)){
+  for(let step=0;step<4;step++)for(const [key,{operation}] of used)for(const id of changedByRule.get(key)??[]){
     if(!progressField(id))continue;
     const parents=operation.when.filter(([input,,value])=>input!==id&&progressField(input)&&value!==room.fields[input].start);
     if(parents.length)depth.set(id,Math.min(4,Math.max(depth.get(id)??0,1+Math.max(...parents.map(([input])=>depth.get(input)??0)))));
@@ -209,6 +217,7 @@ export function analyzePuzzle(room,fact,solution,{maxStates=16000}={}) {
 
 export function reviewPuzzle(room,fact,solution,{history=[],target,maxStates}={}) {
   const proof=analyzePuzzle(room,fact,solution,{maxStates});
+  const fail=message=>{throw Object.assign(new Error(message),{quality:proof});};
   if(!proof.exhaustive)fail('玩法状态搜索超出预算，尚不能证明选择与难度');
   const minimum=target?.minInteractions??3;
   if(proof.minInteractions<minimum)fail('需要至少 '+minimum+' 次必要交互，检测器接门闩不能算新挑战');
@@ -220,4 +229,20 @@ export function reviewPuzzle(room,fact,solution,{history=[],target,maxStates}={}
   if(previous.slice(-2).some(item=>item.strategy===proof.strategy))fail('近期解题策略重复，调整数值或位置不足以成为新关');
   if(previous.length>=8&&previous.slice(-10).filter(item=>item.profile===proof.tags.join('+')).length>=6)fail('近期同类机制过于集中，请换一种挑战组合');
   return proof;
+}
+
+// Bounded, public engine evidence for the next repair request; no model reasoning.
+export function puzzleFailureReport(room,fact,{maxStates=4000}={}){
+  const graph=graphFor(room,fact,maxStates),changed=new Set();
+  let closest=graph.nodes[0].state,best=Infinity;
+  for(const node of graph.nodes){
+    const missing=room.exit.when.filter(condition=>!testConditions([condition],node.state.values));
+    const score=missing.length*100+missing.reduce((sum,[id,,value])=>sum+Math.abs(node.state.values[id]-value),0);
+    if(score<best){best=score;closest=node.state;}
+    for(const edge of node.edges)if(edge.action.type==='interact'&&Object.keys(room.fields).some(id=>node.state.values[id]!==graph.nodes[edge.to].state.values[id]))changed.add(edge.action.id);
+  }
+  return {states:graph.nodes.length,exhaustive:graph.exhaustive,closestExitValues:closest.values,
+    unmetExit:room.exit.when.filter(condition=>!testConditions([condition],closest.values)),
+    ...(graph.exhaustive?{neverChanged:room.objects.filter(object=>object.actions.length&&!changed.has(object.id))
+      .map(object=>room.translations?.en?.[object.label]??object.label)}:{})};
 }

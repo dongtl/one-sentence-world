@@ -3,7 +3,7 @@
 import {generateWithTeam} from './generation-team.mjs';
 import {compilePuzzle} from './puzzle-program.mjs';
 import {synthesizePuzzle,proceduralDrawings} from './puzzle-synthesis.mjs';
-import {puzzleTarget,readPuzzleHistory,reviewPuzzle} from './puzzle-quality.mjs';
+import {puzzleTarget,readPuzzleHistory,reviewPuzzle,puzzleFailureReport} from './puzzle-quality.mjs';
 import {validateRoom} from './schema.mjs';
 
 export async function generatePuzzleRoom(request,{provider,onProgress,signal,onDiagnostic,diagnosticId}={},checks) {
@@ -15,14 +15,25 @@ export async function generatePuzzleRoom(request,{provider,onProgress,signal,onD
   function emit(event){const stamped={...event,seq:collaboration.length+1,elapsedMs:Math.round(performance.now()-started)};
     collaboration.push(stamped);onProgress?.(stamped);}
   function inspect(room,plan,report=true){
-    const base=checks.reviewRules(room);
+    let base;
+    try{base=checks.reviewRules(room);}catch(error){
+      if(report&&error.message.includes('找不到通关路径'))error.message+=' Engine reachable: '+JSON.stringify(puzzleFailureReport(room,remembered))+
+        '. Repair resource balance, dependencies or timer travel; never bypass memory.';
+      if(report&&error.message.includes('同一条解法仍然有效'))error.message+=' Counterfactual replay also wins. Require memory = carried.value on a mandatory progress operation and remove bypasses.';
+      throw error;
+    }
     if(report)emit({stage:'quality',status:'running',detail:'分析可达状态、选择后果与近期机制',detailEn:'Analyze reachable states, consequential choices, and recent mechanics.'});
     try{
       const quality=reviewPuzzle(room,remembered,base.solution,{history,target});
       if(report)emit({stage:'quality',status:'accepted',detail:'至少 '+quality.minInteractions+' 次必要交互，找到 '+quality.decisions+' 处有后果的选择',
         detailEn:'Verified at least '+quality.minInteractions+' interactions and '+quality.decisions+' consequential choice states.'});
       return {...base,qualityVersion:1,quality,brief:plan.brief,design:plan.program};
-    }catch(error){error.stage='quality';throw error;}
+    }catch(error){
+      error.stage='quality';
+      if(report&&error.quality)error.message+=' Engine measured: '+JSON.stringify({minInteractions:error.quality.minInteractions,
+        choices:error.quality.decisions,tags:error.quality.tags,required:target})+'. Revise actual operations to meet the missing target; changing names or prose will not help.';
+      throw error;
+    }
   }
   function finish(level,source){
     attempts.push({source,accepted:true,reason:source==='model'?'模型规则与玩法验收通过':'内置程序与玩法验收通过'});
@@ -45,7 +56,7 @@ export async function generatePuzzleRoom(request,{provider,onProgress,signal,onD
         },draw:(brief,activeSignal)=>provider.draw(brief,activeSignal)};
         try{
           const level=await generateWithTeam({protocolVersion:2,index,seed,remembered,library,recent,history,plan:{...target,qualityVersion:1}},
-            {provider:adapter,emit,signal:deadline,checkDrawing:checks.checkDrawing,
+            {provider:adapter,emit,signal:deadline,designAttempts:4,checkDrawing:checks.checkDrawing,
               reviewRules:room=>{try{return inspect(room,current);}catch(error){if(programs.length)programs.at(-1).rejection=String(error.message).slice(0,190);throw error;}}});
           return finish(level,'model');
         }catch(error){attempts.push({source:'model',accepted:false,reason:String(error.message||error).slice(0,190)});}
@@ -59,9 +70,12 @@ export async function generatePuzzleRoom(request,{provider,onProgress,signal,onD
       try{
         const plan=compilePuzzle(synthesizePuzzle({...context,attempt}),context);
         const assets=proceduralDrawings(plan.briefs,{...context,attempt});
-        for(const [kind,recipe] of Object.entries(assets))checks.checkDrawing(kind,recipe);
         const room=validateRoom({...plan.room,assets},{library:plan.library});
         const level=inspect(room,plan,false);
+        // Rejected rules are not published art. Check each candidate against the
+        // accepted catalogue and its own drawings, not previous failed samples.
+        const checkDrawing=checks.newDrawingCheck();
+        for(const [kind,recipe] of Object.entries(assets))checkDrawing(kind,recipe);
         current=plan;
         emit({stage:'quality',status:'accepted',detail:'内置候选第 '+(attempt+1)+' 次通过规则、选择与去重验收',
           detailEn:'Procedural candidate '+(attempt+1)+' passed rules, choices, and novelty checks.'});

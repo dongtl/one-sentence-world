@@ -30,7 +30,15 @@ test('结构可解但无玩法的程序会退回设计工位，修复后才交�
   const feedback=[];
   const level=await generateRoom(request(),{provider:{async planPuzzle(context){feedback.push(context.feedback);return feedback.length===1?bad:choiceProgram();},async draw(){return deviceRecipe;}}});
   assert.equal(level.source,'model');assert.equal(feedback.length,2);assert.match(feedback[1],/交互|选择/);
+  assert.match(feedback[1],/Engine measured/);
   assert(level.collaboration.some(event=>event.stage==='quality'&&event.status==='rejected'));
+});
+
+test('无解程序收到真实可达状态与未生效装置反馈，而非只收到无解标签',async()=>{
+  const bad=choiceProgram(),feedback=[];
+  const work=bad.devices.find(device=>device.key==='workshop');work.actions[0].when=[['water','>=',3],['power','>=',3]];
+  const level=await generateRoom(request(),{provider:{async planPuzzle(context){feedback.push(context.feedback);return feedback.length===1?bad:choiceProgram();},async draw(){return deviceRecipe;}}});
+  assert.equal(level.source,'model');assert.match(feedback[1],/Engine reachable/);assert.match(feedback[1],/Workshop/);
 });
 
 test('新生成的离线与模型失败回退均经过质量检查，不能伪称模型',async()=>{
@@ -45,6 +53,8 @@ test('新模型提示提供程序协议与挑战历史，不提供旧检测器�
   const provider=modelFromEnvironment({OSW_MODEL_URL:'https://model.example/v1/chat/completions',OSW_MODEL_NAME:'fixture'},async(_,init)=>{
     const body=JSON.parse(init.body),details=JSON.parse(body.messages[1].content);
     assert.equal(details.task,'plan-puzzle');assert.equal(details.example,undefined);
+    assert.equal(details.carried.alias,'memory');assert.equal(details.carried.value,request().remembered.value);
+    assert.equal(details.remembered,undefined);
     assert.doesNotMatch(body.messages[0].content,/Preserve that chain|Prefer ONE small/);
     assert.match(body.messages[0].content,/Declare outgoing.field in fields/);
     assert.match(body.messages[0].content,/No failure\/no-op actions/);
@@ -55,6 +65,24 @@ test('新模型提示提供程序协议与挑战历史，不提供旧检测器�
   assert.equal(typeof provider.planPuzzle,'function');
   const program=await provider.planPuzzle({...request(),target:{tags:['resource','exchange'],minInteractions:3,minDecisions:1}},AbortSignal.timeout(2000));
   assert.equal(program.programVersion,1);
+});
+
+test('DeepSeek 的有时限关卡提交使用快速 JSON，只消费最终规则与绘图',async()=>{
+  const provider=modelFromEnvironment({OSW_MODEL_URL:'https://api.deepseek.com/chat/completions',OSW_MODEL_NAME:'deepseek-flash'},async(_,init)=>{
+    const payload=JSON.parse(init.body),task=JSON.parse(payload.messages[1].content).task;
+    assert.equal(payload.thinking.type,'disabled');
+    assert.equal(payload.reasoning_effort,undefined);
+    return new Response(JSON.stringify({choices:[{message:{content:JSON.stringify(task==='plan-puzzle'?choiceProgram():deviceRecipe),reasoning_content:'PRIVATE_REASONING'}}]}));
+  });
+  const program=await provider.planPuzzle({...request(),target:{tags:['resource','exchange'],minInteractions:3,minDecisions:1}},AbortSignal.timeout(2000));
+  assert.equal(program.programVersion,1);assert.doesNotMatch(JSON.stringify(program),/PRIVATE_REASONING/);
+  await provider.draw({id:'fixture'});
+});
+
+test('开放程序允许预算内四次定点修复，第三次真实合格才接受',async()=>{
+  let calls=0;
+  const level=await generateRoom(request(),{provider:{async planPuzzle(){calls++;if(calls<3)throw new Error('invalid program');return choiceProgram();},async draw(){return deviceRecipe;}}});
+  assert.equal(calls,3);assert.equal(level.source,'model');assert(level.quality.decisions>0);
 });
 
 test('服务校验新协议历史并记录真实交付，日志故障不破坏返回结果',async t=>{

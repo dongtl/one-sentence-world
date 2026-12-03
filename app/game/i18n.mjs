@@ -9,6 +9,9 @@ export function languageFor(preference) {
 }
 
 const english = new Map(Object.entries({
+  '玩法验收':'Gameplay review',
+  '导出本关诊断':'Export room diagnostics',
+  '关卡设计与玩法证据 · 含剧透':'Puzzle design and evidence · Spoilers',
   '这句话还不成立，请选择真实状态': 'That fact is not true. Choose a current true state.',
   '每次只保留一条明确的事实': 'Keep only one clearly stated fact at a time.',
   '请说明一条明确的当前状态': 'Describe one definite current state.',

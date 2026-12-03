@@ -36,10 +36,10 @@
 
 **Interfaces:** `readPuzzleHistory(input)` returns at most 20 validated compact entries; `puzzleTarget({index,seed,history})` returns bounded target tier/tags; `analyzePuzzle(room, fact, solution, {maxStates})` returns exhaustive state/decision/mechanism/strategy evidence; `reviewPuzzle(room,fact,solution,{history,target,maxStates})` rejects insufficient/repeated/unknown quality and returns a bounded serializable proof; `puzzleHistoryEntry(proof, brief)` creates the compact accepted record.
 
-- [ ] Write failing real-engine tests for the known checker/latch + 1-power-cost variant, actual resource/routing choices, timer use, unreachable decoration, JSON/id/layout invariance, repeated mechanics and incomplete graph budgets.
-- [ ] Run `node --test test/puzzle-quality.test.mjs`; expected new quality assertions fail.
-- [ ] Implement actual graph exploration, backward reachability, invariant used-rule fingerprints, strategy/profile evidence and bounded history/director targets.
-- [ ] Run the focused tests and `npm.cmd run verify`; expected green. Commit and record Task 1.
+- [x] Write failing real-engine tests for the known checker/latch + 1-power-cost variant, actual resource/routing choices, timer use, unreachable decoration, JSON/id/layout invariance, repeated mechanics and incomplete graph budgets.
+- [x] Run `node --test test/puzzle-quality.test.mjs`; expected new quality assertions fail.
+- [x] Implement actual graph exploration, backward reachability, invariant used-rule fingerprints, strategy/profile evidence and bounded history/director targets.
+- [x] Run the focused tests and `npm.cmd run verify`; expected green. Commit and record Task 1.
 
 ### Task 2: Safe open puzzle-program compiler and procedural synthesis
 
@@ -47,10 +47,10 @@
 
 **Interfaces:** `compilePuzzle(program,{index,seed,remembered,library})` returns `{room,briefs,brief,program}` with bilingual text and identity-preserving bindings; `synthesizePuzzle({index,seed,remembered,library,history,target,attempt})` returns a declarative program. Consumes Task 1 quality review; no hand-authored solution array is accepted or supplied to the player.
 
-- [ ] Write failing compiler tests for malformed/oversized/unsafe programs, carried alias collisions, all supported carry values including false/zero, outgoing fact identity/appearance and bilingual text. Add a continuous 20-room synthesis test requiring actual choices, multiple mechanic profiles, no recent repeats and real no-memory replay evidence.
-- [ ] Run both test files; expected missing-feature failures before implementation.
-- [ ] Implement bounded compilation and compositional constraint sampling across resource, routing, conversion, order and timing primitives. Run proposals through the real solver/quality checker, not self-reported metrics.
-- [ ] Run focused tests and `npm.cmd run verify`; expected green. Commit and record Task 2.
+- [x] Write failing compiler tests for malformed/oversized/unsafe programs, carried alias collisions, all supported carry values including false/zero, outgoing fact identity/appearance and bilingual text. Add a continuous 20-room synthesis test requiring actual choices, multiple mechanic profiles, no recent repeats and real no-memory replay evidence.
+- [x] Run both test files; expected missing-feature failures before implementation.
+- [x] Implement bounded compilation and compositional constraint sampling across resource, routing, conversion, order and timing primitives. Run proposals through the real solver/quality checker, not self-reported metrics.
+- [x] Run focused tests and `npm.cmd run verify`; expected green. Commit and record Task 2.
 
 ### Task 3: Real model program generation, quality delivery and durable diagnostics
 
@@ -58,10 +58,10 @@
 
 **Interfaces:** `generateRoom` accepts optional `{qualityVersion:1,history}` and emits real design/rules/quality/art/fallback stages; accepted results contain verified `quality`, `brief`, bounded diagnostic artifacts and honest provenance. Provider `planPuzzle(context,signal)` submits a free bounded program with no fixed reference room; old `design/draft` stay compatible. `createGenerationLogger({directory,...limits})` writes a whitelisted rotating record, never credentials. CLI-only optional env loading preserves supplied env; health identifies generation capability.
 
-- [ ] Write failing tests for accepted model programs, repair after quality rejection, actual required art, dishonest copies/quality flags, new/legacy request validation and fallback. Add logger redaction, rotation and failure-isolation tests using temporary directories.
-- [ ] Run new test files; expected missing new-path behavior.
-- [ ] Implement model-program orchestration with bounded retries/budget, reuse drawing validation, enforce the new quality path, add whitelisted server records and safe CLI env loading. Do not anchor new designs to an offline example.
-- [ ] Run all tests and core demo; expected green. Commit and record Task 3.
+- [x] Write failing tests for accepted model programs, repair after quality rejection, actual required art, dishonest copies/quality flags, new/legacy request validation and fallback. Add logger redaction, rotation and failure-isolation tests using temporary directories.
+- [x] Run new test files; expected missing new-path behavior.
+- [x] Implement model-program orchestration with bounded retries/budget, reuse drawing validation, enforce the new quality path, add whitelisted server records and safe CLI env loading. Do not anchor new designs to an offline example.
+- [x] Run all tests and core demo; expected green. Commit and record Task 3.
 
 ### Task 4: Browser adoption, auditable design display, continuous acceptance and release
 
@@ -69,7 +69,7 @@
 
 **Interfaces:** Browser requests `qualityVersion:1`; independently reviews returned rules/quality/replay before updating save/history. Detail panel displays actual challenge/quality/source and exports sanitized current-run diagnostics. `npm run verify:puzzles` produces offline/live continuous-room evidence with per-room sources and quality; offline never counts as a model success.
 
-- [ ] Write failing adoption/save tests and owned-browser checks for old-save no-write load, new requests/history, forged acceptance, canceled/failed generation preserving progress, bilingual challenge/quality/export and 1440/390/320 layouts with audio intact.
-- [ ] Implement the thin UI/persistence integration and documentation. Release tests must use actual source labels and report all failures/fallbacks.
-- [ ] Run full tests, demo, owned gameplay/audio/browser checks and a continuous 20-room offline proof. Run a continuous live-model chain, recording every source, rule program, rejection and measured challenge; fix substantive failures before release. Do not claim subjective fun is proven.
+- [x] Write failing adoption/save tests and owned-browser checks for old-save no-write load, new requests/history, forged acceptance, canceled/failed generation preserving progress, bilingual challenge/quality/export and 1440/390/320 layouts with audio intact.
+- [x] Implement the thin UI/persistence integration and documentation. Release tests must use actual source labels and report all failures/fallbacks.
+- [x] Run full tests, demo, owned gameplay/audio/browser checks and a continuous 20-room offline proof. Run a continuous live-model chain, recording every source, rule program, rejection and measured challenge; fix substantive failures before release. Do not claim subjective fun is proven.
 - [ ] Commit, request one independent whole-branch review with the spec and real run evidence, resolve Important findings with reproducing tests, integrate only after verification, preserve main configuration and player origins, and report limits candidly.
