@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (c) 2026 Dong.
-import {advance,makeState,isBeside,testConditions,replay} from './engine.mjs';
+import {makeState,isBeside,testConditions,replay,findSolution} from './engine.mjs';
+import {analyzeOrdering} from './puzzle-ordering.mjs';
+import {buildPuzzleGraph} from './puzzle-graph.mjs';
 
 const DIRECTIONS=[[0,-1],[1,0],[0,1],[-1,0]];
-const TAGS=['resource','exchange','routing','ordering','timed'];
+const TAGS=['resource','exchange','routing','ordering','timed','reset'];
 const fail=message=>{throw new Error(message);};
 const hash=text=>{let a=2166136261,b=0x9e3779b9;for(let i=0;i<text.length;i++){
   a=Math.imul(a^text.charCodeAt(i),16777619);b=Math.imul(b^text.charCodeAt(i),2246822519);
@@ -37,38 +39,7 @@ export function puzzleHistoryEntry(proof,brief={}) {
     title:String(brief.title?.en??brief.title??brief.goal?.en??'Puzzle').slice(0,100)};
 }
 
-function graphFor(room,fact,maxStates) {
-  const fields=Object.keys(room.fields).sort();
-  const valuesKey=state=>fields.map(id=>state.values[id]).join(',');
-  const stateKey=state=>state.x+','+state.y+','+Number(state.won)+':'+valuesKey(state);
-  const initial=makeState(room,fact),nodes=[{state:initial,edges:[],back:[]}],seen=new Map([[stateKey(initial),0]]);
-  let exhaustive=true;
-  outer:for(let cursor=0;cursor<nodes.length;cursor++){
-    const node=nodes[cursor];if(node.state.won)continue;
-    const actions=DIRECTIONS.map(([dx,dy])=>({type:'move',dx,dy}));
-    for(const object of room.objects)if(object.actions.length&&isBeside(node.state,object.at))actions.push({type:'interact',id:object.id});
-    if(room.timers.some(id=>node.state.values[id]>0))actions.push({type:'wait'});
-    for(const action of actions){
-      const result=advance(room,node.state,action);if(!result.changed)continue;
-      const key=stateKey(result.state);let to=seen.get(key);
-      if(to===undefined){
-        if(nodes.length>=maxStates){exhaustive=false;break outer;}
-        to=nodes.length;seen.set(key,to);nodes.push({state:result.state,edges:[],back:[]});
-      }
-      const edge={from:cursor,to,action,operation:result.interactionIndex,cost:action.type==='interact'?1:0};
-      node.edges.push(edge);nodes[to].back.push(edge);
-    }
-  }
-  const distance=new Array(nodes.length).fill(Infinity),queue=new Map();let head=0,tail=0;
-  for(let i=0;i<nodes.length;i++)if(nodes[i].state.won){distance[i]=0;queue.set(tail++,i);}
-  while(head<tail){const index=queue.get(head);queue.delete(head++);
-    for(const edge of nodes[index].back)if(distance[edge.from]>distance[index]+edge.cost){
-      distance[edge.from]=distance[index]+edge.cost;
-      if(edge.cost===0)queue.set(--head,edge.from);else queue.set(tail++,edge.from);
-    }
-  }
-  return {nodes,fields,valuesKey,distance,exhaustive,indexOf:state=>seen.get(stateKey(state))};
-}
+function graphFor(room,fact,maxStates){return buildPuzzleGraph(room,fact,maxStates,floorAreas);}
 
 function usedRules(room,graph,terrainUsed) {
   const byId=new Map(room.objects.map(object=>[object.id,object]));
@@ -144,6 +115,7 @@ function futureNeeds(room,graph,used,terrainUsed){
   const pairs=[],bits=new Map(),masks=graph.nodes.map(()=>0n);
   const queue=[],queued=new Set();
   for(const [from,node] of graph.nodes.entries())for(const edge of node.edges){
+    if(graph.distance[from]!==graph.distance[edge.to]+edge.cost)continue;
     const rule=used.get(edge.action.id+'/'+edge.operation);
     if(!rule||!Number.isFinite(graph.distance[from])||!Number.isFinite(graph.distance[edge.to]))continue;
     for(const id of Object.keys(room.fields))if(node.state.values[id]!==graph.nodes[edge.to].state.values[id]){
@@ -155,7 +127,7 @@ function futureNeeds(room,graph,used,terrainUsed){
   for(let i=0;i<masks.length;i++)if(masks[i]){queue.push(i);queued.add(i);}
   for(let cursor=0;cursor<queue.length;cursor++){
     const index=queue[cursor];queued.delete(index);
-    for(const edge of graph.nodes[index].back){if(!Number.isFinite(graph.distance[edge.from]))continue;
+    for(const edge of graph.nodes[index].back){if(!Number.isFinite(graph.distance[edge.from])||graph.distance[edge.from]!==graph.distance[index]+edge.cost)continue;
       const next=masks[edge.from]|masks[index];if(next===masks[edge.from])continue;
       masks[edge.from]=next;if(!queued.has(edge.from)){queue.push(edge.from);queued.add(edge.from);}
     }
@@ -197,9 +169,19 @@ export function analyzePuzzle(room,fact,solution,{maxStates=16000}={}) {
   const needed=futureNeeds(room,graph,used,terrainUsed);
   const groups=new Map(),areaCache=new Map();
   function offer(group,index,edge,travel=[]){
-    const node=graph.nodes[index],id=edge.action.id+'/'+edge.operation;
+    const node=graph.nodes[index],after=graph.nodes[edge.to].state;
+    if(edge.action.type==='restore'){
+      if(graph.distance[index]>=graph.distanceWithoutReset[index])return;
+      const field=edge.action.fact.field??edge.action.fact.definition.field;
+      if(![...relevant].some(id=>node.state.values[id]!==after.values[id]))return;
+      const id='restore/'+field+'/'+after.values[field],canWin=Number.isFinite(graph.distance[edge.to]),prior=group.options.get(id);
+      if(!prior||(!prior.canWin&&canWin))group.options.set(id,{objectId:':restore',resetField:field,from:[node.state.x,node.state.y],before:node.state.values,
+        travel,canWin,remainingInteractions:canWin?graph.distance[edge.to]:null,after:after.values});
+      return;
+    }
+    const id=edge.action.id+'/'+edge.operation;
     if(edge.action.type!=='interact'||!used.has(id))return;
-    const operation=used.get(id).operation,after=graph.nodes[edge.to].state;
+    const operation=used.get(id).operation;
     if(![...Object.keys(operation.set),...Object.keys(operation.add)].some(field=>relevant.has(field)&&after.values[field]!==node.state.values[field]))return;
     const canWin=Number.isFinite(graph.distance[edge.to]);
     const future=needed(canWin?edge.to:index),changedFields=[...future.fields].filter(field=>after.values[field]!==node.state.values[field]);
@@ -221,7 +203,7 @@ export function analyzePuzzle(room,fact,solution,{maxStates=16000}={}) {
     const area=areaCache.get(valueKey).get(node.state.x+','+node.state.y),key=valueKey+'|'+area;
     if(!groups.has(key))groups.set(key,{values:node.state.values,area,options:new Map()});
     const group=groups.get(key);
-    for(const edge of node.edges)offer(group,index,edge);
+    for(const edge of node.edges)offer(group,index,edge,edge.travel??[]);
   }
   // Active clocks make positions consequential. At witnessed decision points,
   // explore real earliest walking arrivals to the next operation, preserving
@@ -248,7 +230,11 @@ export function analyzePuzzle(room,fact,solution,{maxStates=16000}={}) {
   }
   const selected=[],selectedOperations=[],witnessChanged=new Set();let before=makeState(room,fact).values;
   const everPositive=new Set(room.timers.filter(id=>before[id]>0));
-  replay(room,solution,fact,(result,action)=>{if(action.type==='interact'){
+  let resets=0;
+  replay(room,solution,fact,(result,action)=>{if(action.type==='restore'){
+    resets++;const field=action.fact.field??action.fact.definition.field;
+    selected.push(JSON.stringify({device:'reset',preserve:['water','power'].includes(field)?field:field===fact.definition.field?'memory':'progress',value:result.state.values[field]}));
+  }else if(action.type==='interact'){
     const object=room.objects.find(o=>o.id===action.id),operation=object.actions[result.interactionIndex];
     const role=id=>['water','power'].includes(id)?id:id===fact.definition.field?'memory':room.timers.includes(id)?'timer':room.fields[id].max===1?'progress':'counter';
     selected.push(JSON.stringify({device:room.assets?.[object.kind]?.role??object.kind,
@@ -259,18 +245,10 @@ export function analyzePuzzle(room,fact,solution,{maxStates=16000}={}) {
     for(const id of relevant)if(before[id]!==result.state.values[id])witnessChanged.add(id);
   }for(const id of room.timers)if(result.state.values[id]>0)everPositive.add(id);before=result.state.values;});
   const tags=[];
+  if(resets)tags.push('reset');
   if(selectedOperations.some(({delta})=>Object.values(delta).some(value=>value<0)))tags.push('resource');
   if(selectedOperations.some(({delta})=>Object.values(delta).some(value=>value>0)&&Object.values(delta).some(value=>value<0)))tags.push('exchange');
   if(selectedOperations.some(({object})=>[...used.values()].filter(item=>item.object.id===object.id).length>1))tags.push('routing');
-  const reversible=new Set();
-  for(const id of relevant){
-    const byDevice=new Map();
-    for(const {object,operation} of used.values())if(Object.hasOwn(operation.set,id)){
-      if(!byDevice.has(object.id))byDevice.set(object.id,new Set());byDevice.get(object.id).add(operation.set[id]);
-    }
-    if([...byDevice.values()].some(values=>values.size>1))reversible.add(id);
-  }
-  const progressField=id=>!['water','power',fact.definition.field].includes(id)&&!room.timers.includes(id)&&!reversible.has(id);
   const changedByRule=new Map();
   const modeChanges=new Map();
   for(const node of graph.nodes)for(const edge of node.edges){
@@ -291,14 +269,8 @@ export function analyzePuzzle(room,fact,solution,{maxStates=16000}={}) {
   }
   const reversibleRoutes=[...modeChanges].filter(([id,groups])=>witnessChanged.has(id)&&[...groups.values()].some(changes=>
     [...changes].some(pair=>{const [a,b]=pair.split(':');return changes.has(b+':'+a)}))).length;
-  const depth=new Map([...relevant].map(id=>[id,0]));
-  for(let step=0;step<4;step++)for(const [key,{operation}] of used)for(const id of changedByRule.get(key)??[]){
-    if(!progressField(id))continue;
-    const parents=operation.when.filter(([input,,value])=>input!==id&&progressField(input)&&value!==room.fields[input].start);
-    if(parents.length)depth.set(id,Math.min(4,Math.max(depth.get(id)??0,1+Math.max(...parents.map(([input])=>depth.get(input)??0)))));
-    else depth.set(id,Math.max(1,depth.get(id)??0));
-  }
-  if(Math.max(0,...depth.values())>=3)tags.push('ordering');
+  const dependencyDepth=analyzeOrdering(room,graph,used,relevant,new Set(['water','power',fact.definition.field]));
+  if(dependencyDepth>=3)tags.push('ordering');
   const timerMatters=(conditions,id)=>conditions.some(condition=>condition[0]===id&&
     (testConditions([condition],{[id]:0})!==testConditions([condition],{[id]:room.fields[id].max})));
   const usedTimers=room.timers.filter(id=>everPositive.has(id)&&(selectedOperations.some(({operation})=>timerMatters(operation.when,id))||
@@ -312,10 +284,12 @@ export function analyzePuzzle(room,fact,solution,{maxStates=16000}={}) {
   const raceWindows=usedTimers.filter(id=>selectedOperations.some(({operation})=>positiveWindow(operation.when,id))||
     positiveWindow(room.exit.when,id)||(terrainUsed&&positiveWindow(room.water??[],id))).length;
   tags.sort();
-  const interactions=selected.length,tier=Math.min(4,1+Number(interactions>=4)+Number(decisions.length>=2)+Number(usedTimers.length>0));
+  const interactions=selectedOperations.length,tier=Math.min(4,1+Number(interactions>=4)+Number(decisions.length>=2)+Number(usedTimers.length>0));
+  const ordinary=findSolution(room,fact,{maxStates});
   return {version:1,exhaustive:true,states:graph.nodes.length,interactions,decisions:decisions.length,
-    choiceWitness:decisions[0]??null,tags,mechanics:exact.signature,strategy:hash(selected.join('|')),tier,
-    minInteractions:graph.distance[0],timers:usedTimers.length,reversibleRoutes,raceWindows,dependencyDepth:Math.max(0,...depth.values())};
+    choiceWitness:decisions[0]??null,choiceSamples:decisions.slice(0,8),tags,mechanics:exact.signature,strategy:hash(selected.join('|')),tier,
+    minInteractions:graph.distance[0],timers:usedTimers.length,reversibleRoutes,raceWindows,dependencyDepth,
+    resets,resetRequired:ordinary.status==='unsolved',resetAnalysis:ordinary.status};
 }
 
 export function reviewPuzzle(room,fact,solution,{history=[],target,maxStates}={}) {

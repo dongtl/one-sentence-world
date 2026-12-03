@@ -109,9 +109,7 @@ export function advance(room, state, action) {
 export function replay(room, actions, remembered, report) {
   let state = makeState(room, remembered);
   for (const [index, action] of actions.entries()) {
-    const result = action.type === 'restore'
-      ? { state: restoreFact(room, state, action.fact), changed: true, note: '记忆已保留' }
-      : advance(room, state, action);
+    const result = transition(room, state, action);
     report?.(result, action, index + 1);
     if (!result.changed) return { state, valid: false, note: result.note };
     state = result.state;
@@ -126,6 +124,32 @@ export function restoreFact(room, state, candidate) {
   return makeState(room, fact);
 }
 
+// Solvers, hints and quality analysis share the actions the player can perform.
+export function stateActions(room,state,{withRestore=false,resetCache}={}) {
+  if(state.won)return [];
+  const actions=[...DIRECTIONS,...room.objects.filter(object=>object.actions.length&&isBeside(state,object.at))
+    .map(object=>({type:'interact',id:object.id}))];
+  if(room.timers.some(id=>state.values[id]>0))actions.push({type:'wait'});
+  if(withRestore){
+    // One search only needs one immutable token per combination of fact values.
+    // Device progress, positions and clocks do not change those token identities.
+    const fields=resetCache?.get('fields'),key=fields?'values:'+fields.map(id=>state.values[id]).join(','):null;
+    let resets=key?resetCache.get(key):null;
+    if(!resets){const facts=listMemoryFacts(room,state);
+      resets=facts.map(fact=>({type:'restore',fact:fact.definition.type==='resource'?{field:fact.definition.field,value:fact.value}:fact}));
+      if(resetCache){const ids=fields??facts.map(fact=>fact.definition.field);resetCache.set('fields',ids);resetCache.set('values:'+ids.map(id=>state.values[id]).join(','),resets);}
+    }
+    actions.push(...resets);
+  }
+  return actions;
+}
+export function transition(room,state,action) {
+  if(action.type!=='restore')return advance(room,state,action);
+  if(state.won)return unchanged(state,'出口已到达');
+  try{return {state:restoreFact(room,state,action.fact),changed:true,note:'记忆已保留'}}
+  catch{return unchanged(state,'当前房间里，这句话还没有成立');}
+}
+
 export function findSolution(room, remembered, { maxStates = 16000, withRestore = false, initialState } = {}) {
   const fieldIds = Object.keys(room.fields);
   const initial = initialState == null ? makeState(room, remembered) : readState(room,initialState);
@@ -133,6 +157,7 @@ export function findSolution(room, remembered, { maxStates = 16000, withRestore 
   const hash = state => [state.x, state.y, ...fieldIds.map(id => state.values[id])].join(',');
   const seen = new Set([hash(initial)]);
   const records = [{ state: initial, from: -1, action: null }];
+  const resetCache=new Map();
   let cutoff = false;
 
   for (let index = 0; index < records.length; index++) {
@@ -144,22 +169,9 @@ export function findSolution(room, remembered, { maxStates = 16000, withRestore 
       }
       return { status: 'solved', actions: actions.reverse(), explored: index + 1 };
     }
-    const actions = [
-      ...DIRECTIONS,
-      ...room.objects.filter(object => object.actions.length && isBeside(state, object.at))
-        .map(object => ({ type: 'interact', id: object.id }))
-    ];
-    if (room.timers.some(id => state.values[id] > 0)) actions.push({ type: 'wait' });
-    if (withRestore) {
-      for (const fact of listMemoryFacts(room, state)) {
-        actions.push({ type: 'restore', fact: fact.definition.type === 'resource'
-          ? { field: fact.definition.field, value: fact.value } : fact });
-      }
-    }
+    const actions = stateActions(room,state,{withRestore,resetCache});
     for (const action of actions) {
-      const outcome = action.type === 'restore'
-        ? { changed: true, state: restoreFact(room, state, action.fact) }
-        : advance(room, state, action);
+      const outcome = transition(room,state,action);
       if (!outcome.changed) continue;
       const signature = hash(outcome.state);
       if (seen.has(signature)) continue;
@@ -172,4 +184,11 @@ export function findSolution(room, remembered, { maxStates = 16000, withRestore 
     }
   }
   return { status: cutoff ? 'budget' : 'unsolved', actions: [], explored: records.length };
+}
+
+// A direct valid route is already a proof; expand resets only when needed.
+// Quality still analyses all legal actions to measure minimum interactions.
+export function findPlayableSolution(room,remembered,options={}){
+  const direct=findSolution(room,remembered,{...options,withRestore:false});
+  return direct.status==='solved'?direct:findSolution(room,remembered,{...options,withRestore:true});
 }

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (c) 2026 Dong.
 
-import { findSolution, makeState, replay, terrainAt, testConditions,objectVisualActive } from './engine.mjs';
+import { findSolution, findPlayableSolution, makeState, replay, terrainAt, testConditions,objectVisualActive } from './engine.mjs';
 import { generateWithTeam } from './generation-team.mjs';
 import { buildDraft, generationPlan } from './rooms.mjs';
 import { buildGenericDraft, namespaceNewFacts } from './generic-rooms.mjs';
@@ -38,6 +38,7 @@ function actionLabel(room, action) {
     return '操作' + room.objects.find(object => object.id === action.id).label;
   }
   if (action.type === 'wait') return '等待一回合';
+  if (action.type === 'restore') return '保留事实并重置';
   return movementLabels[[action.dx, action.dy].join(',')];
 }
 
@@ -167,7 +168,7 @@ function checkRules(room, fact, recent, library, plan, protocolVersion = 1) {
   }
   const signature = mechanicalSignature(room);
   if (recent.includes(signature)) throw new Error('最近已经进入过这个布置和规则，请修改关卡');
-  const solution = findSolution(room, fact);
+  const solution = protocolVersion===2?findPlayableSolution(room,fact):findSolution(room,fact);
   if (solution.status !== 'solved') {
     throw new Error(solution.status === 'budget'
       ? '搜索超出预算，请减少器件、路径分支或状态数量'
@@ -206,7 +207,7 @@ function checkRules(room, fact, recent, library, plan, protocolVersion = 1) {
     throw new Error(plan.assetMode === 'reused' ? '请复用素材库中的浮桥配方来打开水道' :
       '请创建并实际使用一份新的浮桥装置配方来打开水道');
   }
-  const baseline = findSolution(room);
+  const baseline = protocolVersion===2?findPlayableSolution(room):findSolution(room);
   const { counterfactual, difference } = compareRoute(room, solution.actions, observed.outcomes);
   if (counterfactual.valid && counterfactual.state.won) {
     throw new Error('取掉继承事实后，同一条解法仍然有效，请让设备操作依赖这条事实');

@@ -19,5 +19,11 @@ test('已记录两条二十关链的八十个水电记忆选择都能生成下�
 test('真实模型房间完成计时任务后，再次重启无关时钟不能算选择',()=>{
   const {room,fact}=JSON.parse(readFileSync(new URL('./fixtures/puzzle-timer-choice.json',import.meta.url)));
   const solution=findSolution(room,fact);assert.equal(solution.status,'solved');
-  assert.equal(analyzePuzzle(room,fact,solution.actions).decisions,0);
+  const quality=analyzePuzzle(room,fact,solution.actions);
+  const clock=room.objects.find(object=>object.actions.some(action=>room.timers.some(id=>Object.hasOwn(action.set,id))));
+  const firstStage=Object.keys(room.objects.find(object=>object.label==='控制台').actions[0].set)[0];
+  assert.equal(typeof firstStage,'string');assert(quality.choiceSamples.every(choice=>Object.hasOwn(choice.values,firstStage)));
+  assert.equal(quality.choiceSamples.length,quality.decisions,'This fixture must inspect every measured choice');
+  assert(!quality.choiceSamples.some(choice=>choice.values[firstStage]===1&&choice.options.some(option=>option.objectId===clock.id)),
+    'After the timed stage, restarting its irrelevant clock is not a useful choice');
 });

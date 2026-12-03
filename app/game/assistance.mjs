@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (c) 2026 Dong.
 // Player-facing evidence comes from the same rules that execute the puzzle.
-import {advance,findSolution,isBeside,testConditions} from './engine.mjs';
+import {advance,findPlayableSolution,isBeside,testConditions} from './engine.mjs';
 import {translate} from './i18n.mjs';
+import {captureFact,factSentence} from './facts.mjs';
 
 const english=locale=>locale==='en';
 function text(room,value,locale,fallback){
@@ -70,7 +71,7 @@ export function deviceRules(room,state,id,locale='zh-CN'){
 export function hintFor(room,state,{locale='zh-CN',level=1,maxStates=16000}={}){
   const en=english(locale),tier=Math.min(3,Math.max(1,level));
   if(state.won)return {status:'won',text:en?'Choose one true fact for the next world.':'选择一句真实的事实，写给下一个世界。'};
-  const solution=findSolution(room,null,{initialState:state,maxStates,withRestore:room.technique==='greenhouse'});
+  const solution=findPlayableSolution(room,null,{initialState:state,maxStates});
   if(solution.status==='budget')return {status:'budget',text:en?'Analysis reached its limit. Inspect the rules or undo your last experiment.':'分析达到上限。可以查看规则，或撤销上一次尝试。'};
   if(solution.status==='unsolved')return {status:'unsolved',text:en?'No route from this state. Undo an experiment or restart this room.':'当前状态已没有通关路线。撤销上一次尝试，或重开本关。'};
   const next=solution.actions[0],operation=solution.actions.find(a=>a.type==='interact'||a.type==='restore');
@@ -78,7 +79,7 @@ export function hintFor(room,state,{locale='zh-CN',level=1,maxStates=16000}={}){
   let answer=missing.length?(en?'The exit still needs: ':'出口还需要：')+missing.join(en?'; ':'；'):
     (en?'The exit is open. Walk to it.':'出口已打开，走到出口即可。');
   let target;
-  if(tier>=2&&operation?.type==='restore')answer=en?'A reset can preserve one true state while restoring the others. Compare water and power.':'重置可以留下一个真实状态，同时恢复其他状态。比较一下保留水与保留电的结果。';
+  if(tier>=2&&operation?.type==='restore')answer=en?'A reset preserves one true fact. Compare the resource and device states in the preview.':'重置可以留下一个真实状态。预览不同事实保留后的资源与装置状态。';
   else if(tier>=2&&operation){target=operation.id;const object=room.objects.find(o=>o.id===target);
     answer=(en?'Investigate ':'下一步可以研究：')+text(room,object.label,locale,'Device '+(room.objects.indexOf(object)+1))+
       (en?'. Check its requirements and the clock before moving.':'。移动前先看看条件和倒计时。');}
@@ -87,8 +88,9 @@ export function hintFor(room,state,{locale='zh-CN',level=1,maxStates=16000}={}){
       '先向'+(next.dx===1?'右':next.dx===-1?'左':next.dy===1?'下':'上')+'移动一格。';
     else if(next?.type==='interact')answer=(en?'Operate ':'操作')+text(room,room.objects.find(o=>o.id===next.id).label,locale,'the highlighted device')+(en?'.':'。');
     else if(next?.type==='wait')answer=en?'Wait one turn.':'等待一回合。';
-    else if(next?.type==='restore'){const field=next.fact.field??next.fact.definition?.field;
-      answer=en?'Keep the current '+(field==='power'?'power':'water')+' level and reset.':'保留当前'+(field==='power'?'电量':'水位')+'后重置。';}
+    else if(next?.type==='restore'){
+      const fact=next.fact.version===2?next.fact:captureFact(room,state,'resource_'+next.fact.field);
+      const sentence=factSentence(fact,locale,room);answer=en?'Keep “'+sentence+'” and reset.':'保留「'+sentence+'」后重置。';}
   }
   return {status:'solved',level:tier,text:answer,...(target?{target}:{}),...(tier===3?{nextAction:next}:{})};
 }

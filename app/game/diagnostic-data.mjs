@@ -35,10 +35,12 @@ const stages=array(shape({stage:text(16),status:text(16),attempt:integer,seq:int
   subject:text(64),label:text(120),labelEn:text(240),detail:text(1200),detailEn:text(1200)}));
 const brief=shape({title:pair,goal:pair,challenge:pair});
 const difference=shape({step:integer,action:text(240),kept:text(640),removed:text(640)});
+const choice=shape({values,area:text(32),options:array(shape({objectId:text(64),operation:integer,from:position,before:values,
+  travel:array(shape({type:text(12),dx:integer,dy:integer}),64),canWin:boolean,remainingInteractions:nullable(integer),after:values,resetField:text(64)}),6)});
 const quality=shape({version:integer,exhaustive:boolean,states:integer,interactions:integer,decisions:integer,
-  choiceWitness:nullable(shape({values,area:text(32),options:array(shape({objectId:text(64),operation:integer,from:position,before:values,
-    travel:array(shape({type:text(12),dx:integer,dy:integer}),64),canWin:boolean,remainingInteractions:nullable(integer),after:values}),6)})),tags:array(text(16),5),mechanics:text(16),strategy:text(16),
-  tier:integer,minInteractions:integer,timers:integer,reversibleRoutes:integer,raceWindows:integer,dependencyDepth:integer});
+  choiceWitness:nullable(choice),choiceSamples:array(choice,8),tags:array(text(16),8),mechanics:text(16),strategy:text(16),
+  tier:integer,minInteractions:integer,timers:integer,reversibleRoutes:integer,raceWindows:integer,dependencyDepth:integer,
+  resets:integer,resetRequired:boolean,resetAnalysis:text(12)});
 const impact=shape({type:text(16),moves:integer,baselineMoves:nullable(integer),difference});
 const factBinding=shape({definitionId:text(64),subjectId:text(64),objectId:nullable(text(64)),field:text(64),value:integer,step:integer});
 const factProof=shape({carried:factBinding,next:nullable(factBinding),difference});

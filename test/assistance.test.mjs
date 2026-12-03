@@ -40,7 +40,9 @@ test('hint search uses the current state and distinguishes a proven dead end fro
   const h=hintFor(room,partial,{locale:'en',level:3});assert.equal(h.status,'solved');assert.equal(h.nextAction.type,'move');
   assert.equal(h.nextAction.dx,solved.actions.at(-1).dx);assert.equal(h.nextAction.dy,solved.actions.at(-1).dy);
   const tiny=hintFor(room,initial,{maxStates:1});assert.equal(tiny.status,'budget');
-  const dead={...initial,values:{...initial.values,water:0,power:0}};
+  const recoverable={...initial,values:{...initial.values,water:0,power:0}};
+  assert.equal(hintFor(room,recoverable,{locale:'en'}).status,'solved');
+  const dead={...recoverable,values:{...recoverable.values,[fact.definition.field]:0}};
   const lost=hintFor(room,dead,{locale:'en'});assert.equal(lost.status,'unsolved');assert.match(lost.text,/undo|restart/i);
   assert.deepEqual(initial,makeState(room,fact));
 });
