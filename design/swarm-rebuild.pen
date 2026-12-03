@@ -20748,6 +20748,27 @@
               ]
             }
           ]
+        },
+        {
+          "type": "browser",
+          "id": "GEecl",
+          "x": 7680,
+          "y": 0,
+          "name": "运行预览 · 桌面",
+          "width": 1440,
+          "height": 1000,
+          "url": "http://127.0.0.1:4181/swarm"
+        },
+        {
+          "type": "browser",
+          "id": "KI61K",
+          "x": 9200,
+          "y": 0,
+          "name": "运行预览 · 手机",
+          "width": 390,
+          "height": 1100,
+          "url": "http://127.0.0.1:4181/swarm",
+          "deviceId": "phone"
         }
       ]
     },

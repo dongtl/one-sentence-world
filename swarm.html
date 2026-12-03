@@ -1,0 +1,78 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+     Copyright (c) 2026 Dong. -->
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101A16">
+  <meta name="description" content="指挥 AI 蜂群重建温室。资源有限，每次重置只留一句真实的事实。">
+  <title>蜂群重建 · 世界只存一句话</title>
+  <link rel="stylesheet" href="/swarm.css">
+</head>
+<body>
+  <a href="#mission" class="skip-link">Skip to game / 跳到游戏</a>
+  <header class="site-header">
+    <a class="brand" href="/swarm"><span class="brand-mark" aria-hidden="true">✦</span><span data-copy="brand">世界只存一句话</span></a>
+    <nav class="header-actions" aria-label="Game navigation">
+      <span class="mode-pill" data-copy="mode">蜂群重建</span>
+      <a href="/" data-copy="classic">经典探索</a>
+      <label class="sr-only" for="language">语言 / Language</label><select id="language"><option value="zh-CN">中文</option><option value="en">English</option></select>
+    </nav>
+  </header>
+  <main>
+    <section id="mission" class="mission" tabindex="-1">
+      <div><p class="eyebrow" data-copy="missionTag">任务 01 · 温室重启</p><h1 id="mission-heading" data-copy="mission">让这株幼苗，重新开花。</h1><p data-copy="missionBody"></p></div>
+      <button type="button" id="rules-open" class="quiet" data-copy="rules">玩法与规则</button>
+    </section>
+    <section id="save-warning" class="notice warning" role="status" hidden>
+      <p id="save-message"></p><div class="inline-actions"><button id="save-export" type="button"></button><button id="save-recover" type="button" data-copy="recover"></button><button id="save-discard" type="button" data-copy="discard"></button></div>
+    </section>
+    <section class="resource-strip" aria-label="Resources / 资源"><div id="resources"></div><div id="round-state"></div></section>
+    <div class="game-layout">
+      <section id="swarm-world" class="world-panel" aria-labelledby="scene-title">
+        <div class="section-heading"><div><p class="eyebrow" data-copy="state"></p><h2 id="scene-title" data-copy="scene"></h2></div><span class="muted scene-instruction" data-copy="inspect"></span></div>
+        <div id="greenhouse-scene" class="greenhouse-scene"></div>
+        <div id="world-outcome" class="world-outcome" role="status" hidden></div>
+        <div class="world-toolbar"><button id="manual-open" class="quiet" type="button" data-copy="manual"></button><button id="memory-open" class="quiet" type="button" data-copy="resetAction"></button><button id="rechallenge-open" class="quiet" type="button" data-copy="retry" hidden></button><button id="log-open" class="text-button" type="button" data-copy="logs"></button></div>
+      </section>
+      <aside class="command-panel" aria-labelledby="command-title">
+        <div class="section-heading"><h2 id="command-title" data-copy="commandTitle"></h2><span id="source-mode" class="source-mode" data-mode="checking"></span></div>
+        <p id="model-notice" class="notice" hidden></p>
+        <details id="directive-editor" open>
+          <summary data-copy="directiveLabel"></summary>
+          <label for="swarm-directive" class="sr-only" data-copy="directiveLabel"></label><textarea id="swarm-directive" rows="3" maxlength="4000"></textarea>
+          <p class="muted small" data-copy="commandHelp"></p>
+        </details>
+        <label for="priority" data-copy="priority"></label>
+        <select id="priority"><option value="bloom" data-copy="priorityBloom"></option><option value="backup-power" data-copy="backup-power"></option><option value="preserve-pump" data-copy="preserve-pump"></option></select>
+        <p class="muted small" data-copy="priorityHelp"></p>
+        <section id="swarm-progress" class="swarm-progress" aria-label="Swarm activity">
+          <div id="swarm-members" class="members"></div><p id="progress-summary" class="small muted"></p><p id="latest-event" class="small"></p>
+        </section>
+        <div id="phase-status" class="phase-status" role="status" aria-live="polite"></div>
+        <div id="active-round" class="next-round" hidden></div>
+        <div id="primary-dock" class="primary-dock"><button id="primary-action" class="primary" type="button"></button><button id="cancel-plan" class="quiet" type="button" data-copy="cancel" hidden></button></div>
+        <button id="replan" type="button" class="text-button" data-copy="plan" hidden></button>
+      </aside>
+    </div>
+    <section class="guide" aria-labelledby="guide-title"><h2 id="guide-title" data-copy="guide"></h2><ol id="tutorial"><li data-step="1"><span>01</span><strong data-copy="step1"></strong></li><li data-step="2"><span>02</span><strong data-copy="step2"></strong></li><li data-step="3"><span>03</span><strong data-copy="step3"></strong></li></ol><p class="muted small" data-copy="stepBody"></p></section>
+    <section id="audio-controls" class="audio-controls" aria-label="声音与音乐">
+      <div class="audio-toolbar"><button id="audio-start" class="quiet" type="button">开启声音</button><div class="audio-switches"><button id="audio-music" class="quiet" type="button" aria-pressed="true">音乐</button><button id="audio-effects" class="quiet" type="button" aria-pressed="true">音效</button><button id="audio-narration" class="quiet" type="button" aria-pressed="true">旁白</button></div>
+        <details id="audio-settings" class="audio-settings"><summary id="audio-settings-title">音量与静音</summary><div class="audio-levels">
+          <label for="audio-volume-music"><span id="audio-label-music">音乐</span><output id="audio-value-music" for="audio-volume-music">20%</output><input id="audio-volume-music" type="range" min="0" max="100" value="20"></label>
+          <label for="audio-volume-effects"><span id="audio-label-effects">音效</span><output id="audio-value-effects" for="audio-volume-effects">45%</output><input id="audio-volume-effects" type="range" min="0" max="100" value="45"></label>
+          <label for="audio-volume-narration"><span id="audio-label-narration">旁白</span><output id="audio-value-narration" for="audio-volume-narration">85%</output><input id="audio-volume-narration" type="range" min="0" max="100" value="85"></label>
+          <button id="audio-mute-all" class="quiet" type="button">全部静音</button></div></details></div>
+      <p id="audio-status" class="small muted" role="status"></p><p id="narration-caption" role="status" hidden></p>
+    </section>
+  </main>
+  <footer><p data-copy="footer"></p><a href="/LICENSE">© 2026 Dong · PolyForm Noncommercial 1.0.0</a></footer>
+  <dialog id="plan-dialog" aria-labelledby="plan-title"><div class="dialog-heading"><h2 id="plan-title" data-copy="planTitle"></h2><button id="plan-close" type="button" data-copy="back" class="quiet"></button></div><p data-copy="planHelp" class="muted"></p><div id="plan-preview"></div><p id="plan-error" class="warning" role="status" hidden></p><div class="dialog-actions"><button id="approve-plan" type="button" class="primary" data-copy="approve"></button></div></dialog>
+  <dialog id="memory-dialog" aria-labelledby="memory-title"><div class="dialog-heading"><h2 id="memory-title" data-copy="memoryTitle"></h2><button id="memory-close" class="quiet" type="button" data-copy="back"></button></div><p data-copy="memoryHelp" class="muted"></p><div class="memory-layout"><div id="memory-choices"></div><div id="memory-preview"></div></div><div class="dialog-actions"><button id="memory-confirm" type="button" class="primary" data-copy="memoryConfirm" disabled></button></div></dialog>
+  <dialog id="manual-dialog" aria-labelledby="manual-title"><div class="dialog-heading"><h2 id="manual-title" data-copy="manualTitle"></h2><button id="manual-close" class="quiet" type="button" data-copy="back"></button></div><p data-copy="manualHelp" class="muted"></p><p id="manual-replaces" class="warning" data-copy="manualWarning" hidden></p><div id="manual-choices" class="operation-list"></div><div id="manual-preview"></div><div class="dialog-actions"><button id="manual-confirm" type="button" class="primary" data-copy="confirmBuild" disabled></button></div></dialog>
+  <dialog id="rules-dialog" aria-labelledby="rules-title"><div class="dialog-heading"><h2 id="rules-title" data-copy="rules"></h2><button id="rules-close" class="quiet" type="button" data-copy="close"></button></div><p data-copy="rulesBody" class="muted"></p><div id="rules-actions"></div></dialog>
+  <dialog id="log-dialog" aria-labelledby="log-title"><div class="dialog-heading"><h2 id="log-title" data-copy="logs"></h2><button id="log-close" class="quiet" type="button" data-copy="close"></button></div><p data-copy="logHelp" class="muted"></p><div id="log-content"></div><div class="dialog-actions"><button id="export-save" class="quiet" type="button" data-copy="export"></button></div></dialog>
+  <dialog id="rechallenge-dialog" aria-labelledby="rechallenge-title"><h2 id="rechallenge-title" data-copy="rechallengeTitle"></h2><p data-copy="rechallengeBody" class="muted"></p><div class="dialog-actions"><button id="rechallenge-close" type="button" class="quiet" data-copy="back"></button><button id="rechallenge-confirm" type="button" class="primary" data-copy="confirm"></button></div></dialog>
+  <dialog id="recovery-dialog" aria-labelledby="recovery-title"><h2 id="recovery-title" data-copy="recoveryTitle"></h2><p id="recovery-body" class="muted"></p><div class="dialog-actions"><button id="recovery-close" type="button" class="quiet" data-copy="back"></button><button id="recovery-confirm" type="button" class="primary" data-copy="confirm"></button></div></dialog>
+  <script type="module" src="/app/web/swarm-ui.mjs"></script>
+</body></html>

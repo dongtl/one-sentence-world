@@ -50,6 +50,9 @@ export function transitionCues(room, before, action, result) {
 }
 
 const NARRATION = {
+  swarmIntro: {en: 'Give the greenhouse a second chance. Review the swarm plan, build each round, and keep one true fact when you reset.',
+    'zh-CN': '让温室重新开花。审查蜂群方案，逐回合施工；重置时，只留一句已经成立的事实。'},
+  swarmComplete: {en: 'The greenhouse is blooming again. Your relay across cycles succeeded.', 'zh-CN': '温室重新开花了。你完成了两轮之间的接力。'},
   intro: {en: 'Keep one true fact when the world resets. Explore the room, and choose what remains.',
     'zh-CN': '世界重置时，只保留一条真实的事实。探索房间，决定留下什么。'},
   complete: {en: 'The way is open. Choose one true fact to carry into the next room.',
@@ -203,6 +206,13 @@ export function createAudioController({host = globalThis, storage, onChange = ()
         for (const cue of cues) soundscape?.effect(cue, settings.effectsVolume);
       }
       if (cues.includes('complete')) narrate('complete');
+    },
+    swarmFeedback(result) {
+      if (disposed || !activated || !visible || !result?.ok || !Array.isArray(result.operations)) return;
+      if (audioReady && settings.effects && settings.effectsVolume > 0) {
+        for (const operation of result.operations) soundscape?.effect(operation === 'fill' ? 'pump' : operation === 'grow' ? 'bloom' : 'device', settings.effectsVolume);
+      }
+      if (result.world?.status === 'won') narrate('swarmComplete');
     },
     remember(fact) {
       if (disposed) return;

@@ -22,7 +22,7 @@ const COPY = {
 };
 const CHANNELS = ['music', 'effects', 'narration'];
 
-export function attachAudioControls({host = globalThis, storage, language = 'zh-CN'} = {}) {
+export function attachAudioControls({host = globalThis, storage, language = 'zh-CN', introCue = 'intro'} = {}) {
   const document = host.document;
   const element = id => document.getElementById(id);
   const setText = (node, value) => {if (node.textContent !== value) node.textContent = value;};
@@ -68,7 +68,7 @@ export function attachAudioControls({host = globalThis, storage, language = 'zh-
     if (activating) return;
     const first = !audio.snapshot().activated;
     activating = true; render(audio.snapshot());
-    try {await audio.unlock(); if (first || sampleVoice) audio.narrate('intro');}
+    try {await audio.unlock(); if (first || sampleVoice) audio.narrate(introCue);}
     finally {activating = false; render(audio.snapshot());}
   }
   listen(element('audio-start'), 'click', () => {void activate();});

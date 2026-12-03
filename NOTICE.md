@@ -10,6 +10,10 @@ The code, room configurations, drawing recipes, interface text, documentation, a
 
 程序、关卡配置、绘图配方、界面文本、文档和项目设计稿为本项目制作。运行时以 Canvas 绘图，并使用设备系统字体。外部服务和工具仍按各自的权利归属及条款使用。
 
+The v0.10 greenhouse uses an original vector environment generated in pen.dev for this project, corrected there, and exported to `app/web/swarm-art/greenhouse.svg`. Fixed code-drawn overlays display actual water, repaired facilities and the bloom. No stock illustration, downloaded icon font, external image request or new audio recording is bundled. Generated material remains subject to the authorship/provider qualifications below; this is not a guarantee that no independently created similar scene exists.
+
+v0.10 温室环境为本项目在 pen.dev 生成、修订并导出的原创矢量素材；固定代码图层表现实际水位、维修和开花状态。未添加图库插画、下载图标字体、外部图片请求或新录音。生成素材仍适用下方关于创作参与及服务条款的说明，不保证不存在独立创作的相似场景。
+
 - ScriptDoctor is a research reference for generating and solving game content. The project implements its own game code, room configurations, and drawings. ScriptDoctor 为生成与求解思路的研究参考，本项目自行实现游戏程序、关卡与绘图。 [Paper / 论文](https://arxiv.org/abs/2506.06524)
 - Editable design files use the pen.dev format. The editor is provided under its vendor's terms. 可编辑设计稿采用 pen.dev 格式，编辑器按供应商条款使用。 [Format / 格式](https://docs.pen.dev/for-developers/the-pen-format)
 - Model-generated content is subject to the selected provider's terms and applicable law. Copyright protection for particular generated material depends on its authorship and the jurisdiction. 模型生成内容适用所选服务条款及相关法律，具体生成内容能否获得版权保护，取决于创作参与及适用地区的法律。 [WIPO](https://www.wipo.int/en/web/copyright/protection)

@@ -32,12 +32,14 @@ Native Get visitors were run for each completed section alongside native screens
 ## Runtime contract / 接入约束
 
 - `#swarm-world`: original scene, facility labels and current true state. Map decoration never changes the rules.
-- `#swarm-directive`, priority inputs: transient input; language switching does not change world or persist a private command.
-- `#swarm-primary`: one current action—plan, review/approve, execute next round, choose memory, or rechallenge. Approval binds the displayed plan id/version.
-- `#swarm-progress` / `#swarm-cancel`: real model events/elapsed budget and cancellation; keep committed state on stop/error.
-- `#swarm-memory-dialog`: engine-derived atomic candidates, exact reset preview and explicit confirmation. Zero/negative facts may be true; a changed value is not automatically a benefit.
-- `#swarm-history-dialog`: public model and player events, clearly distinguished from the main game. Sample/fixture sources must remain labeled.
-- `#swarm-save-warning`: storage corruption/quota/unavailable status; preserve original bytes and offer local export/recovery. New mode uses its own key.
+- `#swarm-directive`, `#priority`: transient input; language switching does not change world or persist a private command.
+- `#primary-action`: one current action—plan, review/approve, execute next round, choose memory, or rechallenge. Approval binds the displayed plan id/version. Without a model, its initial action opens manual practice. On phones it stays fixed at the bottom of the viewport.
+- `#swarm-progress` / `#cancel-plan`: real model events/elapsed budget and cancellation; keep committed state on stop/error.
+- `#memory-dialog`: engine-derived atomic candidates, exact reset preview and explicit confirmation. Zero/negative facts may be true; a changed value is not automatically a benefit.
+- `#log-dialog`: public model and player events, clearly distinguished from the main game. Sample/fixture sources must remain labeled.
+- `#save-warning`: storage corruption/quota/unavailable status; preserve original bytes and offer local export/recovery. New mode uses its own key.
 - Existing independent music/effects/voice/mute controls and local narration are reused; the page starts silent until enabled.
 
 The first task remains one greenhouse; multi-mission worlds, arbitrary physics editing and expanding the asset library are later work. Prototype completion does not establish commercial readiness, subjective enjoyment or long-run model success.
+
+Runtime previews GEecl (desktop1440×1000) and KI61K (phone390×1100) are adjacent to the designs. Both loaded the actual local `/swarm`; the phone DOM confirmed no horizontal overflow. A later native screenshot request timed out and the connector reported capture busy. The shipped game was instead verified through owned headless browser screenshots/DOM, including both locales, dialogs and 1440/390/320px. This does not imply a successful native screenshot check.

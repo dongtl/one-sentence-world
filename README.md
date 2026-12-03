@@ -10,11 +10,27 @@ A browser puzzle game where one true sentence survives a reset. Carry a fact int
 
 **Explore → keep one true fact → reset → enter a puzzle shaped by that fact.**
 
-## Swarm rebuilding: core preview
+## Swarm rebuilding: play in the browser (v0.10)
 
 The next mode lets you **command agents to rebuild the current world**. The first mission is a greenhouse with 3 material and 3 power. Repairing both necessary facilities costs 4 material: a truthful one-fact reset is essential. Saving water can preserve backup power; saving a repaired facility can preserve the pump at victory. These are different resource strategies.
 
-This is a **command-line core demo**, separate from the v0.9 browser game pictured above. The new mode's pen.dev screens and browser integration come after core validation; `npm start` still launches classic puzzles.
+Start with `npm start` (Windows PowerShell: `npm.cmd start`) and open **[Swarm rebuilding](http://127.0.0.1:4173/swarm)**. The header links both ways between it and classic exploration at `/`. They use separate saves. No frontend build or dependencies to install. Chinese/English and independent music/effects/local narration/mute work in both modes.
+
+![Swarm rebuilding: a real model proposal in the playable greenhouse](docs/images/swarm-v010-en.png)
+
+*Actual browser UI replaying the retained, independently reviewed model run. This screenshot makes no new model calls. The greenhouse is one bounded mission; it is not yet an endless construction game.*
+
+1. Choose **Make it bloom**, **Bloom with backup power**, or **Bloom with the pump intact**. Optionally add a directive. Changing the dropdown alone does not change an existing proposal: ask the swarm to plan again to submit the new preference.
+2. Press **Ask the swarm to plan**. Members delegate, share versioned artifacts, simulate and review. The page shows actual events, calls and elapsed time. Waiting spends no game rounds. A cancelled or failed job leaves committed construction intact; there is no scripted model-success fallback.
+3. **Review proposal** shows actual engine-simulated rounds, costs, the future retained fact and final tradeoff. **Approve this version**, then **Build the next round**. Approval never executes all rounds automatically.
+4. At the reset boundary, choose a fact **already true now**. Compare all values before/after, then confirm. Only that atom survives; other resources/facilities return to baseline and the round counter returns to zero. A different fact clears the approved remaining route.
+5. Continue the approved rounds to a real bloom. The result checks your selected preference. After eight unsuccessful construction rounds, preserve a fact and retry or rechallenge the baseline. A won mission offers rechallenge, with no automatic next mission or paid request.
+
+Click a labeled facility to see its exact rules. **Build manually** uses the same real costs and preconditions, accepts up to two compatible operations with costs totaled, and cancels an unexecuted proposal when construction succeeds. Without a configured model, the primary button offers manual practice and the source is explicitly labeled. Text cannot invent resources or arbitrary new physics. On phones the scene becomes a readable facility list and the primary action remains at the bottom.
+
+![Exactly one current fact survives: full before-and-after preview](docs/images/swarm-memory-v010-en.png)
+
+*Same retained real-model run, replayed in the shipped UI. The preview is not a world mutation.*
 
 ~~~sh
 # Offline, explicitly SCRIPTED protocol fixture; no API calls or keys
@@ -28,9 +44,13 @@ In Windows PowerShell, use `npm.cmd` in place of `npm`. The real check sends two
 
 Members have separate conversations, dynamically delegate work, explicitly share artifact versions, simulate proposals, and obtain another member's independent review. There is no agent shell, arbitrary file access or generated-code execution. JSON action envelopes are executed by the harness; this adapter does not claim native function calling. Official DeepSeek Flash uses low-effort thinking for this new core; `OSW_SWARM_THINKING=disabled` opts into the measured fast mode. Classic model settings are unchanged. Private reasoning is discarded, not displayed or exported.
 
-The script's clearly named **demo-player** performs the human approval, construction and memory reset, executing exactly the submitted plan. Agents only propose and simulate. An engine rejection, missing review or exhausted budget remains a failure; no scripted replacement is labeled as model success. Timestamped reports under ignored `work/swarm-core-*` contain submitted rule experiments, actual receipts, objective checks and a committed-state snapshot, excluding raw directive fields and private conversations. Model-derived game text may reuse directive words.
+The CLI's clearly named **demo-player** automates human approval/construction/reset only for its demonstration. In the browser **you** perform them. Agents only propose and simulate. **Collaboration & construction** opens public tool events and player commits; export contains the mode's checkpoint and public records, not private conversations or a raw-directive field. Typed directives are transient. Tool failures and rejected experiments remain visible. Private runs, profiles and logs under `work/` are ignored from Git.
 
-The controller can restore committed construction and approved remaining steps from its snapshot. Each demo command starts a fresh mission; automatic browser saves for the new mode are part of the later integration. Unfinished model calls are not resumed after restart. Classic saves and sound/language controls remain intact. One verified task is not an infinite construction game or evidence of commercial readiness. See [core design and evidence](docs/releases/swarm-core.md).
+**Autosave:** every committed command and public planning update saves to `one-sentence-world/swarm/1`; one previous valid checkpoint is retained. Reload/restart using the **same browser and address/port** resumes the world and approved remaining rounds, including a pending reset. Unfinished model calls are marked interrupted and must be started again. Damaged bytes are preserved until explicit backup recovery or a new game; export the raw damaged save first if needed. Full/blocked storage warns and continues in memory. Clearing browser data, changing origin/device or private browsing may lose the local save. Export is currently for backup/diagnostics, with no in-game import UI. Classic progress uses another key.
+
+Use the computer instructions below on Windows or macOS. For same-Wi-Fi phones, use the computer's LAN address and append `/swarm`, e.g. `http://192.168.1.20:4173/swarm`; `127.0.0.1` on a phone means the phone itself. No desktop/mobile app is required. Model configuration stays in the **server's** `.env`, never in phone settings or frontend JavaScript. Restart the service after configuring it. For hosting, the same Node service serves the page and `/api/swarm`; this mode is not a static-only deployment. The bounded shared job gate is not user authentication or per-user billing isolation.
+
+`npm run verify:swarm:browser` runs isolated offline fixture/manual UI checks with no model usage. `npm run verify:swarm:browser -- --model` opts into **exactly two** bounded live page/HTTP playthroughs. It reads the game's `.env` or `OSW_MODEL_ENV_FILE`; never put API keys on the command line. See [v0.10 browser design and evidence](docs/releases/0.10.0.md), [native pen.dev source](design/swarm-rebuild.pen), and [core design](docs/releases/swarm-core.md). Two observed successful runs do not establish reliability, subjective fun or commercial readiness.
 
 ## Direct the AI, then test its world
 

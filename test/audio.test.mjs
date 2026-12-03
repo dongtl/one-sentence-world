@@ -49,6 +49,22 @@ const english = {lang: 'en-US', localService: true, name: 'Local English'};
 const chinese = {lang: 'zh-CN', localService: true, name: 'Local Chinese'};
 const cloud = {lang: 'en-US', localService: false, name: 'Remote English'};
 
+test('swarm audio follows committed operations and closes the greenhouse without a fictitious next room', async () => {
+  const d = device({voices: [english]}); const captions = [];
+  const controller = d.controller({onCaption: text => captions.push(text)});
+  controller.setLanguage('en'); await controller.unlock();
+  controller.swarmFeedback({ok: false, operations: ['grow'], world: {status: 'won'}});
+  assert.equal(d.calls.effects.length, 0);
+  controller.swarmFeedback({ok: true, operations: ['fill'], world: {status: 'active'}});
+  assert.equal(d.calls.effects.at(-1).kind, 'pump');
+  controller.swarmFeedback({ok: true, operations: ['grow'], world: {status: 'won'}});
+  assert.match(captions.at(-1), /greenhouse/i);
+  assert.doesNotMatch(captions.at(-1), /next room/i);
+  controller.muteAll(); const count = d.calls.effects.length;
+  controller.swarmFeedback({ok: true, operations: ['repair_pump'], world: {status: 'active'}});
+  assert.equal(d.calls.effects.length, count); controller.dispose();
+});
+
 test('音频偏好保留关闭与零音量，只读设置不会访问关卡存档', () => {
   assert.equal(typeof audio.readAudioSettings, 'function');
   const requested = [];
