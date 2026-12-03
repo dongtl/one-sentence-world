@@ -1,0 +1,92 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// Copyright (c) 2026 Dong.
+// A finite grammar of resource transformations and dependencies; never an authored solution list.
+import {validateCarriedFact} from './schema.mjs';
+import {puzzleTarget} from './puzzle-quality.mjs';
+
+function randomFor(seed,index,attempt){let state=(seed^Math.imul(index,2654435761)^Math.imul(attempt+1,2246822519))>>>0;
+  return maximum=>{state^=state<<13;state^=state>>>17;state^=state<<5;return (state>>>0)%maximum;};}
+
+export function synthesizePuzzle({index,seed,remembered,history=[],target=puzzleTarget({index,seed,history}),attempt=0}) {
+  const fact=validateCarriedFact(remembered),random=randomFor(seed,index,attempt);
+  const routing=target.tags.includes('routing'),timed=target.tags.includes('timed'),ordered=target.tags.includes('ordering');
+  const exchange=target.tags.includes('exchange')||(!routing&&timed);
+  let inputResource=random(2)?'power':'water';
+  if(!exchange&&fact.definition.type==='resource'&&fact.value===0&&fact.definition.field===inputResource)
+    inputResource=inputResource==='water'?'power':'water';
+  const outputResource=inputResource==='water'?'power':'water';
+  const name=id=>id==='water'?'水':'电',nameEn=id=>id==='water'?'water':'power';
+  const resourceStarts={water:random(3),power:1+random(3)};
+  if(fact.definition.type==='resource')resourceStarts[fact.definition.field==='water'?'power':'water']=3;
+  const sourceCost=1;
+  const needsSupply=exchange||(fact.definition.type==='resource'&&fact.value===0);
+  const sourceGain=needsSupply?1+random(2):0;
+  const workInput=1+random(2),workOther=random(2),exitCost=1;
+  const sourceMode=random(2),workMode=1-sourceMode,window=8+random(5);
+  const convertCost=1+random(2),convertGain=1+random(2),convertInput=random(2)?'water':'power';
+  const convertOutput=convertInput==='water'?'power':'water';
+  const fields={collected:{start:0,max:1},processed:{start:0,max:1},complete:{start:0,max:1}};
+  if(routing)fields.route={start:0,max:1};
+  if(timed)fields.window={start:0,max:window};
+  const action=(when,set,add,text,en)=>({when,set,add,text:{zh:text,en}});
+  const modeCondition=mode=>routing?[['route','=',mode]]:[];
+  const sourceWhen=[['memory','=',fact.value],['collected','=',0],[inputResource,'>=',sourceCost],...modeCondition(sourceMode)];
+  const sourceSet={collected:1,...(timed?{window}:{}),...(!needsSupply&&fact.subject?{memory:1-fact.value}:{})};
+  const device=(key,kind,zh,en,hint,hintEn,stateField,actions)=>({key,kind,label:{zh,en},hint:{zh:hint,en:hintEn},...(stateField?{stateField}:{}),actions});
+  const modeHint=mode=>routing?'需在 '+(mode===0?'A':'B')+' 线。':'';
+  const modeHintEn=mode=>routing?'Use line '+(mode===0?'A':'B')+'. ':'';
+  const labels=[['冷凝采集台','Condensate collector'],['共振采集器','Resonance collector'],['根系回收盘','Root recovery plate']][random(3)];
+  const products=[['冷却腔','Cooling chamber','sealed','尚未密封','已经密封','is not sealed.','is sealed.'],
+    ['稳压阀','Pressure regulator','calibrated','尚未校准','已经校准','is not calibrated.','is calibrated.'],
+    ['储能盘','Storage plate','ready','尚未就绪','已经就绪','is not ready.','is ready.']][random(3)];
+  const outputLabel=products[0]+' '+index,outputLabelEn=products[1]+' '+index;
+  const devices=[
+    device('collector','pump',labels[0],labels[1],
+      modeHint(sourceMode)+'继承状态成立时，花 '+sourceCost+' 格'+name(inputResource)+(needsSupply?'回收 '+sourceGain+' 格'+name(outputResource)+'，各资源最多三格。':'完成校准，并切换保留对象的状态。')+(timed?'启动后窗口为 '+window+' 回合。':''),
+      modeHintEn(sourceMode)+'With the carried state, spend '+sourceCost+' '+nameEn(inputResource)+(needsSupply?' to recover '+sourceGain+' '+nameEn(outputResource)+'. Each resource caps at 3.':' to calibrate and switch the carried device state.')+(timed?' Starts a '+window+'-turn window.':''),
+      'collected',[action(sourceWhen,sourceSet,{[inputResource]:-sourceCost,...(needsSupply?{[outputResource]:sourceGain}:{})},'回收完成，检查剩余水电。','Collection completed. Check the remaining water and power.')]),
+    device('processor','console','处理工作台','Processing bench',
+      modeHint(workMode)+(ordered?'先完成采集。':'')+'消耗 '+workInput+' 格'+name(outputResource)+'和 '+workOther+' 格'+name(inputResource)+'。'+(timed?'必须在窗口结束前操作。':''),
+      modeHintEn(workMode)+(ordered?'Collect first. ':'')+'Costs '+workInput+' '+nameEn(outputResource)+' and '+workOther+' '+nameEn(inputResource)+'.'+(timed?' Operate before the window ends.':''),
+      'processed',[action([['processed','=',0],[outputResource,'>=',workInput],...(workOther?[[inputResource,'>=',workOther]]:[]),
+        ...(ordered?[['collected','=',1]]:[]),...modeCondition(workMode),...(timed?[['window','>=',1]]:[])],
+        {processed:1},{[outputResource]:-workInput,...(workOther?{[inputResource]:-workOther}:{})},'处理完成。','Processing completed.')]),
+    device('output','lock',outputLabel,outputLabelEn,
+      '采集和处理均完成后，消耗 '+exitCost+' 格'+name(inputResource)+'完成目标。',
+      'After both collection and processing, spend '+exitCost+' '+nameEn(inputResource)+' to complete the objective.',
+      'complete',[action([['collected','=',1],['processed','=',1],['complete','=',0],[inputResource,'>=',exitCost]],
+        {complete:1},{[inputResource]:-exitCost},products[0]+products[4],products[1]+' '+products[6])])
+  ];
+  if(exchange){
+    const converterMode=routing?random(2):null;
+    const cost=convertCost,gain=convertGain;
+    devices.push(device('converter','valve','资源转换器','Resource converter',
+      modeHint(converterMode)+'每次用 '+cost+' 格'+name(convertInput)+'换 '+gain+' 格'+name(convertOutput)+'；输出最多三格，溢出部分丢失。',
+      modeHintEn(converterMode)+'Exchange '+cost+' '+nameEn(convertInput)+' for '+gain+' '+nameEn(convertOutput)+'. Output caps at 3; overflow is lost.',null,
+      [action([[convertInput,'>=',cost],[convertOutput,'<=',2],...(routing?modeCondition(converterMode):[])],{},
+        {[convertInput]:-cost,[convertOutput]:gain},'转换完成，注意容量上限。','Conversion completed. Watch the resource cap.')]));
+  }
+  if(routing)devices.push(device('selector','switch','线路换向器','Line selector','切换 A、B 线，不消耗水电。','Switch between lines A and B without spending resources.',
+    'route',[action([['route','=',0]],{route:1},{},'已切换到 B 线。','Switched to line B.'),
+      action([['route','=',1]],{route:0},{},'已切换到 A 线。','Switched to line A.')]));
+  const challengeZh='为'+products[0]+'分配有限水电，注意资源的三格上限。'+
+    (routing?'两台设备使用不同线路，提前选择切换顺序。':'')+(exchange?'转换会改变资源配比，先比较收益和消耗。':'')+
+    (ordered?'处理必须发生在采集之后。':'')+(timed?'准备好资源再启动有限回合窗口。':'');
+  const challengeEn='Allocate limited water and power to the '+products[1].toLowerCase()+', respecting the cap of 3. '+
+    (routing?'Devices require different lines; choose the switching order. ':'')+
+    (exchange?'Compare conversion costs and yields before spending resources. ':'')+
+    (ordered?'Processing must follow collection. ':'')+(timed?'Prepare the resources before starting the timed window.':'');
+  return {programVersion:1,title:{zh:products[0]+'调度室',en:products[1]+' control room'},
+    intro:{zh:'利用继承状态完成采集、处理和'+products[0]+'目标，再走到出口。',en:'Use the carried state to collect, process and complete the '+products[1].toLowerCase()+', then leave.'},
+    challenge:{zh:challengeZh,en:challengeEn},resources:resourceStarts,fields,devices,layout:['open','ring','split'][random(3)],
+    exit:[['complete','=',1]],...(timed?{timers:['window']}:{}),
+    outgoing:{device:'output',field:'complete',property:products[2],label:{zh:outputLabel+'状态',en:outputLabelEn+' state'},
+      statements:{zh:[outputLabel+products[3],outputLabel+products[4]],en:[outputLabelEn+' '+products[5],outputLabelEn+' '+products[6]]}}};
+}
+
+export function proceduralDrawings(briefs,{index,seed,attempt=0}) {
+  const variant=((seed>>>0)+index*7+attempt*3)%64,x=3+(variant%8)*2,width=16+Math.floor(variant/8)*3;
+  return Object.fromEntries(Object.entries(briefs).map(([id,brief])=>[id,{role:brief.role,
+    idle:[['rect',x,20,width,24,'steel'],['ellipse',20,8,14,12,'amber']],
+    active:[['rect',x,20,width,24,'lime'],['ellipse',18,4,20,20,'ivory']]}]));
+}

@@ -180,10 +180,19 @@ export function analyzePuzzle(room,fact,solution,{maxStates=16000}={}) {
   if(selectedOperations.some(({operation})=>Object.entries(operation.add).some(([id,value])=>['water','power'].includes(id)&&value<0)))tags.push('resource');
   if(selectedOperations.some(({operation})=>['water','power'].some(id=>operation.add[id]>0)&&['water','power'].some(id=>operation.add[id]<0)))tags.push('exchange');
   if(selectedOperations.some(({object})=>[...used.values()].filter(item=>item.object.id===object.id).length>1))tags.push('routing');
+  const reversible=new Set();
+  for(const id of relevant){
+    const byDevice=new Map();
+    for(const {object,operation} of used.values())if(Object.hasOwn(operation.set,id)){
+      if(!byDevice.has(object.id))byDevice.set(object.id,new Set());byDevice.get(object.id).add(operation.set[id]);
+    }
+    if([...byDevice.values()].some(values=>values.size>1))reversible.add(id);
+  }
+  const progressField=id=>!['water','power',fact.definition.field].includes(id)&&!room.timers.includes(id)&&!reversible.has(id);
   const depth=new Map([...relevant].map(id=>[id,0]));
   for(let step=0;step<4;step++)for(const {operation} of used.values())for(const id of Object.keys(operation.set)){
-    if(['water','power',fact.definition.field].includes(id))continue;
-    const parents=operation.when.filter(([input,,value])=>input!==id&&value>0&&!['water','power',fact.definition.field].includes(input));
+    if(!progressField(id))continue;
+    const parents=operation.when.filter(([input,,value])=>input!==id&&progressField(input)&&value!==room.fields[input].start);
     if(parents.length)depth.set(id,Math.min(4,Math.max(depth.get(id)??0,1+Math.max(...parents.map(([input])=>depth.get(input)??0)))));
     else depth.set(id,Math.max(1,depth.get(id)??0));
   }

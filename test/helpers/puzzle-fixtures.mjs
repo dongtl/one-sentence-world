@@ -33,3 +33,21 @@ export function choiceRoom() {
     ],memoryFacts:[incoming,{id:'output_ready',subjectId:'new_output',property:'unlocked',field:'ready',objectId:'output',type:'boolean',max:1,
       label:'出口锁状态',statements:['出口锁尚未解锁','出口锁已经解锁']}]});
 }
+
+export function choiceProgram() {
+  const room=choiceRoom(),fact=puzzleFact();
+  const field=id=>id===fact.definition.field?'memory':id;
+  return {programVersion:1,title:{zh:'资源分配试验',en:'Resource workshop'},
+    intro:{zh:'分配水电，完成集露、制造与出口供能。',en:'Balance water and power to collect, manufacture, and power the exit.'},
+    challenge:{zh:'转换器会改变水电分配，先想清楚容量和顺序，避免溢出损失；保留的开花状态用于集露。',
+      en:'Choose conversion direction and operation order without wasting the limited capacity. The carried bloom enables collection.'},
+    resources:{water:1,power:2},fields:{primed:{start:0,max:1},built:{start:0,max:1},mode:{start:0,max:1},ready:{start:0,max:1}},
+    layout:'open',devices:room.objects.filter(object=>object.actions.length).map(object=>({key:object.id,kind:object.kind,
+      label:{zh:object.label,en:({collector:'Collector',workshop:'Workshop',converter:'Converter',selector:'Selector',output:'Exit lock'})[object.id]},
+      hint:{zh:object.hint,en:'Inspect the exact resource requirements and effects before operating.'},stateField:object.stateField,
+      actions:object.actions.map(operation=>({when:operation.when.map(([id,op,value])=>[field(id),op,value]),
+        set:Object.fromEntries(Object.entries(operation.set).map(([id,value])=>[field(id),value])),
+        add:Object.fromEntries(Object.entries(operation.add).map(([id,value])=>[field(id),value])),text:{zh:operation.text,en:'The state has changed.'}}))})),
+    exit:[['ready','=',1]],outgoing:{device:'output',field:'ready',property:'unlocked',label:{zh:'出口锁状态',en:'Exit lock state'},
+      statements:{zh:['出口锁尚未解锁','出口锁已经解锁'],en:['The exit lock is locked.','The exit lock is unlocked.']}}};
+}

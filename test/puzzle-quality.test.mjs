@@ -30,6 +30,7 @@ test('真实资源转换和换向选择有可核对的可达状态与后果',()=
   assert.equal(proof.exhaustive,true);
   assert(proof.interactions>=3);assert(proof.decisions>=1);assert(proof.states>10);
   assert(proof.tags.includes('resource'));assert(proof.tags.includes('exchange'));assert(proof.tags.includes('routing'));
+  assert(!proof.tags.includes('ordering'),'A reversible route toggle alone is not a long progress dependency chain');
   assert(proof.choiceWitness&&Object.keys(proof.choiceWitness.values).length>0);
   assert(proof.choiceWitness.options.length>=2);
   assert(proof.choiceWitness.options.every(option=>typeof option.canWin==='boolean'&&option.objectId));
@@ -98,4 +99,14 @@ test('历史有界且保留零值，导演目标从实测历史选择欠缺的�
   const target=quality.puzzleTarget({index:8,seed:781045,history:[entry]});
   assert(target.tier>=1&&target.tier<=4);assert(target.minInteractions>=3);
   assert(target.tags.length>=1);assert(target.tags.some(tag=>!proof.tags.includes(tag)));
+});
+
+test('不同线路约束独立任务不会被误判为三级进度链',()=>{
+  const room=choiceRoom(),fact=puzzleFact();
+  room.objects.find(object=>object.id==='collector').actions[0].when.push(['mode','=',0]);
+  room.objects.find(object=>object.id==='workshop').actions[0].when.push(['mode','=',1]);
+  const solution=findSolution(room,fact);assert.equal(solution.status,'solved');
+  const proof=quality.analyzePuzzle(room,fact,solution.actions);
+  assert(proof.tags.includes('routing'));
+  assert(!proof.tags.includes('ordering'));
 });
