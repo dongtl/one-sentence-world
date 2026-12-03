@@ -498,7 +498,7 @@ dialog h2 { font-size: 23px; }
 .audio-menu>summary::-webkit-details-marker {display:none;}
 .audio-menu>summary::after {content:' ▾';color:var(--muted);}
 .audio-menu[open]>summary {border-color:var(--mint);}
-.audio-menu .audio-controls {position:absolute;z-index:20;top:calc(100% + 9px);right:0;width:480px;max-width:calc(100vw - 32px);margin:0;box-shadow:0 12px 36px #0005;text-align:left;}
+.audio-menu .audio-controls {position:fixed;z-index:20;top:calc(var(--header-bottom,90px) + 8px);right:16px;width:480px;max-width:calc(100vw - 32px);max-height:calc(100dvh - var(--header-bottom,90px) - 24px);overflow:auto;margin:0;box-shadow:0 12px 36px #0005;text-align:left;}
 .audio-menu .audio-settings {flex-basis:100%;}
 .audio-menu .audio-levels {grid-template-columns:repeat(3,minmax(0,1fr));}
 .audio-menu #audio-mute-all {grid-column:1/-1;}

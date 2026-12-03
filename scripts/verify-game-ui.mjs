@@ -74,3 +74,5 @@ try{
   assert.deepEqual(page.errors,[]);
   console.log('PASS | original game: desktop height budget, three scene themes, zh/en, phone320/390, preserved save/reload, memory preview/edit/key guard, header sound controls; no model calls');
 }finally{await writeFile(join(output,'bounds.json'),JSON.stringify(results,null,2));await page.close();server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}
+
+await import('./verify-ui-review.mjs');

@@ -462,6 +462,7 @@ function render() {
   const { room, current, index } = run;
   audio.setScene(room);
   element('memory-sheet-close').disabled=busy;
+  element('open-memory').disabled=busy;
   const type = ROOM_NAMES[room.technique];
   const open = testConditions(room.exit.when, current.values);
   const mission = missionFor(room, current);
@@ -510,6 +511,9 @@ function render() {
 
   setText(element('game-note'), note || (storageWasBlocked ? '浏览器无法保存进度，保持此页开启即可继续。' : ''));
   setText(element('memory-title'), current.won ? '写给下一关' : '保留一句话');
+  setText(element('open-memory'), current.won ? '写给下一关' : '保留一句话');
+  setText(element('memory-sheet-title'), current.won ? '写给下一关' : '保留一句话');
+  setText(element('memory-launch-note'), current.won ? '带一条真实事实进入下一关。' : '只保留当前真实的一项，其余恢复起点。');
   setText(element('memory-description'), current.won
     ? (index === 0 ? '把一句真实的事实带到下一关，它会成为新房间的初始条件。也可以自己写。' :
       '选择一条真实的资源或装置状态。下一关从这条事实开始，其余记忆被替换。')
@@ -689,6 +693,7 @@ function routeClick(event) {
 }
 
 function focusMemory() {
+  if(busy)return;
   audioMenu.open=false;
   memoryPanel.open = true;
   if(!memorySheet.open)memorySheet.showModal();

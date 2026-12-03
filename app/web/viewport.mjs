@@ -20,12 +20,16 @@ export function attachViewportLayout({getRoom,boardWrap,panel,mapViewport,header
     const fit=fitBoard({room,viewport:{width:host.innerWidth,height:host.innerHeight},rects:{availableWidth,availableHeight}});
     for(const [key,value]of [['width',fit.width+'px'],['height',fit.height+'px']])if(boardWrap.style[key]!==value)boardWrap.style[key]=value;
     mapViewport.dataset.scroll=String(fit.needsScroll);
-    host.document.documentElement.style.setProperty('--header-bottom',Math.ceil(header.getBoundingClientRect().bottom)+'px');
+    host.document.documentElement.style.setProperty('--header-bottom',Math.ceil(header.getBoundingClientRect().height)+'px');
   }
   function refresh(){if(!queued&&!disposed){queued=true;host.requestAnimationFrame(update)}}
   const observer=new host.ResizeObserver(refresh);
   for(const node of [panel,mapViewport,header,host.document.querySelector('.room-intro')])if(node)observer.observe(node);
+  // A new room can change its grid ratio while explicit fitted dimensions stay equal.
+  let aspect=boardWrap.style.aspectRatio;
+  const roomObserver=new host.MutationObserver(()=>{const next=boardWrap.style.aspectRatio;if(next!==aspect){aspect=next;refresh()}});
+  roomObserver.observe(boardWrap,{attributes:true,attributeFilter:['style']});
   host.addEventListener('resize',refresh);host.visualViewport?.addEventListener('resize',refresh);
   host.document.fonts?.ready.then(refresh);refresh();
-  return {refresh,dispose(){disposed=true;observer.disconnect();host.removeEventListener('resize',refresh);host.visualViewport?.removeEventListener('resize',refresh)}};
+  return {refresh,dispose(){disposed=true;observer.disconnect();roomObserver.disconnect();host.removeEventListener('resize',refresh);host.visualViewport?.removeEventListener('resize',refresh)}};
 }

@@ -36,7 +36,6 @@
         </details>
       </div>
       <p id="audio-status" class="audio-status" role="status">点击「开启声音」播放。音乐、音效和旁白可分别关闭。</p>
-      <p id="narration-caption" class="narration-caption" role="status" hidden></p>
     </section>
         </details>
         <span id="generation-mode" class="mode" data-i18n="内置生成">内置生成</span>
@@ -149,6 +148,7 @@
             <button id="restart-room" class="text-button" type="button" data-i18n="重开本关">重开本关</button>
           </div>
         </div>
+        <p id="narration-caption" class="narration-caption" role="status" hidden></p>
         <p id="branch-return-hint" class="branch-return-hint" hidden data-i18n="想比较另一种选择？点「回温室换一句」，回到同一个出口重新选择。">想比较另一种选择？点「回温室换一句」，回到同一个出口重新选择。</p>
       </section>
         <section id="inspector" class="panel inspector" aria-labelledby="inspection-name">
@@ -165,7 +165,7 @@
         </section>
 
       <aside class="sidebar" aria-label="存档和说明" data-i18n-aria="存档和说明">
-        <div class="memory-launcher"><button id="open-memory" type="button" class="primary" data-i18n="保留一句话">保留一句话</button><p class="muted" data-i18n="只保留当前真实的一项，其余恢复起点。">只保留当前真实的一项，其余恢复起点。</p></div>
+        <div class="memory-launcher"><button id="open-memory" type="button" class="primary" data-i18n="保留一句话">保留一句话</button><p id="memory-launch-note" class="muted" data-i18n="只保留当前真实的一项，其余恢复起点。">只保留当前真实的一项，其余恢复起点。</p></div>
         <dialog id="memory-sheet" aria-labelledby="memory-sheet-title"><div class="sheet-heading"><h2 id="memory-sheet-title" data-i18n="保留一句话">保留一句话</h2><button id="memory-sheet-close" type="button" class="quiet" data-i18n="返回游戏">返回游戏</button></div>
         <details id="memory-panel" class="panel memory-panel">
           <summary id="memory-title" data-i18n="保留一句话">保留一句话</summary>
