@@ -1,0 +1,81 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// Copyright (c) 2026 Dong.
+// Player-facing evidence comes from the same rules that execute the puzzle.
+import {advance,findSolution,isBeside,testConditions} from './engine.mjs';
+import {translate} from './i18n.mjs';
+
+const english=locale=>locale==='en';
+function text(room,value,locale,fallback){
+  const result=translate(value,locale,room);
+  return english(locale)&&/[\u3400-\u9fff]/u.test(result)?fallback:result;
+}
+function writers(room,id){return room.objects.filter(o=>o.stateField===id||o.actions.some(a=>
+  Object.hasOwn(a.set,id)||Object.hasOwn(a.add,id)));}
+function reversible(room,id){return room.objects.some(o=>new Set(o.actions.filter(a=>Object.hasOwn(a.set,id)).map(a=>a.set[id])).size>1);}
+export function fieldLabel(room,id,locale='zh-CN'){
+  const en=english(locale);
+  if(id==='water')return en?'Water':'水量';
+  if(id==='power')return en?'Power':'电量';
+  const fact=room.memoryFacts?.find(f=>f.field===id);
+  if(fact)return text(room,fact.label,locale,en?'Carried state':'保留状态');
+  const owners=writers(room,id),owner=owners.find(o=>o.stateField===id)??owners[0];
+  const name=owner?text(room,owner.label,locale,'Device '+(room.objects.indexOf(owner)+1)):(en?'Room':'房间');
+  const timer=room.timers.includes(id),mode=reversible(room,id);
+  const suffix=timer?(en?'clock':'倒计时'):mode?(en?'mode':'档位'):room.fields[id]?.max===1?(en?'progress':'进度'):(en?'counter':'计数');
+  const siblings=Object.keys(room.fields).filter(f=>f!=='water'&&f!=='power'&&writers(room,f)[0]?.id===owners[0]?.id&&
+    room.timers.includes(f)===timer&&reversible(room,f)===mode&&(room.fields[f].max===1)===(room.fields[id].max===1));
+  return name+' · '+suffix+(siblings.length>1?' '+(siblings.indexOf(id)+1):'');
+}
+
+export function conditionView(room,state,condition,locale='zh-CN'){
+  const [field,op,value]=condition,label=fieldLabel(room,field,locale),current=state.values[field];
+  return {field,label,current,op,value,met:testConditions([condition],state.values),
+    text:label+' '+(op==='>='?'≥':op==='<='?'≤':'=')+' '+value};
+}
+
+export function roomReadout(room,state,locale='zh-CN'){
+  return Object.entries(room.fields).map(([field,definition])=>({field,label:fieldLabel(room,field,locale),
+    value:state.values[field],max:definition.max,timer:room.timers.includes(field),mode:reversible(room,field),
+    goal:room.exit.when.some(c=>c[0]===field),retained:room.memoryFacts?.some(f=>f.field===field)??false}));
+}
+
+export function deviceRules(room,state,id,locale='zh-CN'){
+  const object=room.objects.find(o=>o.id===id);if(!object)return {branches:[],nearby:false};
+  const first=object.actions.findIndex(a=>testConditions(a.when,state.values));
+  return {nearby:isBeside(state,object.at),branches:object.actions.map((action,index)=>{
+    const eligible=testConditions(action.when,state.values),selected=index===first;
+    // Only the first matching branch is an executable forecast. Other branches
+    // show their nominal effects, never pretend to have executed.
+    const result=selected?advance(room,{...state,x:object.at[0]-1,y:object.at[1],won:false},{type:'interact',id}):null;
+    const changed=new Set([...Object.keys(action.set),...Object.keys(action.add),...(selected?room.timers:[])]);
+    const effects=[...changed].map(field=>({field,label:fieldLabel(room,field,locale),before:state.values[field],
+      ...(selected?{after:result.state.values[field]}:{}),set:action.set[field],add:action.add[field],max:room.fields[field].max}))
+      .filter(e=>!selected||e.before!==e.after);
+    return {index,eligible,selected,conditions:action.when.map(c=>conditionView(room,state,c,locale)),effects};
+  })};
+}
+
+export function hintFor(room,state,{locale='zh-CN',level=1,maxStates=16000}={}){
+  const en=english(locale),tier=Math.min(3,Math.max(1,level));
+  if(state.won)return {status:'won',text:en?'Choose one true fact for the next world.':'选择一句真实的事实，写给下一个世界。'};
+  const solution=findSolution(room,null,{initialState:state,maxStates,withRestore:room.technique==='greenhouse'});
+  if(solution.status==='budget')return {status:'budget',text:en?'Analysis reached its limit. Inspect the rules or undo your last experiment.':'分析达到上限。可以查看规则，或撤销上一次尝试。'};
+  if(solution.status==='unsolved')return {status:'unsolved',text:en?'No route from this state. Undo an experiment or restart this room.':'当前状态已没有通关路线。撤销上一次尝试，或重开本关。'};
+  const next=solution.actions[0],operation=solution.actions.find(a=>a.type==='interact'||a.type==='restore');
+  const missing=room.exit.when.filter(c=>!testConditions([c],state.values)).map(c=>conditionView(room,state,c,locale).text);
+  let answer=missing.length?(en?'The exit still needs: ':'出口还需要：')+missing.join(en?'; ':'；'):
+    (en?'The exit is open. Walk to it.':'出口已打开，走到出口即可。');
+  let target;
+  if(tier>=2&&operation?.type==='restore')answer=en?'A reset can preserve one true state while restoring the others. Compare water and power.':'重置可以留下一个真实状态，同时恢复其他状态。比较一下保留水与保留电的结果。';
+  else if(tier>=2&&operation){target=operation.id;const object=room.objects.find(o=>o.id===target);
+    answer=(en?'Investigate ':'下一步可以研究：')+text(room,object.label,locale,'Device '+(room.objects.indexOf(object)+1))+
+      (en?'. Check its requirements and the clock before moving.':'。移动前先看看条件和倒计时。');}
+  if(tier===3){
+    if(next?.type==='move')answer=en?'Move one tile '+(next.dx===1?'right':next.dx===-1?'left':next.dy===1?'down':'up')+'.':
+      '先向'+(next.dx===1?'右':next.dx===-1?'左':next.dy===1?'下':'上')+'移动一格。';
+    else if(next?.type==='interact')answer=(en?'Operate ':'操作')+text(room,room.objects.find(o=>o.id===next.id).label,locale,'the highlighted device')+'。'.replace('。',en?'.':'。');
+    else if(next?.type==='wait')answer=en?'Wait one turn.':'等待一回合。';
+    else if(next?.type==='restore')answer=en?'Keep the current water level and reset.':'保留当前水位后重置。';
+  }
+  return {status:'solved',level:tier,text:answer,...(target?{target}:{}),...(tier===3?{nextAction:next}:{})};
+}

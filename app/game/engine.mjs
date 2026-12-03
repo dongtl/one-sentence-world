@@ -3,6 +3,7 @@
 
 import { validateCarriedFact } from './schema.mjs';
 import { bindFact, assertInheritance, listMemoryFacts } from './facts.mjs';
+import {readState} from './state.mjs';
 
 const DIRECTIONS = [
   { type: 'move', dx: 0, dy: -1 },
@@ -125,9 +126,10 @@ export function restoreFact(room, state, candidate) {
   return makeState(room, fact);
 }
 
-export function findSolution(room, remembered, { maxStates = 16000, withRestore = false } = {}) {
+export function findSolution(room, remembered, { maxStates = 16000, withRestore = false, initialState } = {}) {
   const fieldIds = Object.keys(room.fields);
-  const initial = makeState(room, remembered);
+  const initial = initialState == null ? makeState(room, remembered) : readState(room,initialState);
+  if(!initial)throw new Error('Invalid search starting state');
   const hash = state => [state.x, state.y, ...fieldIds.map(id => state.values[id])].join(',');
   const seen = new Set([hash(initial)]);
   const records = [{ state: initial, from: -1, action: null }];

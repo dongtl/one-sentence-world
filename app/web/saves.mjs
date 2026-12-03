@@ -7,6 +7,7 @@ import { readState } from '../game/state.mjs';
 import { mergeAssetLibrary, validateAssetLibrary, validateCarriedFact, validateRoom } from '../game/schema.mjs';
 import { readResetRecord } from './presentation.mjs';
 import {readPuzzleHistory} from '../game/puzzle-quality.mjs';
+import {readUndo} from './undo.mjs';
 
 export const SAVE_KEY = 'one-sentence-world/run/1';
 export const BACKUP_KEY = 'one-sentence-world/backup/0.6';
@@ -51,7 +52,7 @@ function normalizeRun(data, greenhouse) {
   return {formatVersion: 2, seed: data.seed, index: data.index, room, current, startFact,
     entryPhrase: phrase(data.entryPhrase), latestPhrase: phrase(data.latestPhrase),
     recent: Array.isArray(data.recent) ? data.recent.filter(item => typeof item === 'string' && item.length < 5200).slice(-6) : [],
-    puzzleHistory:readPuzzleHistory(data.puzzleHistory),
+    puzzleHistory:readPuzzleHistory(data.puzzleHistory),undoHistory:readUndo(room,data.undoHistory,current),
     verification, assetLibrary: mergeAssetLibrary(library, room.assets),
     greenhouseExit: data.index === 1 ? readCheckpoint(greenhouse, data.greenhouseExit) : null,
     resetRecord: readResetRecord(room, data.resetRecord)};
