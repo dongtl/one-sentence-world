@@ -59,7 +59,10 @@ export function createSwarmService({ provider = null, maxJobs = 2, limits = {} }
       if (signal?.aborted) throw swarmError('CANCELLED', 499);
       if (activeJobs >= maxJobs) throw swarmError('SWARM_BUSY', 429);
       activeJobs++;
-      const scopedProvider = { mode: provider.mode, agentTurn: (input, abort) => gate.run(() => provider.agentTurn(input, abort), abort) };
+      const scopedProvider = { mode: provider.mode, admissionControlled: true, agentTurn: (input, abort, started) => gate.run(() => {
+        if (abort.aborted) throw aborted();
+        started(); return provider.agentTurn(input, abort);
+      }, abort) };
       try {
         const runtime = new SwarmRuntime({ controller, provider: scopedProvider, limits: budgets, onEvent: event => onEvent(publicSwarmEvent(event)) });
         const report = publicSwarmReport(await runtime.runDirective({ text, priority, signal }));

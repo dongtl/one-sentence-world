@@ -25,7 +25,7 @@
       <button type="button" id="rules-open" class="quiet" data-copy="rules">玩法与规则</button>
     </section>
     <section id="save-warning" class="notice warning" role="status" hidden>
-      <p id="save-message"></p><div class="inline-actions"><button id="save-export" type="button"></button><button id="save-recover" type="button" data-copy="recover"></button><button id="save-discard" type="button" data-copy="discard"></button></div>
+      <p id="save-message"></p><div class="inline-actions"><button id="save-export" type="button"></button><button id="save-shared-export" type="button" data-copy="sharedExport" hidden></button><button id="save-reload" type="button" data-copy="reloadSave" hidden></button><button id="save-recover" type="button" data-copy="recover"></button><button id="save-discard" type="button" data-copy="discard"></button></div>
     </section>
     <section class="resource-strip" aria-label="Resources / 资源"><div id="resources"></div><div id="round-state"></div></section>
     <div class="game-layout">
@@ -38,6 +38,7 @@
       <aside class="command-panel" aria-labelledby="command-title">
         <div class="section-heading"><h2 id="command-title" data-copy="commandTitle"></h2><span id="source-mode" class="source-mode" data-mode="checking"></span></div>
         <p id="model-notice" class="notice" hidden></p>
+        <button id="model-retry" type="button" class="quiet" data-copy="modelRetry" hidden></button>
         <details id="directive-editor" open>
           <summary data-copy="directiveLabel"></summary>
           <label for="swarm-directive" class="sr-only" data-copy="directiveLabel"></label><textarea id="swarm-directive" rows="3" maxlength="4000"></textarea>
@@ -46,8 +47,9 @@
         <label for="priority" data-copy="priority"></label>
         <select id="priority"><option value="bloom" data-copy="priorityBloom"></option><option value="backup-power" data-copy="backup-power"></option><option value="preserve-pump" data-copy="preserve-pump"></option></select>
         <p class="muted small" data-copy="priorityHelp"></p>
+        <p id="priority-state" class="warning small" role="status" hidden></p>
         <section id="swarm-progress" class="swarm-progress" aria-label="Swarm activity">
-          <div id="swarm-members" class="members"></div><p id="progress-summary" class="small muted"></p><p id="latest-event" class="small"></p>
+          <p id="last-source" class="small muted" hidden></p><div id="swarm-members" class="members"></div><p id="progress-summary" class="small muted"></p><p id="latest-event" class="small"></p>
         </section>
         <div id="phase-status" class="phase-status" role="status" aria-live="polite"></div>
         <div id="active-round" class="next-round" hidden></div>

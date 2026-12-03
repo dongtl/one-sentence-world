@@ -10,7 +10,7 @@ import { join, resolve, sep } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { createGameServer, loadOptionalEnvironment } from '../server.mjs';
 import { modelFromEnvironment } from '../app/server/provider.mjs';
-import { fixtureProvider } from './fixtures/swarm-provider.mjs';
+import { fixtureProvider, envelope, action } from './fixtures/swarm-provider.mjs';
 import { WorldController } from '../app/swarm/controller.mjs';
 import { serializeSwarmSave } from '../app/web/swarm-saves.mjs';
 
@@ -18,7 +18,11 @@ const live = process.argv.includes('--model');
 const replayPath = process.argv.includes('--replay') ? process.argv[process.argv.indexOf('--replay') + 1] : null;
 if (replayPath && live) throw new Error('Choose replay or a live check, not both.');
 if (live) loadOptionalEnvironment(process.env.OSW_MODEL_ENV_FILE);
-const provider = live ? modelFromEnvironment(process.env) : fixtureProvider({ repair: true, delay: 55 });
+const fixture = fixtureProvider({ repair: true, delay: 55 });
+const provider = live ? modelFromEnvironment(process.env) : { ...fixture, agentTurn(input, signal) {
+  if (input.agent.id === 'coordinator' && input.agent.attempt === 1) return envelope([action('<span data-untrusted-tool>example</span>')]);
+  return fixture.agentTurn(input, signal);
+} };
 if (live && !provider) throw new Error('Opt-in model check needs server-side model configuration.');
 const executable = [process.env.BROWSER_PATH, 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
   'C:/Program Files/Google/Chrome/Application/chrome.exe', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
@@ -127,12 +131,14 @@ try {
     await click('#manual-close'); assert.equal((await view()).world.turn, 0);
     for (const kept of ['water', 'pump']) {
       if ((await view()).world.status === 'won') { await click('#primary-action'); await click('#rechallenge-confirm'); }
+      await select('#priority', 'preserve-pump');
       await manual(['repair_pump']); if (kept === 'water') await manual(['fill']);
       await memory(kept);
       await command('Page.reload'); await ready();
       assert.equal((await view()).world[kept], kept === 'water' ? 3 : 1);
       await manual(kept === 'water' ? ['repair_lamp'] : ['repair_lamp', 'fill']); await manual(['grow']);
       assert.equal((await view()).world.status, 'won');
+      assert.match(await evaluate('document.querySelector("#world-outcome").innerText'), kept === 'water' ? /未达成/ : /已达成/, 'Manual victory must check the chosen preference');
     }
     evidence.checks.push('Both manual routes, atomic total costs, truthful reset, refresh, victory');
     await click('#primary-action'); await click('#rechallenge-confirm');
@@ -157,6 +163,13 @@ try {
     assert.equal(planned.phase, 'review', 'No reviewed, engine-checked proposal: ' + planned.job.status + '/' + planned.job.error);
     assert.equal(planned.job.report.mode, live ? 'model' : 'fixture');
     assert.equal(planned.world.turn, 0, 'AI planning is never physical construction');
+    if (!live) {
+      const previous = await evaluate('localStorage.getItem("one-sentence-world/swarm/1")');
+      await select('#priority', priority === 'backup-power' ? 'preserve-pump' : 'backup-power');
+      assert.equal((await view()).priority, priority); assert.equal(await evaluate('localStorage.getItem("one-sentence-world/swarm/1")'), previous);
+      assert.match(await evaluate('document.querySelector("#priority-state").innerText'), /未提交/);
+      await select('#priority', priority);
+    }
     await screenshot('plan-' + priority);
     await click('#primary-action');
     assert.equal(await evaluate('document.querySelector("#plan-dialog").open'), true);
@@ -192,7 +205,15 @@ try {
     await evaluate('document.querySelector("#audio-settings").open=true'); await click('#audio-mute-all');
     for (const channel of ['music', 'effects', 'narration']) assert.equal(await evaluate(`document.querySelector('#audio-${channel}').getAttribute('aria-pressed')`), 'false');
     await click('#log-open'); assert.equal(await evaluate('document.querySelector("#log-dialog").open'), true);
+    assert.equal(await evaluate('document.querySelectorAll("#log-dialog [data-untrusted-tool]").length'), 0, 'Model tool labels must render as inert text');
+    assert.match(await evaluate('document.querySelector("#log-dialog").innerText'), /4.*3/, 'A blocked simulation must explain actual needed and available material');
+    assert.equal(await evaluate('document.querySelectorAll("#log-dialog [data-handoff]").length>0'), true, 'Handoff relationships and material versions must be visible');
     assert.doesNotMatch(await evaluate('document.querySelector("#log-dialog").innerText'), /PRIVATE_BUILDER/); await click('#log-close');
+    const init = await command('Page.addScriptToEvaluateOnNewDocument', { source: 'const realFetch=fetch;let failStatus=true;globalThis.fetch=(url,...args)=>String(url)==="/api/swarm/status"&&failStatus?(failStatus=false,Promise.reject(new Error("owned restart"))):realFetch(url,...args);' });
+    await command('Page.reload'); await ready();
+    await poll(() => evaluate('document.querySelector("#source-mode").dataset.mode === "unavailable"'), 'A transient status error must not be reported as missing model configuration');
+    await click('#model-retry'); await poll(() => evaluate('document.querySelector("#source-mode").dataset.mode === "fixture"'), 'Status retry must reconnect without reload');
+    await command('Page.removeScriptToEvaluateOnNewDocument', { identifier: init.identifier });
     await evaluate('document.querySelector("#rules-open").focus()'); await click('#rules-open');
     await command('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27 });
     await command('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27 });
@@ -218,6 +239,15 @@ try {
     assert.equal(await evaluate('document.querySelector("#rechallenge-open")?.hidden'), false, 'Failed cycles must offer a baseline rechallenge');
     await click('#primary-action'); await click('[data-memory="pump"]'); await click('#memory-confirm');
     assert.equal((await view()).world.cycle, 2); assert.equal((await view()).world.pump, 1); assert.equal((await view()).world.turn, 0);
+    await click('#manual-open'); await click('[data-operation="wait"]');
+    await evaluate('localStorage.setItem("one-sentence-world/swarm/1",localStorage.getItem("one-sentence-world/swarm/1")+" ")');
+    await click('#manual-confirm');
+    assert.equal((await view()).save.status, 'conflict'); assert.equal((await view()).world.turn, 0);
+    assert.match(await evaluate('document.querySelector("#manual-preview").innerText'), /另一个|Another/i, 'Conflict must be visible inside an already-open confirmation');
+    await click('#manual-close');
+    await evaluate(`localStorage.setItem('one-sentence-world/swarm/1',${JSON.stringify(wonRaw)})`); await command('Page.reload'); await ready();
+    await poll(() => evaluate('document.querySelector("#source-mode").dataset.mode === "manual"'), 'Current offline status must not be masked by historical report provenance');
+    assert.match(await evaluate('document.querySelector("#last-source").innerText'), /fixture|样例/i);
     evidence.checks.push('Damaged bytes preserved, explicit backup recovery, no-model manual practice');
   }
   assert.deepEqual(errors, []);

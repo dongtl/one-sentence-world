@@ -22,10 +22,10 @@ function parseSave(raw) {
   if (!exactKeys(data, ['schema', 'controller', 'job']) || data.schema !== 1) throw new Error('invalid-swarm-save');
   return { controller: WorldController.restore(data.controller), job: publicSwarmJob(data.job) };
 }
-export function serializeSwarmSave(controller, job) {
+export function serializeSwarmSave(controller, job, { maxLength = Infinity } = {}) {
   const snapshot = WorldController.restore(controller).snapshot();
   const raw = JSON.stringify({ schema: 1, controller: snapshot, job: publicSwarmJob(job) });
-  if (raw.length > MAX_SAVE) throw new Error('swarm-save-too-large');
+  if (raw.length > maxLength) throw new Error('swarm-save-too-large');
   return raw;
 }
 export function readSwarmSave(storage) {
@@ -37,17 +37,18 @@ export function readSwarmSave(storage) {
   try { return { status: 'saved', raw, backup, ...parseSave(raw) }; }
   catch { return { status: 'corrupt', raw, backup }; }
 }
-export function writeSwarmSave(storage, controller, job) {
+export function writeSwarmSave(storage, controller, job, options = {}) {
   if (typeof storage?.getItem !== 'function' || typeof storage?.setItem !== 'function') return { ok: false, status: 'unavailable' };
   let raw;
-  try { raw = serializeSwarmSave(controller, job); } catch { return { ok: false, status: 'invalid' }; }
+  try { raw = serializeSwarmSave(controller, job, { maxLength: MAX_SAVE }); } catch { return { ok: false, status: 'invalid' }; }
   try {
     const previous = storage.getItem(SWARM_SAVE_KEY);
+    if (Object.hasOwn(options, 'expectedRaw') && previous !== options.expectedRaw) return { ok: false, status: 'conflict' };
     if (previous !== null) {
       let valid = false; try { parseSave(previous); valid = true; } catch {}
       if (valid) storage.setItem(SWARM_BACKUP_KEY, previous);
     }
     storage.setItem(SWARM_SAVE_KEY, raw);
-    return { ok: true, status: 'saved' };
+    return { ok: true, status: 'saved', raw };
   } catch (error) { return { ok: false, status: error.name === 'QuotaExceededError' ? 'quota' : 'unavailable' }; }
 }

@@ -164,7 +164,7 @@ export class SwarmRuntime {
   async #turn(job, agent) {
     agent.status = 'working';
     agent.attempt++;
-    job.calls++;
+    job.reservedCalls++;
     const version = agent.taskVersion;
     const includedMessages = agent.inbox.slice();
     const observation = this.#observation(job, agent);
@@ -174,11 +174,21 @@ export class SwarmRuntime {
       goal: { ...job.goal, text: job.text }, history: structuredClone(agent.history), observation,
       tools: structuredClone(TOOL_DEFINITIONS.filter(tool => agent.id === 'coordinator' || tool.name !== 'delegate')) };
     // Physical capacity is released only when the provider REALLY settles, even after cancellation.
-    const physical = Promise.resolve().then(() => this.#provider.agentTurn(input, job.abort.signal));
+    let admitted = false;
+    const started = () => {
+      if (admitted) return;
+      admitted = true; job.calls++; job.activeCalls++;
+      job.peakConcurrent = Math.max(job.peakConcurrent, job.activeCalls);
+      this.#event(job, 'model-start', { agentId: agent.id, attempt: agent.attempt, taskVersion: version, call: job.calls });
+    };
+    if (this.#provider.admissionControlled) this.#event(job, 'model-queued', { agentId: agent.id, attempt: agent.attempt, taskVersion: version });
+    const physical = Promise.resolve().then(() => {
+      if (job.abort.signal.aborted) throw new Error('cancelled');
+      if (!this.#provider.admissionControlled) started();
+      return this.#provider.agentTurn(input, job.abort.signal, started);
+    });
     this.#physical.add(physical);
-    job.peakConcurrent = Math.max(job.peakConcurrent, this.#physical.size);
-    physical.finally(() => { this.#physical.delete(physical); this.#wake(); }).catch(() => {});
-    this.#event(job, 'model-start', { agentId: agent.id, attempt: agent.attempt, taskVersion: version, call: job.calls });
+    physical.finally(() => { if (admitted) job.activeCalls--; this.#physical.delete(physical); this.#wake(); }).catch(() => {});
     try {
       const output = await abortable(physical, job.abort.signal);
       if (!this.#fresh(job)) return;
@@ -221,7 +231,7 @@ export class SwarmRuntime {
     } finally { this.#wake(); }
   }
   #newJob(text, goal, status = 'running') {
-    const job = { id: `swarm-${crypto.randomUUID()}`, text, goal, world: this.#controller.world, calls: 0, peakConcurrent: 0,
+    const job = { id: `swarm-${crypto.randomUUID()}`, text, goal, world: this.#controller.world, calls: 0, reservedCalls: 0, activeCalls: 0, peakConcurrent: 0,
       store: null, agents: new Map(), pending: new Map(), receipts: [], events: [], readyPlans: new Set(), completionFeedback: 0, status, abort: new AbortController() };
     job.store = new ArtifactStore(job.id);
     return job;
@@ -246,16 +256,16 @@ export class SwarmRuntime {
     try {
       while (this.#fresh(job)) {
         if (job.readyPlans.size) { job.status = 'ready'; break; }
-        if (job.calls >= this.#limits.maxCalls && !job.pending.size) { job.status = 'budget'; break; }
+        if (job.reservedCalls >= this.#limits.maxCalls && !job.pending.size) { job.status = 'budget'; break; }
         for (const agent of job.agents.values()) {
-          if (this.#physical.size >= this.#limits.maxConcurrent || job.calls >= this.#limits.maxCalls) break;
+          if (this.#physical.size >= this.#limits.maxConcurrent || job.reservedCalls >= this.#limits.maxCalls) break;
           if (agent.status !== 'runnable' || job.pending.has(agent.id)) continue;
           const running = this.#turn(job, agent).finally(() => { job.pending.delete(agent.id); this.#wake(); });
           job.pending.set(agent.id, running);
         }
         if (!job.pending.size && ![...job.agents.values()].some(agent => agent.status === 'runnable')) {
           const unreviewed = this.#controller.plans.filter(plan => plan.id.startsWith(`${job.id}:`) && plan.status === 'candidate');
-          if (unreviewed.length && job.completionFeedback++ < 2 && job.calls < this.#limits.maxCalls) {
+          if (unreviewed.length && job.completionFeedback++ < 2 && job.reservedCalls < this.#limits.maxCalls) {
             const coordinator = job.agents.get('coordinator');
             coordinator.results.push({ ok: false, code: 'independent-review-required', planIds: unreviewed.map(plan => plan.id),
               message: 'A proposed plan is not complete work: share the exact version and ask a different member to simulate and review. The engine will not invent a reviewer or claim success.' });
@@ -292,7 +302,7 @@ export class SwarmRuntime {
     return structuredClone({ schema: 1, mode: ['fixture', 'model'].includes(this.#provider.mode) ? this.#provider.mode : 'custom', jobId: job.id,
       status: job.status, goalVersion: job.goal.version, priority: job.goal.priority, worldId: job.world.id, worldRevision: job.world.revision,
       stale: world.id !== job.world.id || world.revision !== job.world.revision || this.#controller.goalVersion !== job.goal.version,
-      calls: job.calls, peakConcurrent: job.peakConcurrent, limits: this.#limits,
+      calls: job.calls, reservedCalls: job.reservedCalls, peakConcurrent: job.peakConcurrent, limits: this.#limits,
       agents: [...job.agents.values()].map(({ id, parent, taskVersion, attempt, status }) => ({ id, parent, taskVersion, attempt, status })),
       receipts: job.receipts, events: job.events, artifacts: job.store.metadata(world), experiments: job.store.experiments(), readyPlans: [...job.readyPlans],
       proposals: this.#controller.plans.filter(candidate => candidate.id.startsWith(`${job.id}:`)).map(candidate => ({ ...candidate })) });

@@ -1,10 +1,37 @@
-import { createWorld, readWorld, captureMemory, resetWorld, applyRound, exactKeys } from './world.mjs';
+import { createWorld, readWorld, captureMemory, resetWorld, applyRound, exactKeys, ACTIONS, MEMORY_FIELDS, BASE_VALUES } from './world.mjs';
 import { simulatePlan, dependenciesMatch, validatePlan } from './plans.mjs';
 
 export const PRIORITIES = Object.freeze(['bloom', 'backup-power', 'preserve-pump']);
 const identity = value => typeof value === 'string' && /^[\w:-]{1,100}$/.test(value);
 function proofKey(proof) { return JSON.stringify([proof.plan, proof.dependencies, proof.cost, proof.score]); }
 function fulfills(proof, priority) { return proof.score.won && (priority === 'bloom' || (priority === 'backup-power' ? proof.score.backupPower : proof.score.preservedPump)); }
+const worldId = value => typeof value === 'string' && value.length > 0 && value.length <= 100;
+const batch = value => Array.isArray(value) && value.length > 0 && value.length <= 2 && new Set(value).size === value.length
+  && value.every(id => typeof id === 'string' && Object.hasOwn(ACTIONS, id)) && !(value.includes('wait') && value.length > 1);
+const factShape = fact => exactKeys(fact, ['worldId', 'revision', 'field', 'value']) && worldId(fact.worldId)
+  && Number.isInteger(fact.revision) && fact.revision >= 0 && fact.revision <= 8 && MEMORY_FIELDS.includes(fact.field)
+  && Number.isInteger(fact.value) && (['water', 'power'].includes(fact.field) ? fact.value >= 0 && fact.value <= 3 : [0, 1].includes(fact.value));
+function validReceipt(receipt) {
+  if (!exactKeys(receipt, ['key', 'result']) || typeof receipt.key !== 'string') return false;
+  let pair; try { pair = JSON.parse(receipt.key); } catch { return false; }
+  if (!Array.isArray(pair) || pair.length !== 2) return false;
+  const [type, args] = pair, result = receipt.result;
+  if (result?.ok !== true) return false;
+  if (type === 'approve') return exactKeys(args, ['id', 'version']) && identity(args.id) && Number.isSafeInteger(args.version) && args.version > 0
+    && exactKeys(result, ['ok', 'planId', 'planVersion']) && result.planId === args.id && result.planVersion === args.version;
+  if (type === 'rechallenge') return args === null && exactKeys(result, ['ok']);
+  if (type === 'reset') return factShape(args) && exactKeys(result, ['ok', 'fact', 'advantage', 'continuingPlan']) && factShape(result.fact)
+    && Object.keys(args).every(key => result.fact[key] === args[key]) && result.advantage === (args.value !== BASE_VALUES[args.field]) && typeof result.continuingPlan === 'boolean';
+  if (type !== 'execute' && type !== 'manual') return false;
+  if (type === 'execute' ? args !== null : !exactKeys(args, ['operations', 'worldId', 'revision']) || !batch(args.operations) || !worldId(args.worldId) || !Number.isInteger(args.revision) || args.revision < 0 || args.revision >= 8) return false;
+  if (!exactKeys(result, ['ok', 'operations', 'cost', 'score'], type === 'execute' ? ['awaitingReset'] : []) || !batch(result.operations)
+    || (type === 'execute' && typeof result.awaitingReset !== 'boolean')
+    || (type === 'manual' && JSON.stringify(result.operations) !== JSON.stringify(args.operations))
+    || !exactKeys(result.cost, ['material', 'power']) || !exactKeys(result.score, ['won', 'backupPower', 'preservedPump'])
+    || Object.values(result.score).some(value => typeof value !== 'boolean')) return false;
+  return ['material', 'power'].every(field => Number.isInteger(result.cost[field]) && result.cost[field] >= 0 && result.cost[field] <= 3
+    && result.cost[field] === result.operations.reduce((sum, operation) => sum + (ACTIONS[operation].cost[field] ?? 0), 0));
+}
 function validDependencies(dependencies) {
   const allowed = ['turn', 'status', 'material', 'power', 'water', 'pump', 'lamp', 'bloom'];
   return exactKeys(dependencies, ['worldId', 'values']) && typeof dependencies.worldId === 'string' && dependencies.worldId.length > 0 && dependencies.worldId.length <= 100
@@ -172,20 +199,23 @@ export class WorldController {
         || !validatePlan(candidate.plan) || !validDependencies(candidate.dependencies)) throw new Error('invalid-world-snapshot');
       const reviewed = ['reviewed', 'approved', 'executed'].includes(candidate.status) || Object.hasOwn(candidate, 'reviewer') || Object.hasOwn(candidate, 'reviewedVersion');
       if (reviewed && (!identity(candidate.reviewer) || candidate.reviewer === candidate.owner || candidate.reviewedVersion !== candidate.version)) throw new Error('invalid-world-snapshot');
+      if (controller.#plans.has(id)) throw new Error('invalid-world-snapshot');
       controller.#plans.set(id, structuredClone(candidate));
     }
     for (const entry of data.receipts) {
-      if (!Array.isArray(entry) || entry.length !== 2 || !identity(entry[0]) || typeof entry[1]?.key !== 'string' || entry[1]?.result?.ok !== true) throw new Error('invalid-world-snapshot');
+      if (!Array.isArray(entry) || entry.length !== 2 || !identity(entry[0]) || controller.#receipts.has(entry[0]) || !validReceipt(entry[1])) throw new Error('invalid-world-snapshot');
       controller.#receipts.set(entry[0], structuredClone(entry[1]));
     }
     if (data.active !== null) {
       const active = data.active;
+      if (!exactKeys(active, ['id', 'version', 'phase', 'index', 'worldId', 'revision'])) throw new Error('invalid-world-snapshot');
       const candidate = controller.#plans.get(active.id);
       if (!candidate || candidate.status !== 'approved' || candidate.version !== active.version || candidate.goalVersion !== data.goalVersion
         || active.worldId !== data.world.id || active.revision !== data.world.revision || !['before-reset', 'reset', 'after-reset'].includes(active.phase)
         || !Number.isInteger(active.index) || active.index < 0) throw new Error('invalid-world-snapshot');
       const steps = active.phase === 'after-reset' ? candidate.plan.afterReset : candidate.plan.steps;
-      if (!steps || active.index > steps.length || (active.phase === 'reset' && (!candidate.plan.memory || active.index !== steps.length))) throw new Error('invalid-world-snapshot');
+      if (!steps || active.index > steps.length || (active.phase !== 'reset' && active.index >= steps.length)
+        || (active.phase === 'reset' && (!candidate.plan.memory || active.index !== steps.length))) throw new Error('invalid-world-snapshot');
       const remainder = active.phase === 'reset'
         ? { steps: [], memory: candidate.plan.memory, afterReset: candidate.plan.afterReset }
         : active.phase === 'after-reset' ? { steps: steps.slice(active.index) }
