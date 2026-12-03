@@ -115,6 +115,15 @@ export class WorldController {
       return { ...result, awaitingReset: active.phase === 'reset' };
     });
   }
+  manualRound(operations, { commandId, worldId, revision } = {}) {
+    return this.#command('manual', commandId, { operations, worldId, revision }, () => {
+      const result = applyRound(this.#world, operations, { worldId, revision });
+      if (!result.ok) return result;
+      this.cancel();
+      this.#world = result.world;
+      return result;
+    });
+  }
   reset(fact, { commandId } = {}) {
     return this.#command('reset', commandId, fact, () => {
       const result = resetWorld(this.#world, fact);
@@ -156,7 +165,8 @@ export class WorldController {
     for (const entry of data.plans) {
       if (!Array.isArray(entry) || entry.length !== 2) throw new Error('invalid-world-snapshot');
       const [id, candidate] = entry;
-      if (!identity(id) || candidate?.id !== id || !identity(candidate.owner) || !Number.isSafeInteger(candidate.version) || candidate.version < 1
+      if (!exactKeys(candidate, ['id', 'owner', 'goalVersion', 'version', 'plan', 'dependencies', 'status'], ['reviewer', 'reviewedVersion'])
+        || !identity(id) || candidate?.id !== id || !identity(candidate.owner) || !Number.isSafeInteger(candidate.version) || candidate.version < 1
         || !Number.isSafeInteger(candidate.goalVersion) || candidate.goalVersion < 0 || candidate.goalVersion > data.goalVersion
         || !['candidate', 'reviewed', 'approved', 'executed', 'cancelled'].includes(candidate.status)
         || !validatePlan(candidate.plan) || !validDependencies(candidate.dependencies)) throw new Error('invalid-world-snapshot');

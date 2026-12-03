@@ -3,6 +3,18 @@ export const MAX_ROUNDS = 8;
 export const MEMORY_FIELDS = Object.freeze(['water', 'power', 'pump', 'lamp', 'bloom']);
 export const BASE_VALUES = Object.freeze({ material: 3, power: 3, water: 0, pump: 0, lamp: 0, bloom: 0 });
 const fields = Object.keys(BASE_VALUES);
+let fallbackId = 0;
+export function createWorldId(source = globalThis.crypto) {
+  if (typeof source?.randomUUID === 'function') return source.randomUUID();
+  if (typeof source?.getRandomValues === 'function') {
+    const bytes = source.getRandomValues(new Uint8Array(16));
+    bytes[6] = (bytes[6] & 15) | 64; bytes[8] = (bytes[8] & 63) | 128;
+    const hex = [...bytes].map(value => value.toString(16).padStart(2, '0')).join('');
+    return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-');
+  }
+  // Instance/version identity, never an authentication token. Last-resort old-browser fallback.
+  return `world-${Date.now().toString(36)}-${++fallbackId}-${Math.random().toString(36).slice(2, 12)}`;
+}
 const rules = {
   repair_pump: { title: { zh: '修水泵', en: 'Repair pump' }, cost: { material: 2 }, require: [['pump', '=', 0]], set: { pump: 1 } },
   repair_lamp: { title: { zh: '修育苗灯', en: 'Repair grow lamp' }, cost: { material: 2 }, require: [['lamp', '=', 0]], set: { lamp: 1 } },
@@ -21,7 +33,7 @@ export function exactKeys(object, required, optional = []) {
     && required.every(key => Object.hasOwn(object, key))
     && Object.keys(object).every(key => required.includes(key) || optional.includes(key));
 }
-export function createWorld({ id = crypto.randomUUID() } = {}) {
+export function createWorld({ id = createWorldId() } = {}) {
   return readWorld({ schema: 1, mission: 'greenhouse', id, cycle: 1, revision: 0, turn: 0, status: 'active', ...BASE_VALUES });
 }
 export function readWorld(data) {
@@ -79,7 +91,7 @@ export function captureMemory(input, field) {
   if (!MEMORY_FIELDS.includes(field)) throw new Error('memory-field');
   return { worldId: world.id, revision: world.revision, field, value: world[field] };
 }
-export function resetWorld(input, fact, { id = crypto.randomUUID() } = {}) {
+export function resetWorld(input, fact, { id = createWorldId() } = {}) {
   const world = readWorld(input);
   if (world.status === 'won') return failure(world, 'world-won');
   if (!exactKeys(fact, ['worldId', 'revision', 'field', 'value']) || !MEMORY_FIELDS.includes(fact.field)) return failure(world, 'invalid-memory');

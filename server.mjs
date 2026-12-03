@@ -17,6 +17,7 @@ import { modelFromEnvironment } from './app/server/provider.mjs';
 import {normalizeDirector} from './app/game/director.mjs';
 import { readPuzzleHistory } from './app/game/puzzle-quality.mjs';
 import { createGenerationLogger } from './app/server/generation-log.mjs';
+import { createSwarmService, validateSwarmBody } from './app/server/swarm-service.mjs';
 
 const LIMIT = 64000;
 
@@ -108,11 +109,16 @@ function memoryRequest(input) {
 
 const contentType = new Map([
   ['.html', 'text/html; charset=utf-8'], ['.css', 'text/css; charset=utf-8'],
-  ['.mjs', 'text/javascript; charset=utf-8'], ['LICENSE', 'text/plain; charset=utf-8']
+  ['.mjs', 'text/javascript; charset=utf-8'], ['LICENSE', 'text/plain; charset=utf-8'],
+  ['.svg', 'image/svg+xml']
 ]);
 
 function publicFile(path) {
   if (path === '/') return './index.html';
+  if (path === '/swarm' || path === '/swarm/') return './swarm.html';
+  if (path === '/swarm.css') return './swarm.css';
+  if (path === '/app/web/swarm-art/greenhouse.svg') return '.' + path;
+  if (/^\/app\/swarm\/(?:world|plans|controller|public)\.mjs$/.test(path)) return '.' + path;
   if (path === '/style.css') return './style.css';
   if (path === '/LICENSE') return './LICENSE';
   if (/^\/app\/(?:web|game)\/[a-z][a-z0-9-]*\.mjs$/.test(path)) return '.' + path;
@@ -143,6 +149,7 @@ async function streamLevel(response, generate) {
 }
 
 export function createGameServer({ provider = null, generationLogger = null } = {}) {
+  const swarmService = createSwarmService({ provider });
   let pendingModelRequests = 0;
 
   async function modelSlot(operation) {
@@ -157,6 +164,29 @@ export function createGameServer({ provider = null, generationLogger = null } = 
 
   const server = createServer(async (request, response) => {
     const path = (request.url ?? '').split('?')[0];
+    if (['GET', 'HEAD'].includes(request.method) && path === '/api/swarm/status') return reply(response, 200, swarmService.status());
+    if (request.method === 'POST' && path === '/api/swarm') {
+      let streaming = false;
+      const connection = new AbortController();
+      response.once('close', () => { if (!response.writableEnded) connection.abort(); });
+      const send = message => {
+        if (response.destroyed) return;
+        if (!streaming) { response.writeHead(200, { 'content-type': 'application/x-ndjson; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'x-accel-buffering': 'no' }); response.flushHeaders(); streaming = true; }
+        response.write(JSON.stringify(message) + '\n');
+      };
+      try {
+        const input = validateSwarmBody(await jsonFrom(request));
+        const result = await swarmService.plan({ ...input, signal: connection.signal, onEvent: event => send({ type: 'progress', event }) });
+        send({ type: 'result', ...result });
+      } catch (error) {
+        const code = ['INVALID_INPUT', 'INVALID_SNAPSHOT', 'MODEL_UNAVAILABLE', 'SWARM_BUSY', 'WORLD_CLOSED', 'CANCELLED'].includes(error.code) ? error.code : 'INVALID_INPUT';
+        if (!response.destroyed) {
+          if (streaming) send({ type: 'error', code });
+          else return reply(response, error.status ?? 400, { code, error: code });
+        }
+      } finally { if (streaming && !response.destroyed) response.end(); }
+      return;
+    }
     if ((request.method === 'GET' || request.method === 'HEAD') && path === '/api/health') {
       return reply(response, 200, { ok: true, mode: provider ? 'model' : 'offline', qualityVersion: 1 });
     }
