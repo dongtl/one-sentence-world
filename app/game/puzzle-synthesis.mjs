@@ -3,11 +3,13 @@
 // A finite grammar of resource transformations and dependencies; never an authored solution list.
 import {validateCarriedFact} from './schema.mjs';
 import {puzzleTarget} from './puzzle-quality.mjs';
+import {synthesizeRoutingPuzzle} from './puzzle-routing.mjs';
 
 function randomFor(seed,index,attempt){let state=(seed^Math.imul(index,2654435761)^Math.imul(attempt+1,2246822519))>>>0;
   return maximum=>{state^=state<<13;state^=state>>>17;state^=state<<5;return (state>>>0)%maximum;};}
 
 export function synthesizePuzzle({index,seed,remembered,history=[],target=puzzleTarget({index,seed,history}),attempt=0}) {
+  if(target.tags.includes('routing')&&attempt%2===0)return synthesizeRoutingPuzzle({index,seed,remembered,target,attempt});
   const fact=validateCarriedFact(remembered),random=randomFor(seed,index,attempt);
   const routing=target.tags.includes('routing'),timed=target.tags.includes('timed'),ordered=target.tags.includes('ordering');
   const emptyCarry=fact.definition.type==='resource'&&fact.value===0;
@@ -31,6 +33,9 @@ export function synthesizePuzzle({index,seed,remembered,history=[],target=puzzle
   const fields={collected:{start:0,max:1},processed:{start:0,max:1},complete:{start:0,max:1}};
   if(routing)fields.route={start:0,max:1};
   if(timed)fields.window={start:0,max:window};
+  const fieldLabels={collected:['采集完成','Collection complete'],processed:['处理完成','Processing complete'],
+    complete:['目标就绪','Objective ready'],route:['当前线路档位','Line mode'],window:['操作窗口倒计时','Operation window']};
+  for(const [id,field] of Object.entries(fields))field.label={zh:fieldLabels[id][0],en:fieldLabels[id][1]};
   const action=(when,set,add,text,en)=>({when,set,add,text:{zh:text,en}});
   const modeCondition=mode=>routing?[['route','=',mode]]:[];
   const sourceWhen=[['memory','=',fact.value],['collected','=',0],[inputResource,'>=',sourceCost],...modeCondition(sourceMode)];

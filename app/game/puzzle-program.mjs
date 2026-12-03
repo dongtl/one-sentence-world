@@ -50,7 +50,8 @@ export function compilePuzzle(input,{index,seed,remembered,library={}}) {
   for(const [alias,definition] of Object.entries(input.fields)){
     requireValue(!['water','power','memory'].includes(alias),'Remove fields.'+alias+': this reserved alias is already supplied by the compiler. Use it in conditions, do not redeclare it.');
     requireValue(validId(alias)&&record(definition),'Invalid field alias '+alias+': use 1–24 letters/digits/underscores starting with a letter and a {start,max} definition.');
-    const id=allocate('s_'+namespace+'_'+aliases.size.toString(36));aliases.set(alias,id);fields[id]=structuredClone(definition);
+    const id=allocate('s_'+namespace+'_'+aliases.size.toString(36));aliases.set(alias,id);
+    fields[id]={start:definition.start,max:definition.max,...(definition.label!=null?{label:pair(definition.label,40,120)}:{})};
   }
   requireValue(Object.keys(fields).length<=9,'程序字段超过引擎上限');
   const resolve=alias=>{requireValue(aliases.has(alias),'Unknown field '+String(alias)+'. Available aliases: '+[...aliases.keys()].join(', '));return aliases.get(alias);};
@@ -88,9 +89,14 @@ export function compilePuzzle(input,{index,seed,remembered,library={}}) {
       issues.push(device.key+' action '+(i+1)+': no effects. Remove this failure/no-op action.');
   }
   const outgoingDevice=input.devices.find(device=>device.key===outgoing.device);
-  if(Array.isArray(outgoingDevice.actions)&&!outgoingDevice.actions.some(action=>
-    Object.hasOwn(action.set??{},outgoing.field)||Number(action.add?.[outgoing.field]??0)!==0))
-    issues.push(outgoing.device+': a successful action must change outgoing field '+outgoing.field+'; declare it in set/add and require it at exit.');
+  if(Array.isArray(outgoingDevice.actions)&&!outgoingDevice.actions.some(action=>[0,1].some(before=>{
+    const conditions=(action.when??[]).map(c=>record(c)?[c.field,c.op,c.value]:c);
+    if(conditions.some(c=>c?.[0]===outgoing.field&&(c[1]==='='?before!==c[2]:c[1]==='>='?before<c[2]:before>c[2])))return false;
+    const after=Math.max(0,Math.min(1,(action.set?.[outgoing.field]??before)+(action.add?.[outgoing.field]??0)));
+    return before!==after;
+  })))
+    issues.push(outgoing.device+': a successful action must actually change outgoing field '+outgoing.field+
+      '. Its own guard currently prevents a change. Move the final progress effect onto this device and require the changed fact at exit.');
   requireValue(!issues.length,issues.join(' '));
   requireValue(input.timers==null||(Array.isArray(input.timers)&&input.timers.every(value=>typeof value==='string')),
     'timers must contain names only, e.g. ["clock"]. Declare clock:{start:0,max:12} in fields, not an object in timers.');

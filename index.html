@@ -57,9 +57,14 @@
       <p id="inherited" class="inherited" hidden></p>
       <p id="carry-explanation" class="carry-explanation" hidden></p>
       <p id="generation-source" class="muted"></p>
+      <p id="director-fulfilled" class="director-fulfilled" hidden></p>
       <button id="export-diagnostics" class="text-button" type="button" data-i18n="导出本关诊断">导出本关诊断</button>
       <p id="translation-status" class="translation-status" role="status" hidden></p>
       <button id="translation-retry" class="text-button" type="button" data-i18n="重试翻译" hidden>重试翻译</button>
+    </section>
+    <section id="generation-banner" class="generation-banner" role="status" hidden>
+      <div><strong data-i18n="正在构建下一个世界">正在构建下一个世界</strong><p id="generation-live"></p><small id="generation-elapsed"></small></div>
+      <button id="generation-cancel" class="quiet" type="button" data-i18n="取消并留在本关">取消并留在本关</button>
     </section>
     <section id="save-warning" class="save-warning" role="status" hidden>
       <p id="save-warning-message"></p>
@@ -81,6 +86,7 @@
           <h2 id="mission-title" data-i18n="本关目标">本关目标</h2>
           <p id="mission-description" class="muted"></p>
         </div>
+        <ul id="goal-conditions" class="goal-conditions" aria-label="出口条件" data-i18n-aria="出口条件" hidden></ul>
         <button id="mission-action" class="primary" type="button" hidden></button>
         <div class="mission-meters" aria-label="房间状态" data-i18n-aria="房间状态">
           <div id="water-meter" class="meter water" role="meter" aria-label="水箱储量" data-i18n-aria="水箱储量" aria-valuemin="0" aria-valuemax="3" aria-valuenow="0">
@@ -109,6 +115,7 @@
             <span id="exit-status" class="exit-status" data-i18n="出口锁定">出口锁定</span>
           </div>
         </div>
+        <div id="live-state" class="live-state" aria-label="装置与倒计时" data-i18n-aria="装置与倒计时" hidden></div>
         <div id="board-wrap" class="board-wrap">
           <canvas id="board" tabindex="0" aria-label="房间地图。用方向键移动，用 E 操作相邻设备。" data-i18n-aria="房间地图。用方向键移动，用 E 操作相邻设备。"></canvas>
           <div id="map-markers" class="map-markers" role="group" aria-label="地图设备" data-i18n-aria="地图设备"></div>
@@ -116,6 +123,8 @@
         </div>
         <div class="board-controls">
           <button id="wait-turn" class="quiet" type="button" data-i18n="等待一回合">等待一回合</button>
+          <button id="undo-turn" class="quiet" type="button" data-i18n="撤销上一步" disabled>撤销上一步</button>
+          <button id="request-hint" class="quiet" type="button" data-i18n="给我一点提示">给我一点提示</button>
           <p class="map-intention" data-i18n="点设备查看 · 点地砖移动">点设备查看 · 点地砖移动</p>
           <p class="key-hints"><kbd>WASD</kbd><span data-i18n="或方向键移动">或方向键移动</span><kbd>E</kbd><span data-i18n="操作">操作</span></p>
           <div class="touch-controls" aria-label="逐格移动" data-i18n-aria="逐格移动">
@@ -125,16 +134,7 @@
             <button class="quiet" type="button" data-dx="1" data-dy="0" aria-label="向右走" data-i18n-aria="向右走">→</button>
           </div>
         </div>
-        <section id="inspector" class="inspector" aria-labelledby="inspection-name">
-          <div class="inspection-copy" aria-live="polite">
-            <div class="inspection-heading">
-              <h3 id="inspection-name" data-i18n="设备详情">设备详情</h3>
-              <span id="inspection-status" class="inspection-status" hidden></span>
-            </div>
-            <p id="inspection-description" class="muted" data-i18n="选择地图上的设备，查看它的用途和操作条件。">选择地图上的设备，查看它的用途和操作条件。</p>
-          </div>
-          <button id="inspection-action" class="quiet" type="button" hidden></button>
-        </section>
+        <p id="hint-text" class="hint-text" role="status" hidden></p>
         <div class="board-footer">
           <p id="game-note" class="game-note" role="status"></p>
           <div class="board-options">
@@ -144,12 +144,38 @@
         </div>
         <p id="branch-return-hint" class="branch-return-hint" hidden data-i18n="想比较另一种选择？点「回温室换一句」，回到同一个出口重新选择。">想比较另一种选择？点「回温室换一句」，回到同一个出口重新选择。</p>
       </section>
+        <section id="inspector" class="panel inspector" aria-labelledby="inspection-name">
+          <div class="inspection-copy" aria-live="polite">
+            <div class="inspection-heading">
+              <h3 id="inspection-name" data-i18n="设备详情">设备详情</h3>
+              <span id="inspection-status" class="inspection-status" hidden></span>
+            </div>
+            <p id="inspection-description" class="muted" data-i18n="选择地图上的设备，查看它的用途和操作条件。">选择地图上的设备，查看它的用途和操作条件。</p>
+          </div>
+          <button id="inspection-action" class="quiet" type="button" hidden></button>
+          <p id="operation-forecast" class="operation-forecast" hidden></p>
+          <details id="device-rules" hidden><summary id="device-rules-title" data-i18n="真实规则">真实规则</summary><div id="rule-branches"></div></details>
+        </section>
 
       <aside class="sidebar" aria-label="存档和说明" data-i18n-aria="存档和说明">
         <details id="memory-panel" class="panel memory-panel">
           <summary id="memory-title" data-i18n="保留一句话">保留一句话</summary>
           <p id="memory-description" class="muted" data-i18n="重置前写一句已经成立的话。只保留这一项，其他状态回到关卡起点。">重置前写一句已经成立的话。只保留这一项，其他状态回到关卡起点。</p>
           <p id="autosave-status" class="autosave-status"></p>
+          <section id="director-panel" class="director-panel" hidden>
+            <h3 data-i18n="给 AI 导演出题">给 AI 导演出题</h3>
+            <p class="muted" data-i18n="你选挑战，AI 围绕保留的事实设计真实规则。">你选挑战，AI 围绕保留的事实设计真实规则。</p>
+            <label for="director-mode" data-i18n="下一关想怎么玩">下一关想怎么玩</label>
+            <select id="director-mode">
+              <option value="auto" data-i18n="AI 自由设计">AI 自由设计</option>
+              <option value="exchange" data-i18n="资源博弈">资源博弈</option>
+              <option value="routing" data-i18n="双路换向">双路换向</option>
+              <option value="timed" data-i18n="回合竞速">回合竞速</option>
+            </select>
+            <label for="director-inspiration" data-i18n="给下一关的灵感（可选）">给下一关的灵感（可选）</label>
+            <textarea id="director-inspiration" rows="2" maxlength="160" aria-describedby="director-note"></textarea>
+            <p id="director-note" class="muted" data-i18n="挑战类型会经过验关；灵感由 AI 参考创作，内置接手时只兑现类型。">挑战类型会经过验关；灵感由 AI 参考创作，内置接手时只兑现类型。</p>
+          </section>
           <form id="memory-form">
             <div id="memory-choices" class="suggestions" aria-label="选择当前事实" data-i18n-aria="选择当前事实">
             </div>
@@ -189,6 +215,7 @@
       <p id="preview-phrase" class="preview-phrase"></p>
       <p id="preview-source" class="muted"></p>
       <p id="preview-identity" class="muted" hidden></p>
+      <p id="director-preview" class="director-preview" hidden></p>
       <section id="preview-comparison" class="preview-comparison" aria-labelledby="preview-comparison-title" hidden>
         <h3 id="preview-comparison-title" data-i18n="比较两种选择">比较两种选择</h3>
         <p class="muted" data-i18n="预览不会改变世界，确认后才会重置。">预览不会改变世界，确认后才会重置。</p>

@@ -25,7 +25,7 @@ const condition=value=>Array.isArray(value)?[text(36)(value[0]),text(2)(value[1]
 const conditions=array(condition,16);
 const action=shape({when:conditions,set:values,add:values,text:pair});
 export const projectProgram=shape({programVersion:integer,title:pair,intro:pair,challenge:pair,
-  resources:shape({water:integer,power:integer}),fields:dictionary(shape({start:integer,max:integer})),
+  resources:shape({water:integer,power:integer}),fields:dictionary(shape({start:integer,max:integer,label:pair})),
   devices:array(shape({key:text(36),kind:text(36),label:pair,hint:pair,stateField:text(36),at:position,actions:array(action,4)}),6),
   exit:conditions,outgoing:shape({device:text(36),field:text(36),property:text(36),label:pair,
     statements:shape({zh:array(text(120),2),en:array(text(240),2)})}),timers:array(text(36),2),layout:text(12)});

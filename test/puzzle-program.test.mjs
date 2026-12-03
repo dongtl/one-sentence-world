@@ -123,3 +123,10 @@ test('超长同名中文事实使用明确数值句，不截出可能丢失否�
   const plan=compiler.compilePuzzle(input,ctx),definition=plan.room.memoryFacts.find(d=>d.type==='boolean'&&d.id!==ctx.remembered.definition.id);
   assert.match(definition.statements[0],/ = 0$/);assert(definition.statements[0].length<=120);
 });
+
+test('outgoing action cannot claim to change a fact whose own guard already fixes the same value',()=>{
+  const program=choiceProgram();const outgoing=program.devices.find(d=>d.key==='output');
+  outgoing.actions=[{when:[['ready','=',1]],set:{ready:1},add:{},text:{zh:'没有变化',en:'Unchanged.'}}];
+  program.devices.find(d=>d.key==='workshop').actions[0].set.ready=1;
+  assert.throws(()=>compiler.compilePuzzle(program,context()),/actually change.*ready/i);
+});

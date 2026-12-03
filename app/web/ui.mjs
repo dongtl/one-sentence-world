@@ -6,7 +6,7 @@ import { generateRoom } from '../game/harness.mjs';
 import { readRoomMemory } from '../game/memory.mjs';
 import { assertInheritance, captureFact, factSentence, listMemoryFacts, normalizeMemoryDefinitions } from '../game/facts.mjs';
 import { LANGUAGE_KEY, languageFor, memorySentence, missingEnglish, translate } from '../game/i18n.mjs';
-import { greenhouse, openingBranch, ROOM_NAMES } from '../game/rooms.mjs';
+import { greenhouse, ROOM_NAMES } from '../game/rooms.mjs';
 import { factLabel, validateCarriedFact, validateRoom } from '../game/schema.mjs';
 import { EXIT_MARKER, factImpactText, inspectMarker, missionFor, previewFactChange, readResetRecord, resetConsequence } from './presentation.mjs';
 import { paintBoard } from './visuals.mjs';
@@ -14,6 +14,10 @@ import { advanceRun } from './progression.mjs';
 import { BACKUP_KEY, SAVE_KEY, loadSavedRun, persistSavedRun } from './saves.mjs';
 import { attachAudioControls } from './audio-ui.mjs';
 import {buildRunDiagnostic} from './diagnostics.mjs';
+import {renderAssistance} from './assistance-ui.mjs';
+import {hintFor} from '../game/assistance.mjs';
+import {normalizeDirector,directorLabel} from '../game/director.mjs';
+import {rememberCommand,undoCommand} from './undo.mjs';
 
 const element = id => document.getElementById(id);
 const canvas = element('board');
@@ -45,7 +49,7 @@ const walkSteps = [arrows.arrowup, arrows.arrowdown, arrows.arrowleft, arrows.ar
 function freshRun() {
   return { formatVersion: 2, index: 0, seed: crypto.getRandomValues(new Uint32Array(1))[0], room: greenhouse,
     current: makeState(greenhouse), startFact: null, entryPhrase: '', latestPhrase: '',
-    recent: [], puzzleHistory:[],verification: null, assetLibrary: {}, greenhouseExit: null, resetRecord: null };
+    recent: [], puzzleHistory:[],undoHistory:[],verification: null, assetLibrary: {}, greenhouseExit: null, resetRecord: null };
 }
 
 const browserStorage = {getItem: key => localStorage.getItem(key),setItem: (key,value) => localStorage.setItem(key,value)};
@@ -68,6 +72,9 @@ let inspectionAction;
 let errorMessage = '';
 let translationTask;
 let refreshGenerationProgress = () => {};
+let generationController;
+let hintLevel=0;
+function clearHint(){hintLevel=0;element('hint-text').hidden=true;setText(element('request-hint'),'给我一点提示');}
 
 memoryPanel.open = run.index > 0 || run.current.won;
 element('reset-result').open = Boolean(run.resetRecord);
@@ -511,6 +518,11 @@ function render() {
   renderMission(mission);
   renderResetResult();
   renderInspector(inspectMarker(room, current, inspectionId));
+  renderAssistance({run,locale:language,selected:inspectionId,busy});
+  if(room.technique==='generated'&&!open&&!current.won){
+    setText(element('mission-title'),'完成这项挑战');
+    setText(element('mission-description'),'下方是出口真正需要的状态。查看设备的条件和后果，再决定操作顺序。');
+  }
   renderMarkers(room, current, mission.target, inspectionId);
   setText(element('generation-mode'), stateOfModel === 'model' ? '模型可用' : '内置生成');
   if (errorMessage) setText(memoryError, errorMessage);
@@ -523,8 +535,9 @@ function memoryText(field) {
 }
 
 function offeredBranch(fact) {
-  const field = fact.definition?.field ?? fact.field;
-  return run.current.won && ['water','power'].includes(field) ? openingBranch(run.index + 1, {field,value:fact.value}) : null;
+  // Every transition from this UI requests the free-program protocol. A carried
+  // resource must not advertise the legacy fixed bridge/circuit schedule.
+  return null;
 }
 
 function renderMemoryChoices() {
@@ -583,7 +596,7 @@ function act(action) {
   const result = advance(run.room, run.current, action);
   run.current = result.state;
   note = result.note;
-  if (result.changed) persist();
+  if (result.changed){rememberCommand(run,before);clearHint();persist();}
   audio.feedback(run.room, before, action, result);
   render();
   if (run.current.won) missionButton.focus();
@@ -636,6 +649,7 @@ function walkTo(at, adjacent = false) {
     render();
     return;
   }
+  const beforeWalk=run.current;
   note = adjacent ? '已到设备旁。' : '';
   let lastTransition;
   for (const action of path) {
@@ -645,7 +659,7 @@ function walkTo(at, adjacent = false) {
     lastTransition = {before, action, result};
     if (result.note) note = result.note;
   }
-  if (path.length) persist();
+  if (path.length){rememberCommand(run,beforeWalk);clearHint();persist();}
   if (lastTransition) audio.feedback(run.room, lastTransition.before, lastTransition.action, lastTransition.result);
   render();
   if (run.current.won) missionButton.focus();
@@ -683,11 +697,11 @@ function performAction(action) {
   }
 }
 
-async function post(path, body, onProgress) {
+async function post(path, body, onProgress, signal) {
   const response = await fetch(path, {
     method: 'POST', headers: { 'Content-Type': 'application/json',
       Accept: onProgress ? 'application/x-ndjson' : 'application/json' },
-    body: JSON.stringify(body), signal: AbortSignal.timeout(66000)
+    body: JSON.stringify(body), signal: signal?AbortSignal.any([signal,AbortSignal.timeout(66000)]):AbortSignal.timeout(66000)
   });
   if (response.ok && onProgress && response.headers.get('content-type')?.includes('application/x-ndjson')) {
     return readLevelStream(response.body, onProgress);
@@ -764,6 +778,9 @@ function revealPreview(record) {
   setText(element('preview-identity'), fact.subject ? '同一个对象及其外观进入下一关，只继承所选状态。' :
     '只继承这一个资源值，其他状态由新房间设定。');
   element('preview-identity').hidden = !won;
+  element('director-preview').hidden=!won;
+  if(won)element('director-preview').textContent=(language==='en'?'Next challenge: ':'下一关挑战：')+
+    directorLabel(record.director?.mode??'auto',language)+(record.director?.inspiration?(language==='en'?' · Creative inspiration attached.':' · 已附上你的灵感。'):'');
   element('preview-carry').hidden = !won;
   element('preview-reset').hidden = won;
   setText(element('preview-confirm'), branch ? '带这句去' + branch.label : won ? '确认并进入下一关' :
@@ -780,7 +797,13 @@ function revealPreview(record) {
 }
 
 async function nextStage(record) {
-  const request = {protocolVersion:2,qualityVersion:1,index: run.index + 1, seed: run.seed, remembered: record.fact,phrase:record.phrase};
+  const request = {protocolVersion:2,qualityVersion:1,index: run.index + 1, seed: run.seed, remembered: record.fact,phrase:record.phrase,
+    director:normalizeDirector(record.director)};
+  const controller=new AbortController();generationController=controller;
+  const started=performance.now();element('generation-banner').hidden=false;
+  element('generation-banner').scrollIntoView({block:'nearest'});
+  const elapsed=()=>{element('generation-elapsed').textContent=(language==='en'?'Elapsed ':'已等待 ')+Math.floor((performance.now()-started)/1000)+(language==='en'?'s · Your current room is preserved.':' 秒 · 本关进度仍保留。')};
+  elapsed();const timer=setInterval(elapsed,1000);
   let verified;
   const liveEvents = [];
   const active = new Map();
@@ -791,6 +814,7 @@ async function nextStage(record) {
     const running = [...active.values()].map(event => translated(stageLabel(event))).join(language === 'en' ? ', ' : '、');
     const detail = language==='en'&&lastEvent?(lastEvent.detailEn??generationText(lastEvent.detail,'Preparing the next challenge.')):lastEvent?.detail;
     setText(generationProgress, active.size ? '正在进行 ' + running + '…' : detail ?? '正在准备下一关…');
+    element('generation-live').textContent=generationProgress.textContent;
   };
   function report(event) {
     if (!validTeamEvent(event)) return;
@@ -803,12 +827,13 @@ async function nextStage(record) {
   }
   try {
     const result = await advanceRun(run,request,{
-      generateRemote: (body,onProgress) => post('/api/next',body,onProgress),
-      generateOffline: (body,onProgress) => generateRoom(body,{onProgress}),onProgress:report
+      generateRemote: (body,onProgress) => post('/api/next',body,onProgress,controller.signal),
+      generateOffline: (body,onProgress) => generateRoom(body,{onProgress,signal:controller.signal}),onProgress:report,signal:controller.signal
     });
     run = result.nextRun;
     verified = result.level;
   } finally {
+    clearInterval(timer);generationController=null;element('generation-banner').hidden=true;
     refreshGenerationProgress = () => {};
     generationProgress.hidden = true;
   }
@@ -819,6 +844,7 @@ async function nextStage(record) {
     ? '本次使用了内置关卡。可在生成记录中查看。' : '下一关已经验证。观察设备，找到你自己的走法。';
   selected = null;
   phraseField.value = '';
+  element('director-inspiration').value='';clearHint();
   memoryPanel.open = true;
   persist();
   audio.setScene(run.room);
@@ -832,7 +858,8 @@ async function prepareMemory(phrase, captured) {
   render();
   let record;
   try {
-    record = { phrase, fact: captured ?? await readPhrase(phrase) };
+    record = { phrase, fact: captured ?? await readPhrase(phrase),...(run.current.won?{director:normalizeDirector({version:1,
+      mode:element('director-mode').value,inspiration:element('director-inspiration').value})}:{}) };
   } catch (error) {
     memoryPanel.open = true;
     showError(error.message || '这句话还没有核对通过');
@@ -866,7 +893,8 @@ previewDialog.addEventListener('close', async () => {
       await nextStage(saved);
       element('room-title').scrollIntoView({ block: 'nearest' });
     } catch (error) {
-      showError(error.message || '暂时无法生成下一关');
+      if(error.name==='AbortError'){note='已取消生成，本关进度未改变。';clearError();}
+      else {memoryPanel.open=true;showError(error.message || '暂时无法生成下一关');}
     } finally {
       busy = false;
       render();
@@ -874,6 +902,7 @@ previewDialog.addEventListener('close', async () => {
   } else {
     const before = {...run.current.values};
     run.current = restoreFact(run.room, run.current, saved.fact);
+    run.undoHistory=[];clearHint();
     run.resetRecord = readResetRecord(run.room, { roomId: run.room.id, fact: saved.fact, before });
     element('reset-result').open = Boolean(run.resetRecord);
     run.latestPhrase = saved.phrase;
@@ -908,6 +937,18 @@ for (const button of document.querySelectorAll('[data-preview-fact]')) {
 
 canvas.addEventListener('click', routeClick);
 element('wait-turn').addEventListener('click',()=>act({type:'wait'}));
+element('undo-turn').addEventListener('click',()=>{
+  if(awaitingInput()||!undoCommand(run))return;
+  audio.cancelNarration();clearHint();note='已撤销上一步，可以换一种尝试。';clearError();persist();render();
+});
+element('request-hint').addEventListener('click',()=>{
+  if(awaitingInput()||run.current.won)return;
+  hintLevel=Math.min(3,hintLevel+1);const hint=hintFor(run.room,run.current,{locale:language,level:hintLevel});
+  element('hint-text').hidden=false;element('hint-text').textContent=hint.text;
+  setText(element('request-hint'),hintLevel<3?'再具体一点':'查看这一步提示');
+  if(hint.target){selected=hint.target;render();}
+});
+element('generation-cancel').addEventListener('click',()=>generationController?.abort());
 missionButton.addEventListener('click', () => {
   selected = null;
   performAction(missionAction);
@@ -926,6 +967,7 @@ for (const button of document.querySelectorAll('[data-dx]')) {
 element('restart-room').addEventListener('click', () => {
   audio.cancelNarration();
   run.current = makeState(run.room, run.startFact);
+  run.undoHistory=[];clearHint();
   run.latestPhrase = '';
   run.resetRecord = null;
   note = '房间已重新开始。';
@@ -943,6 +985,7 @@ restartDialog.addEventListener('close', () => {
   if (restartDialog.returnValue !== 'confirm') return;
   audio.cancelNarration();
   run = freshRun();
+  clearHint();element('director-inspiration').value='';element('director-mode').value='auto';
   note = '';
   selected = null;
   phraseField.value = '';
@@ -964,7 +1007,8 @@ branchDialog.addEventListener('close', () => {
   run = { ...run, room: greenhouse, index: 0, current: checkpoint.state,
     startFact: null, entryPhrase: '', latestPhrase: checkpoint.phrase, greenhouseExit: null,
     resetRecord: checkpoint.resetRecord ?? null,
-    recent: [], puzzleHistory:[],assetLibrary: {}, verification: null };
+    recent: [], puzzleHistory:[],undoHistory:[],assetLibrary: {}, verification: null };
+  clearHint();element('director-inspiration').value='';
   note = '已回到温室出口，可以换一句走另一条路线。';
   selected = null;
   phraseField.value = '';
@@ -1002,6 +1046,8 @@ languagePicker.addEventListener('change', () => {
   invalidateLanguage();
   staticLanguage();
   audio.setLanguage(language);
+  if(hintLevel){element('hint-text').textContent=hintFor(run.room,run.current,{locale:language,level:hintLevel}).text;
+    setText(element('request-hint'),hintLevel<3?'再具体一点':'查看这一步提示');}
   element('translation-status').hidden = true;
   element('translation-retry').hidden = true;
   render();

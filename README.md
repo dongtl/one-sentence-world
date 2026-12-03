@@ -4,11 +4,26 @@ English · [简体中文](README.zh-CN.md)
 
 A browser puzzle game where one true sentence survives a reset. Carry a fact into the next room and let AI agents turn it into a new puzzle, with device drawings and a verified solution.
 
-![The greenhouse tutorial with its map, device inspector, objectives, and one-fact memory panel](docs/images/gameplay-en.png)
+![v0.9 gameplay with live progress, exact rules, and an experiment-friendly device inspector](docs/images/playtest-v090-en.png)
 
-*Actual v0.7.0 gameplay: explore the greenhouse, inspect devices, and choose what survives a reset.*
+*Actual v0.9.0 gameplay. The pictured prism room is honestly labeled procedural recovery; AI writes full rule programs when its design passes the same independent checks.*
 
 **Explore → keep one true fact → reset → enter a puzzle shaped by that fact.**
+
+## Direct the AI, then test its world
+
+At a completed room, open **Direct the AI designer** in the memory panel:
+
+1. Choose **AI chooses**, **Resource tradeoffs**, **Reversible routes**, or **Timed challenge**. The chosen mechanic is checked against reachable gameplay, including procedural recovery.
+2. Optionally give the next world up to 160 characters of inspiration, then select one true fact to carry. Inspiration is a creative brief; it does not create arbitrary new rules or guarantee a literal implementation.
+3. Confirm the fact and challenge together. The visible generation panel shows the current task and elapsed time. **Cancel and stay here** preserves the current room and save.
+4. Inspect the new room's actual source. A model room uses AI-written rules and, when needed, new device drawings. Procedural recovery fulfils the mechanic but does not use the inspiration.
+
+**Experiment without losing your work.** The map shows progress, modes, and active clocks with meaningful state names. Select a device for its current effects, resource caps, unmet requirements, and first-matching operation; expand **Exact rules** for all branches. Moving still costs turns, so a forecast made before approaching is based on the current values. **Undo last command** reverses one command, including an entire click-to-walk path; up to 40 commands survive reload. It cannot cross a fact reset, room transition, restart or checkpoint return. **A little hint** gradually reveals the current obstacle, a useful device, and one concrete step. It uses the actual current state and never moves the player.
+
+The new **Prism return room** adds a distinct recovery grammar: charge on A, capture a beam on B, then return to A with the right resource balance. This is a measured return-path puzzle, rather than a collector/processor room with a different name. The remaining finite grammars can still repeat recognizable patterns. This is an actively developed prototype; it is not a claim of commercial readiness or reliable model delivery. See [0.9.0 playtest findings](docs/releases/0.9.0.md).
+
+The direct inspiration input is not written to save/diagnostic fields. AI-created game text can reuse its words and is saved with the room.
 
 <details>
 <summary>See the reset preview and a real AI generation record</summary>
@@ -257,10 +272,15 @@ If saving is blocked, keep the page open and use **Export run** and **Export old
 
 ## Verify and deploy
 
+`verify:playtest` exercises the new player flow in its own disposable browser: undo across reload, current-state hints, exact rules, live clocks, chosen challenges, visible generation cancellation, and bilingual responsive layouts. It uses offline generation and spends no model usage.
+
+Free-program requests optionally add `director:{version:1,mode:"auto"|"exchange"|"routing"|"timed",inspiration?:string}` to protocol 2 with `qualityVersion:1`. Inspiration is limited to 160 characters. Responses retain only the public version/mode contract; browser validation enforces the original requested mode. Extra field definitions may include an optional bilingual semantic `label` in the program, compiled into localized room text.
+
 ~~~sh
 npm run demo
 npm run verify
 npm run verify:browser
+npm run verify:playtest
 npm run verify:audio
 npm run verify:model
 npm run verify:puzzles

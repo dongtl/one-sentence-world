@@ -89,3 +89,10 @@ test('repeated player contracts remain playable across an evolving twelve-room m
     }
   }
 });
+
+test('routing recovery is a return-path mirror puzzle, not the collector/processor chain with a renamed switch',async()=>{
+  const level=await generateRoom(request({version:1,mode:'routing'}));
+  assert(!level.design.devices.some(d=>d.key==='collector'),'Use a distinct rule grammar');
+  const selector=level.room.objects.find(o=>o.actions.some(a=>Object.values(a.set).includes(0))&&o.actions.some(a=>Object.values(a.set).includes(1)));
+  assert(selector);assert(level.solution.filter(a=>a.type==='interact'&&a.id===selector.id).length>=2,'A -> B -> A is necessary');
+});

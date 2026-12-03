@@ -166,7 +166,7 @@ function normalizeRoom(input, library, briefs) {
   for (const [id, field] of Object.entries(fields)) {
     requireRule(key(id) && record(field) && integer(field.max, 1, 12) &&
       integer(field.start, 0, field.max), '状态字段无效 ' + id);
-    normalizedFields[id] = { start: field.start, max: field.max };
+    normalizedFields[id] = { start: field.start, max: field.max,...(field.label!=null?{label:content(field.label,40,'状态名称')}:{}) };
   }
   for (const [id, definition] of Object.entries(CARRY_FIELDS)) {
     requireRule(normalizedFields[id]?.max === definition.max, '缺少可继承字段 ' + id);

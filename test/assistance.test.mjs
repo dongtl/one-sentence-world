@@ -65,3 +65,10 @@ test('loading optional undo does not rewrite a save and malformed history does n
   raw=JSON.stringify({...data,undoHistory:[{x:-1}]});const bad=loadSavedRun(storage,{freshRun:()=>null,greenhouse});
   assert.equal(bad.run.seed,9);assert.deepEqual(bad.run.undoHistory,[]);assert.equal(writes,0);
 });
+
+test('AI semantic field labels survive compilation and display without opaque progress numbers',async()=>{
+  const {roomReadout}=await assistance(),p=choiceProgram();p.fields.primed.label={zh:'凝露已经收集',en:'Dew collected'};
+  const {room}=compilePuzzle(p,{index:1,seed:781045,remembered:puzzleFact()});
+  const rows=roomReadout(room,makeState(room,puzzleFact()),'en');assert(rows.some(r=>r.label==='Dew collected'));
+  assert(Object.values(room.fields).some(f=>f.label==='凝露已经收集'));
+});

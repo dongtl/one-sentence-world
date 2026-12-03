@@ -9,6 +9,30 @@ export function languageFor(preference) {
 }
 
 const english = new Map(Object.entries({
+  '正在构建下一个世界':'Building the next world',
+  '取消并留在本关':'Cancel and stay here',
+  '出口条件':'Exit requirements',
+  '装置与倒计时':'Devices and clocks',
+  '撤销上一步':'Undo last command',
+  '给我一点提示':'A little hint',
+  '再具体一点':'A clearer hint',
+  '查看这一步提示':'Show this step again',
+  '完成这项挑战':'Complete the challenge',
+  '下方是出口真正需要的状态。查看设备的条件和后果，再决定操作顺序。':'These are the actual exit requirements. Inspect device rules and effects, then choose your order.',
+  '真实规则':'Exact rules',
+  '给 AI 导演出题':'Direct the AI designer',
+  '你选挑战，AI 围绕保留的事实设计真实规则。':'Choose the challenge. AI builds playable rules around your carried fact.',
+  '下一关想怎么玩':'Your next challenge',
+  'AI 自由设计':'AI chooses',
+  '资源博弈':'Resource tradeoffs',
+  '双路换向':'Reversible routes',
+  '回合竞速':'Timed challenge',
+  '给下一关的灵感（可选）':'Inspiration for the next world (optional)',
+  '挑战类型会经过验关；灵感由 AI 参考创作，内置接手时只兑现类型。':'The challenge type is verified. AI uses inspiration creatively; procedural recovery fulfils only the type.',
+  '已撤销上一步，可以换一种尝试。':'Undone. Try a different approach.',
+  '已取消生成，本关进度未改变。':'Generation canceled. Your room is unchanged.',
+  '挑战要求格式无效':'Invalid challenge request.',
+  '生成关卡未兑现所选挑战要求':'The generated room did not fulfil the chosen challenge.',
   '玩法验收':'Gameplay review',
   '导出本关诊断':'Export room diagnostics',
   '关卡设计与玩法证据 · 含剧透':'Puzzle design and evidence · Spoilers',
@@ -524,6 +548,7 @@ export function memorySentence(field, value, locale = 'zh-CN') {
 
 export function roomTexts(room) {
   return [...new Set([room.title, room.intro, room.exit.hint,
+    ...Object.values(room.fields??{}).map(f=>f.label).filter(Boolean),
     ...room.objects.flatMap(object => [object.label, object.hint, ...object.actions.map(action => action.text)]),
     ...(room.memoryFacts ?? []).flatMap(fact => [fact.label, ...fact.statements])])];
 }

@@ -102,7 +102,7 @@ for(let index=1;index<=3;index++){
   const level=await generateRoom({protocolVersion:2,qualityVersion:1,index,seed,remembered,library:factLibrary,history,recent});
   const end=replay(level.room,level.solution,remembered).state;assert(end.won);assert(level.quality.exhaustive);
   assert(level.quality.minInteractions>=3&&level.quality.decisions>=1);
-  console.log('v0.8 · '+level.room.title+' · '+level.quality.tags.join('+')+' · '+level.quality.minInteractions+' necessary interactions / '+level.quality.decisions+' consequential choice states · '+level.source);
+  console.log('v0.9 · '+level.room.title+' · '+level.quality.tags.join('+')+' · '+level.quality.minInteractions+' necessary interactions / '+level.quality.decisions+' consequential choice states · '+level.source);
   remembered=captureFact(level.room,end,level.factProof.next.definitionId);
   factLibrary=mergeAssetLibrary(factLibrary,level.room.assets);history=[...history,puzzleHistoryEntry(level.quality,level.brief)];recent=[...recent,level.signature];
 }

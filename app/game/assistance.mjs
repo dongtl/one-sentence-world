@@ -16,8 +16,12 @@ export function fieldLabel(room,id,locale='zh-CN'){
   const en=english(locale);
   if(id==='water')return en?'Water':'水量';
   if(id==='power')return en?'Power':'电量';
+  if(room.fields[id]?.label)return text(room,room.fields[id].label,locale,'State '+(Object.keys(room.fields).indexOf(id)+1));
   const fact=room.memoryFacts?.find(f=>f.field===id);
-  if(fact)return text(room,fact.label,locale,en?'Carried state':'保留状态');
+  if(fact){const owner=room.objects.find(o=>o.id===fact.objectId),label=text(room,fact.label,locale,en?'Carried state':'保留状态');
+    const name=owner?text(room,owner.label,locale,'Device '+(room.objects.indexOf(owner)+1)):'';
+    return name&&!label.includes(name)?name+' · '+label:label;
+  }
   const owners=writers(room,id),owner=owners.find(o=>o.stateField===id)??owners[0];
   const name=owner?text(room,owner.label,locale,'Device '+(room.objects.indexOf(owner)+1)):(en?'Room':'房间');
   const timer=room.timers.includes(id),mode=reversible(room,id);
@@ -29,8 +33,15 @@ export function fieldLabel(room,id,locale='zh-CN'){
 
 export function conditionView(room,state,condition,locale='zh-CN'){
   const [field,op,value]=condition,label=fieldLabel(room,field,locale),current=state.values[field];
+  const fact=room.memoryFacts?.find(f=>f.field===field),en=english(locale);
+  let meaning=label+' '+(op==='>='?'≥':op==='<='?'≤':'=')+' '+value;
+  if(op==='='&&fact?.type==='boolean'){
+    const owner=room.objects.find(o=>o.id===fact.objectId),name=owner?text(room,owner.label,locale,'Device '+(room.objects.indexOf(owner)+1)):label;
+    meaning=name+' · '+text(room,fact.statements[value],locale,label+' = '+value);
+  }else if(op==='='&&room.fields[field].max===1&&!reversible(room,field)&&!room.timers.includes(field))
+    meaning=value===1?label:(en?'Not yet: ':'尚未：')+label;
   return {field,label,current,op,value,met:testConditions([condition],state.values),
-    text:label+' '+(op==='>='?'≥':op==='<='?'≤':'=')+' '+value};
+    text:meaning};
 }
 
 export function roomReadout(room,state,locale='zh-CN'){
@@ -73,9 +84,10 @@ export function hintFor(room,state,{locale='zh-CN',level=1,maxStates=16000}={}){
   if(tier===3){
     if(next?.type==='move')answer=en?'Move one tile '+(next.dx===1?'right':next.dx===-1?'left':next.dy===1?'down':'up')+'.':
       '先向'+(next.dx===1?'右':next.dx===-1?'左':next.dy===1?'下':'上')+'移动一格。';
-    else if(next?.type==='interact')answer=(en?'Operate ':'操作')+text(room,room.objects.find(o=>o.id===next.id).label,locale,'the highlighted device')+'。'.replace('。',en?'.':'。');
+    else if(next?.type==='interact')answer=(en?'Operate ':'操作')+text(room,room.objects.find(o=>o.id===next.id).label,locale,'the highlighted device')+(en?'.':'。');
     else if(next?.type==='wait')answer=en?'Wait one turn.':'等待一回合。';
-    else if(next?.type==='restore')answer=en?'Keep the current water level and reset.':'保留当前水位后重置。';
+    else if(next?.type==='restore'){const field=next.fact.field??next.fact.definition?.field;
+      answer=en?'Keep the current '+(field==='power'?'power':'water')+' level and reset.':'保留当前'+(field==='power'?'电量':'水位')+'后重置。';}
   }
   return {status:'solved',level:tier,text:answer,...(target?{target}:{}),...(tier===3?{nextAction:next}:{})};
 }
