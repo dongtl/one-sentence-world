@@ -3,6 +3,9 @@
 
 import { testConditions,objectVisualActive } from '../game/engine.mjs';
 import { ASSET_PALETTE } from '../game/schema.mjs';
+import { resolveSceneColor } from './themes.mjs';
+const contextThemes=new WeakMap();
+const ink=(ctx,color)=>resolveSceneColor(color,contextThemes.get(ctx)??'forest');
 
 const cell = 60;
 const colors = {
@@ -13,10 +16,10 @@ const colors = {
 function box(ctx, x, y, width, height, radius, fill, stroke) {
   ctx.beginPath();
   ctx.roundRect(x, y, width, height, radius);
-  ctx.fillStyle = fill;
+  ctx.fillStyle = ink(ctx,fill);
   ctx.fill();
   if (stroke) {
-    ctx.strokeStyle = stroke;
+    ctx.strokeStyle = ink(ctx,stroke);
     ctx.stroke();
   }
 }
@@ -24,12 +27,12 @@ function box(ctx, x, y, width, height, radius, fill, stroke) {
 function circle(ctx, x, y, radius, fill) {
   ctx.beginPath();
   ctx.arc(x, y, radius, 0, Math.PI * 2);
-  ctx.fillStyle = fill;
+  ctx.fillStyle = ink(ctx,fill);
   ctx.fill();
 }
 
 function stripe(ctx, x, y, width, height, color) {
-  ctx.fillStyle = color;
+  ctx.fillStyle = ink(ctx,color);
   ctx.fillRect(x, y, width, height);
 }
 
@@ -41,13 +44,14 @@ function drawRecipe(ctx, recipe, active) {
     } else {
       ctx.beginPath();
       ctx.ellipse(x + width / 2, y + height / 2, width / 2, height / 2, 0, 0, Math.PI * 2);
-      ctx.fillStyle = ink;
+      ctx.fillStyle = resolveSceneColor(ink,contextThemes.get(ctx)??'forest');
       ctx.fill();
     }
   }
 }
 
-export function paintDevice(ctx, room, object, values) {
+export function paintDevice(ctx, room, object, values, theme) {
+  if(theme!==undefined)contextThemes.set(ctx,theme);
   const bound = object.stateField ? values[object.stateField] : undefined;
   const recipe = room.assets?.[object.kind];
   if (recipe) {
@@ -94,7 +98,7 @@ function device(ctx, object, values) {
       if (!cold) {
         ctx.beginPath();
         ctx.arc(28, 28, 11, Math.PI, Math.PI * 1.72);
-        ctx.strokeStyle = '#c2e3a7';
+        ctx.strokeStyle = ink(ctx,'#c2e3a7');
         ctx.lineWidth = 2;
         ctx.stroke();
         ctx.lineWidth = 1;
@@ -115,7 +119,7 @@ function device(ctx, object, values) {
       ctx.lineTo(49, 27);
       ctx.lineTo(10, 27);
       ctx.closePath();
-      ctx.fillStyle = values.bloom ? '#ffe1a2' : '#b49c62';
+      ctx.fillStyle = ink(ctx,values.bloom ? '#ffe1a2' : '#b49c62');
       ctx.fill();
       box(ctx, 12, 25, 35, 4, 2, values.bloom ? '#fff2be' : '#dfca8c');
       box(ctx, 17, 43, 26, 5, 2, '#9c8856');
@@ -146,7 +150,7 @@ function device(ctx, object, values) {
     case 'lock': {
       const open = (values.deviceState ?? values.released ?? values.gate ?? 0) === 1;
       ctx.beginPath();ctx.arc(open ? 39 : 30,19,12,Math.PI,open ? Math.PI*1.85:Math.PI*2);
-      ctx.strokeStyle=open?colors.mint:'#a8b6a4';ctx.lineWidth=5;ctx.stroke();ctx.lineWidth=1;
+      ctx.strokeStyle=ink(ctx,open?colors.mint:'#a8b6a4');ctx.lineWidth=5;ctx.stroke();ctx.lineWidth=1;
       box(ctx,14,23,32,26,5,open?'#597e55':'#78674b',open?colors.mint:colors.gold);
       circle(ctx,30,34,4,colors.ink);stripe(ctx,29,36,2,6,colors.ink);
       break;
@@ -178,12 +182,12 @@ function drawWater(ctx, open, countdown, bridge) {
   if (open && countdown != null) {
     ctx.font = '700 12px monospace';
     if (bridge) box(ctx, 6, 34, 19, 15, 3, '#403627');
-    ctx.fillStyle = '#f8fff0';
+    ctx.fillStyle = ink(ctx,'#f8fff0');
     ctx.fillText(String(countdown), 10, bridge ? 46 : 52);
   }
 }
 
-export function paintBoard(canvas, room, state) {
+export function paintBoard(canvas, room, state, theme='forest') {
   const width = room.grid[0].length * cell;
   const height = room.grid.length * cell;
   const pixelRatio = Math.min(window.devicePixelRatio || 1, 2.5);
@@ -193,8 +197,9 @@ export function paintBoard(canvas, room, state) {
   if (canvas.width !== displayWidth) canvas.width = displayWidth;
   if (canvas.height !== displayHeight) canvas.height = displayHeight;
   const ctx = canvas.getContext('2d');
+  contextThemes.set(ctx,theme);
   ctx.setTransform(displayWidth / width, 0, 0, displayHeight / height, 0, 0);
-  ctx.fillStyle = colors.ink;
+  ctx.fillStyle = ink(ctx,colors.ink);
   ctx.fillRect(0, 0, width, height);
   const waterOpen = room.water?.length && testConditions(room.water, state.values);
   const bridge = room.technique === 'bridge';

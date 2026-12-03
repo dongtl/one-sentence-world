@@ -8,6 +8,7 @@
   <meta name="theme-color" content="#101913">
   <meta name="description" data-i18n-content="用一句真实的话保留世界的一部分。其余状态恢复初始。" content="用一句真实的话保留世界的一部分。其余状态恢复初始。">
   <title data-i18n="世界只存一句话">世界只存一句话</title>
+  <script>try{const t=localStorage.getItem('one-sentence-world/theme');document.documentElement.dataset.theme=['forest','graphite','paper'].includes(t)?t:'graphite'}catch{document.documentElement.dataset.theme='graphite'}</script>
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
@@ -24,6 +25,7 @@
           </select>
         </label>
         <button id="new-game" data-i18n="新游戏" class="quiet" type="button">新游戏</button>
+        <label class="language-picker"><span class="sr-only" data-i18n="界面主题">界面主题</span><select id="theme" aria-label="界面主题" data-i18n-aria="界面主题"><option value="forest" data-i18n="森林绿">森林绿</option><option value="graphite" data-i18n="石墨蓝">石墨蓝</option><option value="paper" data-i18n="暖纸白">暖纸白</option></select></label>
       </div>
     </div>
   </header>

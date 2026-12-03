@@ -17,6 +17,7 @@ import {renderAssistance} from './assistance-ui.mjs';
 import {hintFor} from '../game/assistance.mjs';
 import {normalizeDirector,directorLabel} from '../game/director.mjs';
 import {rememberCommand,undoCommand} from './undo.mjs';
+import {createThemeController} from './themes.mjs';
 
 const element = id => document.getElementById(id);
 const canvas = element('board');
@@ -35,6 +36,10 @@ const submit = element('memory-submit');
 const memoryError = element('memory-error');
 const generationProgress = element('generation-progress');
 const languagePicker = element('language');
+let themeStorage;try{themeStorage=localStorage}catch{}
+const themeController=createThemeController({storage:themeStorage,document,onChange:()=>draw()});
+element('theme').value=themeController.current();
+element('theme').addEventListener('change',()=>themeController.set(element('theme').value));
 let facts = [];
 const stageNames = { design: '关卡设计', rules: 'Harness 验关', quality:'玩法验收',asset: '素材绘制',
   publish: '交付关卡', fallback: '内置接手' };
@@ -175,7 +180,7 @@ function meter(id, value) {
 }
 
 function draw() {
-  paintBoard(canvas, run.room, run.current);
+  paintBoard(canvas, run.room, run.current,themeController.current());
 }
 
 function placeMarker(node, room, x, y) {

@@ -9,6 +9,7 @@ export function languageFor(preference) {
 }
 
 const english = new Map(Object.entries({
+  '界面主题':'Visual theme','森林绿':'Forest','石墨蓝':'Graphite','暖纸白':'Warm paper',
   '蜂群重建':'Swarm rebuilding',
   '本地生成任务未能完成，本关进度仍保留。':'Local generation could not finish. Your current room is preserved.',
   '正在构建下一个世界':'Building the next world',
