@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (c) 2026 Dong. Domain-specific collaboration; no HiveScope runtime dependency.
 import { catalogue } from './world.mjs';
-import { simulatePlan, dependenciesMatch } from './plans.mjs';
+import { simulatePlan } from './plans.mjs';
 import { ArtifactStore, TOOL_DEFINITIONS, envelopeValid, validateTool, materialView, planKey } from './tools.mjs';
 
 const DEFAULT_LIMITS = Object.freeze({ maxAgents: 5, maxConcurrent: 2, maxCalls: 12, budgetMs: 90000 });
@@ -164,6 +164,7 @@ export class SwarmRuntime {
     job.calls++;
     const version = agent.taskVersion;
     const observation = this.#observation(job, agent);
+    const historyLength = agent.history.length;
     agent.history.push({ role: 'user', content: JSON.stringify({ goal: { ...job.goal, text: job.text }, task: agent.task, observation }) });
     const input = { agent: { id: agent.id, parent: agent.parent, task: agent.task, taskVersion: version, attempt: agent.attempt },
       goal: { ...job.goal, text: job.text }, history: structuredClone(agent.history), observation,
@@ -178,10 +179,12 @@ export class SwarmRuntime {
       const output = await abortable(physical, job.abort.signal);
       if (!this.#fresh(job)) return;
       if (agent.taskVersion !== version) {
+        agent.history.length = historyLength;
         this.#receipt(job, agent, 'turn', { ok: false, code: 'stale-task' }, version);
         agent.status = 'runnable'; return;
       }
       if (!envelopeValid(output)) {
+        agent.history.length = historyLength;
         const failure = { ok: false, code: 'invalid-envelope' };
         this.#receipt(job, agent, 'turn', failure, version);
         agent.results = [failure]; agent.status = 'runnable'; return;
@@ -198,9 +201,12 @@ export class SwarmRuntime {
       }
       const failed = agent.results.some(result => !result.ok);
       agent.status = failed || output.status === 'continue' ? 'runnable' : output.status === 'yield' ? 'waiting' : 'done';
-    } catch {
+    } catch (error) {
       if (!this.#fresh(job)) return;
-      const failure = { ok: false, code: 'provider-unavailable' };
+      // No accepted assistant response exists for this request. Keep prior complete pairs,
+      // then send the actual failure/new inputs in the next user turn; never fabricate a reply.
+      agent.history.length = historyLength;
+      const failure = { ok: false, code: ['invalid-envelope', 'invalid-history', 'model-json', 'model-truncated'].includes(error.code) ? error.code : 'provider-unavailable' };
       this.#receipt(job, agent, 'turn', failure, version);
       agent.results = [failure]; agent.status = 'runnable';
     } finally { this.#wake(); }
@@ -210,7 +216,7 @@ export class SwarmRuntime {
     if (this.#current?.status === 'running') this.cancel('superseded');
     const goal = this.#controller.setGoal({ priority });
     const job = { id: `swarm-${crypto.randomUUID()}`, text, goal, world: this.#controller.world, calls: 0, peakConcurrent: 0,
-      store: null, agents: new Map(), pending: new Map(), receipts: [], events: [], readyPlans: new Set(), status: 'running', abort: new AbortController() };
+      store: null, agents: new Map(), pending: new Map(), receipts: [], events: [], readyPlans: new Set(), completionFeedback: 0, status: 'running', abort: new AbortController() };
     job.store = new ArtifactStore(job.id);
     this.#current = job;
     this.#member(job, 'coordinator', 'Organize only needed collaborators; propose a feasible plan meeting the player priority and obtain independent simulation/review. Do not execute or reset the world.');
@@ -228,7 +234,17 @@ export class SwarmRuntime {
           const running = this.#turn(job, agent).finally(() => { job.pending.delete(agent.id); this.#wake(); });
           job.pending.set(agent.id, running);
         }
-        if (!job.pending.size && ![...job.agents.values()].some(agent => agent.status === 'runnable')) { job.status = 'stalled'; break; }
+        if (!job.pending.size && ![...job.agents.values()].some(agent => agent.status === 'runnable')) {
+          const unreviewed = this.#controller.plans.filter(plan => plan.id.startsWith(`${job.id}:`) && plan.status === 'candidate');
+          if (unreviewed.length && job.completionFeedback++ < 2 && job.calls < this.#limits.maxCalls) {
+            const coordinator = job.agents.get('coordinator');
+            coordinator.results.push({ ok: false, code: 'independent-review-required', planIds: unreviewed.map(plan => plan.id),
+              message: 'A proposed plan is not complete work: share the exact version and ask a different member to simulate and review. The engine will not invent a reviewer or claim success.' });
+            coordinator.status = 'runnable';
+            continue;
+          }
+          job.status = 'stalled'; break;
+        }
         await this.#wait(job.abort.signal);
       }
       if (job.status === 'running') job.status = job.stopReason ?? 'cancelled';
@@ -246,16 +262,20 @@ export class SwarmRuntime {
   cancel(reason = 'cancelled') {
     const job = this.#current;
     if (job?.status === 'running') { job.stopReason = reason; job.abort.abort(); this.#wake(); }
+    if (job) {
+      job.readyPlans.clear();
+      if (job.status === 'ready') { job.status = 'cancelled'; this.#event(job, 'job-cancelled'); }
+    }
     this.#controller.cancel();
   }
   #project(job) {
     const world = this.#controller.world;
-    return structuredClone({ schema: 1, mode: this.#provider.mode === 'fixture' ? 'fixture' : 'model', jobId: job.id,
+    return structuredClone({ schema: 1, mode: ['fixture', 'model'].includes(this.#provider.mode) ? this.#provider.mode : 'custom', jobId: job.id,
       status: job.status, goalVersion: job.goal.version, priority: job.goal.priority, worldId: job.world.id, worldRevision: job.world.revision,
       stale: world.id !== job.world.id || world.revision !== job.world.revision || this.#controller.goalVersion !== job.goal.version,
       calls: job.calls, peakConcurrent: job.peakConcurrent, limits: this.#limits,
       agents: [...job.agents.values()].map(({ id, parent, taskVersion, attempt, status }) => ({ id, parent, taskVersion, attempt, status })),
-      receipts: job.receipts, events: job.events, artifacts: job.store.metadata(world), readyPlans: [...job.readyPlans],
+      receipts: job.receipts, events: job.events, artifacts: job.store.metadata(world), experiments: job.store.experiments(), readyPlans: [...job.readyPlans],
       proposals: this.#controller.plans.filter(candidate => candidate.id.startsWith(`${job.id}:`)).map(candidate => ({ ...candidate })) });
   }
   inspect() { return this.#current ? this.#project(this.#current) : { schema: 1, status: 'idle' }; }

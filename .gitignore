@@ -52,6 +52,7 @@ outputs/
 .claude/
 .cursor/
 .agents/
+.superpowers/
 .DS_Store
 Thumbs.db
 desktop.ini

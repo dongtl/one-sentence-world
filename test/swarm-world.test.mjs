@@ -205,3 +205,8 @@ test('an already useful memory can be approved with an immediate explicit reset;
   fresh.cancel();
   assert.equal(fresh.review('plan', { reviewer: 'checker', simulation: simulatePlan(fresh.world, waterPlan) }).ok, false);
 });
+
+test('registered action costs cannot be mutated through exported rule references', () => {
+  assert.throws(() => { worldAPI.ACTIONS.repair_pump.cost.material = 0; }, TypeError);
+  assert.equal(round(createWorld(), ['repair_pump']).world.material, 1);
+});

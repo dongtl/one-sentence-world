@@ -1,5 +1,5 @@
 import { exactKeys } from './world.mjs';
-import { dependenciesMatch } from './plans.mjs';
+import { dependenciesMatch, validatePlan } from './plans.mjs';
 
 const refSchema = { type: 'object', properties: { id: { type: 'string' }, version: { type: 'integer' } }, required: ['id', 'version'], additionalProperties: false };
 const textSchema = { type: 'object', properties: { zh: { type: 'string' }, en: { type: 'string' } }, required: ['zh', 'en'], additionalProperties: false };
@@ -80,6 +80,13 @@ export class ArtifactStore {
     return item.parents.some(parent => this.stale(parent, world, visited));
   }
   list(agent) { return [...this.#items.values()].flat().filter(item => item.access.has(agent)); }
+  experiments() {
+    return [...this.#items.values()].flat().filter(item => item.kind === 'simulation').map(item => ({
+      ref: structuredClone(item.ref), owner: item.owner,
+      plan: validatePlan(item.data.plan) ? structuredClone(item.data.plan) : null,
+      result: materialView(item).data.result,
+    }));
+  }
   metadata(world) {
     return [...this.#items.values()].flat().map(item => ({ ref: item.ref, owner: item.owner, kind: item.kind,
       sharedWith: [...item.access].filter(id => id !== item.owner), current: this.latest(item.ref),

@@ -10,7 +10,11 @@ const rules = {
   grow: { title: { zh: '点灯育苗', en: 'Grow flower' }, cost: { power: 2 }, require: [['lamp', '=', 1], ['water', '=', 3]], set: { bloom: 1 } },
   wait: { title: { zh: '等待一回合', en: 'Wait one round' }, cost: {}, require: [], set: {} },
 };
-export const ACTIONS = Object.freeze(Object.fromEntries(Object.entries(rules).map(([id, rule]) => [id, Object.freeze(rule)])));
+function freezeTree(value) {
+  if (value && typeof value === 'object') { for (const child of Object.values(value)) freezeTree(child); Object.freeze(value); }
+  return value;
+}
+export const ACTIONS = freezeTree(rules);
 export function catalogue() { return structuredClone({ mission: 'greenhouse', initial: BASE_VALUES, maxRounds: MAX_ROUNDS, maxOperations: 2, actions: ACTIONS, memoryFields: MEMORY_FIELDS }); }
 export function exactKeys(object, required, optional = []) {
   return object !== null && typeof object === 'object' && !Array.isArray(object)

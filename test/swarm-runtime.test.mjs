@@ -25,6 +25,7 @@ test('dynamic delegation, private histories, failed simulation/local repair, exp
   assert.equal(report.receipts.filter(item => item.tool === 'simulate' && item.ok).length >= 2, true);
   assert.equal(report.receipts.some(item => item.tool === 'request_help' && item.ok), true);
   assert.equal(report.receipts.some(item => item.tool === 'review' && item.ok), true);
+  assert.equal(report.experiments.some(item => item.plan.steps[0].length === 2 && item.result.code === 'insufficient-material'), true);
   assert.equal(JSON.stringify(controller.world) === before, true);
   assert.equal(controller.plans.find(plan => plan.status === 'reviewed')?.owner, 'builder');
   assert.equal(controller.approve(report.readyPlans[0], { commandId: 'human-approved' }).ok, true);
@@ -199,4 +200,39 @@ test('new runtime instances use globally distinct job/plan identities after load
   const second = await new SwarmRuntime({ controller: restored, provider: fixtureProvider() }).runDirective({ text: 'second' });
   assert.notEqual(first.jobId, second.jobId);
   assert.equal(restored.plans.length, 2);
+});
+
+test('an unfinished candidate gets explicit peer-review feedback instead of silently ending a successful planning turn', async () => {
+  let receivedMissingReview = false;
+  const runtime = new SwarmRuntime({ controller: new WorldController(), provider: { mode: 'fixture', async agentTurn(input) {
+    const own = kind => input.observation.materials.filter(item => item.kind === kind && item.owner === input.agent.id).at(-1);
+    if (input.agent.id === 'coordinator') {
+      if (input.agent.attempt === 1) return envelope([action('simulate', { plan: WATER_PLAN })]);
+      if (input.agent.attempt === 2) return envelope([action('propose', { id: 'p', title: { zh: '草案', en: 'Draft' }, plan: WATER_PLAN, simulation: own('simulation').ref })], 'done');
+      receivedMissingReview = input.observation.results.some(result => result.code === 'independent-review-required');
+      return envelope([action('delegate', { name: 'checker', task: 'Review this exact candidate.', materials: [own('plan').ref] })], 'yield');
+    }
+    const plan = input.observation.materials.find(item => item.kind === 'plan');
+    if (!own('simulation')) return envelope([action('simulate', { ref: plan.ref })]);
+    return envelope([action('review', { ref: plan.ref, simulation: own('simulation').ref, approve: true, summary: { zh: '独立验算', en: 'Independently simulated' } })], 'done');
+  } } });
+  const report = await runtime.runDirective({ text: 'draft is not reviewed', priority: 'backup-power' });
+  assert.equal(report.status, 'ready');
+  assert.equal(receivedMissingReview, true);
+});
+
+test('cancelling a completed planning job revokes its public ready proposal and never changes committed world', async () => {
+  const controller = new WorldController();
+  const runtime = new SwarmRuntime({ controller, provider: fixtureProvider() });
+  const ready = await runtime.runDirective({ text: 'plan' });
+  assert.equal(ready.status, 'ready');
+  runtime.cancel();
+  assert.equal(runtime.inspect().status, 'cancelled');
+  assert.equal(runtime.inspect().readyPlans.length, 0);
+  assert.equal(controller.world.turn, 0);
+});
+
+test('a custom unlabeled provider cannot silently become real-model evidence', async () => {
+  const runtime = new SwarmRuntime({ controller: new WorldController(), provider: { async agentTurn() { return envelope([], 'done'); } } });
+  assert.equal((await runtime.runDirective({ text: 'custom' })).mode, 'custom');
 });

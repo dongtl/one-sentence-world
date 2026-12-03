@@ -10,6 +10,28 @@ A browser puzzle game where one true sentence survives a reset. Carry a fact int
 
 **Explore → keep one true fact → reset → enter a puzzle shaped by that fact.**
 
+## Swarm rebuilding: core preview
+
+The next mode lets you **command agents to rebuild the current world**. The first mission is a greenhouse with 3 material and 3 power. Repairing both necessary facilities costs 4 material: a truthful one-fact reset is essential. Saving water can preserve backup power; saving a repaired facility can preserve the pump at victory. These are different resource strategies.
+
+This is a **command-line core demo**, separate from the v0.9 browser game pictured above. The new mode's pen.dev screens and browser integration come after core validation; `npm start` still launches classic puzzles.
+
+~~~sh
+# Offline, explicitly SCRIPTED protocol fixture; no API calls or keys
+npm run demo:swarm -- --lang en
+
+# Real agents: configure the game's .env as described below, then opt in
+npm run verify:swarm:model -- --en
+~~~
+
+In Windows PowerShell, use `npm.cmd` in place of `npm`. The real check sends two directives to your configured model: prioritize backup power, then preserve the repaired pump. Each directive allows at most **5 members, 2 concurrent requests, 12 model turns and 90 seconds**. API usage is billed by your provider. `demo:swarm -- --model --priority backup-power --lang en` runs only one live case. Without `--model`, the demo never loads model credentials.
+
+Members have separate conversations, dynamically delegate work, explicitly share artifact versions, simulate proposals, and obtain another member's independent review. There is no agent shell, arbitrary file access or generated-code execution. JSON action envelopes are executed by the harness; this adapter does not claim native function calling. Official DeepSeek Flash uses low-effort thinking for this new core; `OSW_SWARM_THINKING=disabled` opts into the measured fast mode. Classic model settings are unchanged. Private reasoning is discarded, not displayed or exported.
+
+The script's clearly named **demo-player** performs the human approval, construction and memory reset, executing exactly the submitted plan. Agents only propose and simulate. An engine rejection, missing review or exhausted budget remains a failure; no scripted replacement is labeled as model success. Timestamped reports under ignored `work/swarm-core-*` contain submitted rule experiments, actual receipts, objective checks and a committed-state snapshot, excluding raw directive fields and private conversations. Model-derived game text may reuse directive words.
+
+The controller can restore committed construction and approved remaining steps from its snapshot. Each demo command starts a fresh mission; automatic browser saves for the new mode are part of the later integration. Unfinished model calls are not resumed after restart. Classic saves and sound/language controls remain intact. One verified task is not an infinite construction game or evidence of commercial readiness. See [core design and evidence](docs/releases/swarm-core.md).
+
 ## Direct the AI, then test its world
 
 At a completed room, open **Direct the AI designer** in the memory panel:
