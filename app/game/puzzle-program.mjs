@@ -36,7 +36,7 @@ export function compilePuzzle(input,{index,seed,remembered,library={}}) {
       typeof value.en==='string'&&value.en.trim()&&value.en.length<=enLimit&&!/[\u3400-\u9fff]/u.test(value.en),'程序文案需要有界中英文');
     const zh=value.zh.trim();if(!Object.hasOwn(en,zh))en[zh]=value.en.trim();return zh;
   }
-  const title=pair(input.title,48,180),intro=pair(input.intro,180,600);
+  const title=pair(input.title,45,180),intro=pair(input.intro,180,600);
   pair(input.challenge,360,640);
   const brief={title:structuredClone(input.title),goal:structuredClone(input.intro),challenge:structuredClone(input.challenge)};
   const reserved=new Set([inherited.id,inherited.subjectId,inherited.objectId,inherited.field,fact.sourceRoomId,'water','power',...Object.keys(effectiveLibrary)].filter(Boolean));
@@ -141,5 +141,5 @@ export function compilePuzzle(input,{index,seed,remembered,library={}}) {
     exit:{at:[7,1],when:conditions(input.exit),hint:exitHint},fields,objects,
     memoryFacts:[...(fact.subject?[inherited]:[]),definition],timers:(input.timers??[]).map(resolve),translations:{en}};
   const checked=validateRoomPlan({room:raw,briefs},effectiveLibrary);
-  return {...checked,brief,program:structuredClone(input),library:effectiveLibrary};
+  return {...checked,brief,program:structuredClone(input),library:effectiveLibrary,aliases:Object.fromEntries(aliases)};
 }

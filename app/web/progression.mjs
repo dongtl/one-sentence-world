@@ -9,6 +9,7 @@ import {puzzleTarget,readPuzzleHistory,reviewPuzzle,puzzleHistoryEntry} from '..
 import {compilePuzzle} from '../game/puzzle-program.mjs';
 import {validateRoom} from '../game/schema.mjs';
 import {projectProgram,projectVerification} from '../game/diagnostic-data.mjs';
+import {normalizeDirector,readDirectorContract,directorTarget} from '../game/director.mjs';
 const stable=value=>JSON.stringify(value,(_,item)=>item&&typeof item==='object'&&!Array.isArray(item)?
   Object.fromEntries(Object.keys(item).sort().map(key=>[key,item[key]])):item);
 
@@ -23,7 +24,7 @@ export async function advanceRun(run, request, {generateRemote, generateOffline,
   const library = fact.subject?.recipe ? mergeAssetLibrary(run.assetLibrary, {[fact.subject.kind]: fact.subject.recipe}) : run.assetLibrary;
   const body = {protocolVersion: 2,index: request.index,seed: run.seed,remembered: fact,
     recent: [...run.recent],library: structuredClone(library),...(request.qualityVersion===1?
-      {qualityVersion:1,history:readPuzzleHistory(run.puzzleHistory)}:{})};
+      {qualityVersion:1,history:readPuzzleHistory(run.puzzleHistory),...(request.director!=null?{director:normalizeDirector(request.director)}:{})}:{})};
   const plan = body.qualityVersion===1?{technique:'generated'}:generationPlan(body);
   function checkedLevel(result, offline) {
     signal?.throwIfAborted();
@@ -43,7 +44,8 @@ export async function advanceRun(run, request, {generateRemote, generateOffline,
         ['zh','en'].every(locale=>typeof result.brief?.[key]?.[locale]==='string'&&result.brief[key][locale].trim()&&
           result.brief[key][locale].length<=640&&(locale!=='en'||!/[\u3400-\u9fff]/u.test(result.brief[key][locale])))))
         throw new Error('生成结果未通过本地复核，请重试');
-      quality=reviewPuzzle(checked.room,fact,checked.solution,{history:body.history,target:puzzleTarget(body)});
+      if(body.director&&stable(readDirectorContract(result.director))!==stable(readDirectorContract(body.director)))throw new Error('生成关卡未兑现所选挑战要求');
+      quality=reviewPuzzle(checked.room,fact,checked.solution,{history:body.history,target:directorTarget(body)});
     }
     const source = offline ? 'offline' : result.source;
     return {...result,...checked,...(quality?{qualityVersion:1,quality,brief:boundPlan.brief,design:projectProgram(boundPlan.program)}:{}),source,provenance: {source,
@@ -64,13 +66,13 @@ export async function advanceRun(run, request, {generateRemote, generateOffline,
   const nextRun = {...run,formatVersion: 2,room,index: body.index,current: makeState(room, fact),
     startFact: fact,entryPhrase: typeof request.phrase === 'string' ? request.phrase.slice(0,120) : '',latestPhrase: '',
     greenhouseExit: run.index === 0 ? structuredClone({state: run.current,phrase: run.latestPhrase,resetRecord: run.resetRecord}) : null,
-    resetRecord: null,assetLibrary: mergeAssetLibrary(run.assetLibrary, room.assets),
+    resetRecord: null,undoHistory:[],assetLibrary: mergeAssetLibrary(run.assetLibrary, room.assets),
     recent: [...run.recent,level.signature].filter(value => typeof value === 'string' && value.length < 5200).slice(-6),
     puzzleHistory: body.qualityVersion===1?[...body.history,puzzleHistoryEntry(level.quality,level.brief)].slice(-20):readPuzzleHistory(run.puzzleHistory),
     verification: {attempts: Array.isArray(level.attempts) ? level.attempts : [],impact: level.impact,
       assetProof: level.assetProof,factProof: level.factProof,source: level.source,provenance: level.provenance,
       collaboration: level.collaboration ?? [],...(body.qualityVersion===1?{
-        qualityVersion:1,quality:level.quality,brief:level.brief,design:level.design,
+        qualityVersion:1,quality:level.quality,brief:level.brief,design:level.design,...(body.director?{director:readDirectorContract(body.director)}:{}),
         diagnosticId:level.diagnosticId??null,diagnosticSaved:level.diagnosticSaved??null}:{} )}};
   if(body.qualityVersion===1)nextRun.verification=projectVerification(nextRun.verification);
   return {nextRun,level};

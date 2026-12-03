@@ -1,0 +1,35 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// Copyright (c) 2026 Dong.
+import {puzzleTarget,readPuzzleHistory} from './puzzle-quality.mjs';
+export const DIRECTOR_MODES=['auto','exchange','routing','timed'];
+export function normalizeDirector(input){
+  if(input==null)return {version:1,mode:'auto'};
+  if(typeof input!=='object'||Array.isArray(input)||input.version!==1||!DIRECTOR_MODES.includes(input.mode)||
+    Object.keys(input).some(k=>!['version','mode','inspiration'].includes(k))||
+    (input.inspiration!=null&&(typeof input.inspiration!=='string'||input.inspiration.length>160)))throw new Error('挑战要求格式无效');
+  const inspiration=input.inspiration?.trim();
+  return {version:1,mode:input.mode,...(inspiration?{inspiration}:{})};
+}
+export function readDirectorContract(input){
+  if(input==null)return null;
+  try{const {version,mode}=normalizeDirector({version:input.version,mode:input.mode});return {version,mode}}catch{return null}
+}
+export function directorTarget(context){
+  const target=puzzleTarget(context),{mode}=normalizeDirector(context.director);
+  if(mode==='auto')return target;
+  const secondary=['resource','exchange','routing','ordering','timed'].filter(t=>t!==mode);
+  const history=readPuzzleHistory(context.history).slice(-10),offset=((context.seed>>>0)+(context.index??1))%secondary.length;
+  const predicted=tag=>{
+    const tags=new Set([mode,tag,'resource']);if(tags.has('timed')&&!tags.has('routing'))tags.add('exchange');
+    return [...tags].sort().join('+');
+  };
+  const score=tag=>history.filter(h=>h.profile===predicted(tag)).length*20+
+    history.filter(h=>h.profile.split('+').includes(tag)).length;
+  const chosen=[...secondary].sort((a,b)=>score(a)-score(b)||
+    ((secondary.indexOf(a)-offset+secondary.length)%secondary.length)-((secondary.indexOf(b)-offset+secondary.length)%secondary.length))[0];
+  return {...target,tags:[mode,chosen]};
+}
+export function directorLabel(mode,locale='zh-CN'){
+  const labels={auto:['AI 自由设计','AI chooses'],exchange:['资源博弈','Resource tradeoffs'],routing:['双路换向','Reversible routes'],timed:['回合竞速','Timed challenge']};
+  return (labels[mode]??labels.auto)[locale==='en'?1:0];
+}

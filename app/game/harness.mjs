@@ -235,7 +235,7 @@ function checkRules(room, fact, recent, library, plan, protocolVersion = 1) {
   };
 }
 
-export async function generateRoom({ protocolVersion = 1, qualityVersion, history = [], index, seed, remembered, recent = [], library: entries = {} },
+export async function generateRoom({ protocolVersion = 1, qualityVersion, history = [], director, index, seed, remembered, recent = [], library: entries = {} },
   { provider, onProgress, signal, onDiagnostic, diagnosticId } = {}) {
   const fact = validateCarriedFact(remembered);
   let library = validateAssetLibrary(entries);
@@ -249,7 +249,7 @@ export async function generateRoom({ protocolVersion = 1, qualityVersion, histor
   if(qualityVersion!=null&&qualityVersion!==1)throw new Error('不支持这个玩法验收版本');
   if(qualityVersion===1){
     if(protocolVersion!==2||fact.version!==2)throw new Error('新玩法需要协议二和完整事实');
-    return generatePuzzleRoom({protocolVersion,qualityVersion,index,seed,remembered:fact,recent,library,history},
+    return generatePuzzleRoom({protocolVersion,qualityVersion,index,seed,remembered:fact,recent,library,history,director},
       {provider,onProgress,signal,onDiagnostic,diagnosticId},{
         reviewRules:room=>checkRules(room,fact,recent,library,{technique:'generated'},2),checkDrawing:drawingChecker(library,{}),
         newDrawingCheck:()=>drawingChecker(library,{})});

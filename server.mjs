@@ -14,6 +14,7 @@ import { readState } from './app/game/state.mjs';
 import { validateCarriedFact, validateRoom } from './app/game/schema.mjs';
 import { missingEnglish } from './app/game/i18n.mjs';
 import { modelFromEnvironment } from './app/server/provider.mjs';
+import {normalizeDirector} from './app/game/director.mjs';
 import { readPuzzleHistory } from './app/game/puzzle-quality.mjs';
 import { createGenerationLogger } from './app/server/generation-log.mjs';
 
@@ -81,7 +82,7 @@ function levelRequest(input) {
     if(!Array.isArray(raw)||raw.length>20)throw new Error('玩法历史超出范围');
     const history=readPuzzleHistory(raw);
     if(history.length!==raw.length)throw new Error('玩法历史格式无效');
-    quality={qualityVersion:1,history};
+    quality={qualityVersion:1,history,...(input.director!=null?{director:normalizeDirector(input.director)}:{})};
   }
   return { protocolVersion, index: input.index, seed: input.seed, remembered, recent,
     library: input.library ?? {},...quality };

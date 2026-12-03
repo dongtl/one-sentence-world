@@ -5,11 +5,14 @@ import {compilePuzzle} from './puzzle-program.mjs';
 import {synthesizePuzzle,proceduralDrawings} from './puzzle-synthesis.mjs';
 import {puzzleTarget,readPuzzleHistory,reviewPuzzle,puzzleFailureReport} from './puzzle-quality.mjs';
 import {validateRoom} from './schema.mjs';
+import {normalizeDirector,readDirectorContract,directorTarget} from './director.mjs';
+import {makeState} from './engine.mjs';
 
 export async function generatePuzzleRoom(request,{provider,onProgress,signal,onDiagnostic,diagnosticId}={},checks) {
   const {index,seed,remembered,library={},recent=[]}=request;
-  const history=readPuzzleHistory(request.history),target=puzzleTarget({index,seed,history});
-  const context={index,seed,remembered,library,history,target};
+  const director=normalizeDirector(request.director);
+  const history=readPuzzleHistory(request.history),target=directorTarget({index,seed,history,director});
+  const context={index,seed,remembered,library,history,target,director};
   const collaboration=[],attempts=[],programs=[],searchFailures=[];
   const started=performance.now();let current,delivered,failure;
   function emit(event){const stamped={...event,seq:collaboration.length+1,elapsedMs:Math.round(performance.now()-started)};
@@ -17,8 +20,13 @@ export async function generatePuzzleRoom(request,{provider,onProgress,signal,onD
   function inspect(room,plan,report=true){
     let base;
     try{base=checks.reviewRules(room);}catch(error){
-      if(report&&error.message.includes('找不到通关路径'))error.message+=' Engine reachable: '+JSON.stringify(puzzleFailureReport(room,remembered))+
-        '. Repair resource balance, dependencies or timer travel; never bypass memory.';
+      if(report&&error.message.includes('找不到通关路径')){
+        const evidence=puzzleFailureReport(room,remembered),aliases=new Map(Object.entries(plan.aliases??{}).map(([a,id])=>[id,a]));
+        const values=v=>Object.fromEntries(Object.entries(v).map(([id,value])=>[aliases.get(id)??id,value]));
+        error.message+=' Engine reachable: '+JSON.stringify({...evidence,initialValues:values(makeState(room,remembered).values),
+          closestExitValues:values(evidence.closestExitValues),unmetExit:evidence.unmetExit.map(([id,op,v])=>[aliases.get(id)??id,op,v])})+
+          '. Values use your program aliases. Repair resource balance, dependencies or timer travel; never bypass memory.';
+      }
       if(report&&error.message.includes('同一条解法仍然有效'))error.message+=' Counterfactual replay also wins. Require memory = carried.value on a mandatory progress operation and remove bypasses.';
       throw error;
     }
@@ -38,6 +46,7 @@ export async function generatePuzzleRoom(request,{provider,onProgress,signal,onD
   function finish(level,source){
     attempts.push({source,accepted:true,reason:source==='model'?'模型规则与玩法验收通过':'内置程序与玩法验收通过'});
     delivered={...level,source,protocolVersion:2,qualityVersion:1,attempts,collaboration,diagnosticId:diagnosticId??null,
+      ...(request.director?{director:readDirectorContract(director)}:{}),
       provenance:{source,model:source==='model'?String(provider?.modelName??'custom-provider'):null,promptVersion:'puzzle-program-v1'}};
     return delivered;
   }
@@ -88,7 +97,7 @@ export async function generatePuzzleRoom(request,{provider,onProgress,signal,onD
   finally{
     if(onDiagnostic){
       const record={id:diagnosticId??null,index,seed,qualityVersion:1,source:delivered?.source??'failed',
-        model:provider?.modelName??null,target,history,remembered,brief:delivered?.brief??current?.brief??null,
+        model:provider?.modelName??null,target,history,remembered,director:readDirectorContract(director),brief:delivered?.brief??current?.brief??null,
         quality:delivered?.quality??null,programs,design:delivered?.design??null,room:delivered?.room??null,
         attempts,searchFailures,stages:collaboration,error:failure?String(failure.message).slice(0,250):null};
       try{const saved=await onDiagnostic(record);if(delivered)delivered.diagnosticSaved=saved!==false;}
