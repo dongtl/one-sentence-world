@@ -5,7 +5,8 @@ import {directorLabel} from '../game/director.mjs';
 const element=id=>document.getElementById(id);
 function node(tag,text,className){const n=document.createElement(tag);if(text!=null)n.textContent=text;if(className)n.className=className;return n}
 function effectText(effect,en){
-  if(effect.after!==undefined)return effect.label+' '+effect.before+' → '+effect.after;
+  if(effect.after!==undefined)return effect.label+' '+effect.before+' → '+effect.after+(effect.wasted>0?
+    (en?' (cap '+effect.max+'; wasted '+effect.wasted+')':'（上限 '+effect.max+'，溢出 '+effect.wasted+'）'):'');
   if(effect.set!==undefined)return effect.label+' → '+effect.set;
   return effect.label+' '+(effect.add>0?'+':'')+effect.add+(effect.add>0?(en?' (cap '+effect.max+')':'（上限 '+effect.max+'）'):'');
 }

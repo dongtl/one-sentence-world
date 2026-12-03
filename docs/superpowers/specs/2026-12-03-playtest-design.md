@@ -52,6 +52,10 @@ In generated rooms show concrete exit conditions and live relevant progress/time
 
 ## Architecture and constraints
 
+Final review clarification: a selected reversible-route contract requires a relevant control that can change in both directions with the same other progress state, and is actually changed on the winning witness. One-use stages cannot masquerade as a mode by returning a bit to zero. A selected timing race requires a positive timer window that becomes unavailable at zero; waiting for an already-expired clock is insufficient. General legacy classification tags stay compatible.
+
+The browser runs the entire next-room transaction, including independent replay/quality verification, in its own module Worker. The main thread relays the fixed next-room HTTP request and progress events, owns cancellation/worker termination, and commits only a completed verified result. No long search blocks the cancel button. Auto-translation of loaded saves stays in memory until an explicit game command saves.
+
 - Existing dependency-free JavaScript/Node>=22, browser Canvas, safe JSON DSL. No new dependencies or generated executable code.
 - Pure modules for game assistance/rule presentation and contract normalization/target binding. Keep the UI entry module changes mostly wiring.
 - Existing server maximum two model requests, loopback and body checks, abort propagation, save atomicity/cross-tab checks, secret redaction and nested diagnostic projections remain.

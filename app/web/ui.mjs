@@ -2,7 +2,6 @@
 // Copyright (c) 2026 Dong.
 
 import { advance, isBeside, makeState, restoreFact, testConditions } from '../game/engine.mjs';
-import { generateRoom } from '../game/harness.mjs';
 import { readRoomMemory } from '../game/memory.mjs';
 import { assertInheritance, captureFact, factSentence, listMemoryFacts, normalizeMemoryDefinitions } from '../game/facts.mjs';
 import { LANGUAGE_KEY, languageFor, memorySentence, missingEnglish, translate } from '../game/i18n.mjs';
@@ -10,7 +9,7 @@ import { greenhouse, ROOM_NAMES } from '../game/rooms.mjs';
 import { factLabel, validateCarriedFact, validateRoom } from '../game/schema.mjs';
 import { EXIT_MARKER, factImpactText, inspectMarker, missionFor, previewFactChange, readResetRecord, resetConsequence } from './presentation.mjs';
 import { paintBoard } from './visuals.mjs';
-import { advanceRun } from './progression.mjs';
+import { advanceInWorker } from './generation-client.mjs';
 import { BACKUP_KEY, SAVE_KEY, loadSavedRun, persistSavedRun } from './saves.mjs';
 import { attachAudioControls } from './audio-ui.mjs';
 import {buildRunDiagnostic} from './diagnostics.mjs';
@@ -75,6 +74,12 @@ let refreshGenerationProgress = () => {};
 let generationController;
 let hintLevel=0;
 function clearHint(){hintLevel=0;element('hint-text').hidden=true;setText(element('request-hint'),'给我一点提示');}
+function refreshHint(){
+  if(run.current.won){clearHint();return;}
+  if(!hintLevel)return;
+  element('hint-text').hidden=false;element('hint-text').textContent=hintFor(run.room,run.current,{locale:language,level:hintLevel}).text;
+  setText(element('request-hint'),hintLevel<3?'再具体一点':'查看这一步提示');
+}
 
 memoryPanel.open = run.index > 0 || run.current.won;
 element('reset-result').open = Boolean(run.resetRecord);
@@ -144,7 +149,8 @@ async function translateSavedRoom() {
     if (missingEnglish(updated).length) throw new Error('翻译缺少房间文本');
     run.room = updated;
     invalidateLanguage();
-    if (!saveContext.needsBackup && !saveContext.warning) persist();
+    // Translation is a view update. The next explicit game command may save
+    // it with the new state; opening a valid old save never rewrites its bytes.
     render();
   } catch {
     if (run.room === original) {
@@ -596,7 +602,7 @@ function act(action) {
   const result = advance(run.room, run.current, action);
   run.current = result.state;
   note = result.note;
-  if (result.changed){rememberCommand(run,before);clearHint();persist();}
+  if (result.changed){rememberCommand(run,before);refreshHint();persist();}
   audio.feedback(run.room, before, action, result);
   render();
   if (run.current.won) missionButton.focus();
@@ -659,7 +665,7 @@ function walkTo(at, adjacent = false) {
     lastTransition = {before, action, result};
     if (result.note) note = result.note;
   }
-  if (path.length){rememberCommand(run,beforeWalk);clearHint();persist();}
+  if (path.length){rememberCommand(run,beforeWalk);refreshHint();persist();}
   if (lastTransition) audio.feedback(run.room, lastTransition.before, lastTransition.action, lastTransition.result);
   render();
   if (run.current.won) missionButton.focus();
@@ -826,9 +832,9 @@ async function nextStage(record) {
     refreshGenerationProgress();
   }
   try {
-    const result = await advanceRun(run,request,{
+    const result = await advanceInWorker(run,request,{
       generateRemote: (body,onProgress) => post('/api/next',body,onProgress,controller.signal),
-      generateOffline: (body,onProgress) => generateRoom(body,{onProgress,signal:controller.signal}),onProgress:report,signal:controller.signal
+      onProgress:report,signal:controller.signal
     });
     run = result.nextRun;
     verified = result.level;
@@ -939,7 +945,7 @@ canvas.addEventListener('click', routeClick);
 element('wait-turn').addEventListener('click',()=>act({type:'wait'}));
 element('undo-turn').addEventListener('click',()=>{
   if(awaitingInput()||!undoCommand(run))return;
-  audio.cancelNarration();clearHint();note='已撤销上一步，可以换一种尝试。';clearError();persist();render();
+  audio.cancelNarration();refreshHint();note='已撤销上一步，可以换一种尝试。';clearError();persist();render();
 });
 element('request-hint').addEventListener('click',()=>{
   if(awaitingInput()||run.current.won)return;

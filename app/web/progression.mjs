@@ -59,7 +59,7 @@ export async function advanceRun(run, request, {generateRemote, generateOffline,
     signal?.throwIfAborted();
     onProgress?.({stage:'fallback',status:'running',detail:'连接中断，正在准备内置关卡',detailEn:'Connection interrupted. Preparing an offline room.'});
     try { level = checkedLevel(await generateOffline(structuredClone(body), onProgress), true); }
-    catch (offlineError) { throw new AggregateError([remoteError,offlineError], '暂时无法生成下一关，本关进度仍保留。'); }
+    catch (offlineError) { signal?.throwIfAborted();throw new AggregateError([remoteError,offlineError], '暂时无法生成下一关，本关进度仍保留。'); }
   }
   signal?.throwIfAborted();
   const room = level.room;

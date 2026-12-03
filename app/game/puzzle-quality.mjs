@@ -246,7 +246,7 @@ export function analyzePuzzle(room,fact,solution,{maxStates=16000}={}) {
       decisions.push({values:group.values,area:group.area,options:options.slice(0,6)});
     }
   }
-  const selected=[],selectedOperations=[];let before=makeState(room,fact).values;
+  const selected=[],selectedOperations=[],witnessChanged=new Set();let before=makeState(room,fact).values;
   const everPositive=new Set(room.timers.filter(id=>before[id]>0));
   replay(room,solution,fact,(result,action)=>{if(action.type==='interact'){
     const object=room.objects.find(o=>o.id===action.id),operation=object.actions[result.interactionIndex];
@@ -256,6 +256,7 @@ export function analyzePuzzle(room,fact,solution,{maxStates=16000}={}) {
       effects:Object.keys(room.fields).filter(id=>before[id]!==result.state.values[id]).map(id=>[role(id),Math.sign(result.state.values[id]-before[id])]).sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b)))}));
     selectedOperations.push({object,operation,
       delta:Object.fromEntries(['water','power'].map(id=>[id,result.state.values[id]-before[id]]))});
+    for(const id of relevant)if(before[id]!==result.state.values[id])witnessChanged.add(id);
   }for(const id of room.timers)if(result.state.values[id]>0)everPositive.add(id);before=result.state.values;});
   const tags=[];
   if(selectedOperations.some(({delta})=>Object.values(delta).some(value=>value<0)))tags.push('resource');
@@ -271,12 +272,25 @@ export function analyzePuzzle(room,fact,solution,{maxStates=16000}={}) {
   }
   const progressField=id=>!['water','power',fact.definition.field].includes(id)&&!room.timers.includes(id)&&!reversible.has(id);
   const changedByRule=new Map();
+  const modeChanges=new Map();
   for(const node of graph.nodes)for(const edge of node.edges){
     const key=edge.action.id+'/'+edge.operation;if(edge.action.type!=='interact'||!used.has(key)||
       !Number.isFinite(graph.distance[edge.from])||!Number.isFinite(graph.distance[edge.to]))continue;
     if(!changedByRule.has(key))changedByRule.set(key,new Set());
-    for(const id of relevant)if(node.state.values[id]!==graph.nodes[edge.to].state.values[id])changedByRule.get(key).add(id);
+    for(const id of relevant)if(node.state.values[id]!==graph.nodes[edge.to].state.values[id]){
+      changedByRule.get(key).add(id);
+      if(!['water','power',fact.definition.field].includes(id)&&!room.timers.includes(id)){
+        const progress=[...relevant].filter(other=>other!==id&&!['water','power'].includes(other)&&!room.timers.includes(other));
+        if(progress.some(other=>node.state.values[other]!==graph.nodes[edge.to].state.values[other]))continue;
+        if(!modeChanges.has(id))modeChanges.set(id,new Map());
+        const group=progress.map(other=>node.state.values[other]).join(','),groups=modeChanges.get(id);
+        if(!groups.has(group))groups.set(group,new Set());
+        groups.get(group).add(node.state.values[id]+':'+graph.nodes[edge.to].state.values[id]);
+      }
+    }
   }
+  const reversibleRoutes=[...modeChanges].filter(([id,groups])=>witnessChanged.has(id)&&[...groups.values()].some(changes=>
+    [...changes].some(pair=>{const [a,b]=pair.split(':');return changes.has(b+':'+a)}))).length;
   const depth=new Map([...relevant].map(id=>[id,0]));
   for(let step=0;step<4;step++)for(const [key,{operation}] of used)for(const id of changedByRule.get(key)??[]){
     if(!progressField(id))continue;
@@ -290,11 +304,18 @@ export function analyzePuzzle(room,fact,solution,{maxStates=16000}={}) {
   const usedTimers=room.timers.filter(id=>everPositive.has(id)&&(selectedOperations.some(({operation})=>timerMatters(operation.when,id))||
     timerMatters(room.exit.when,id)||(terrainUsed&&timerMatters(room.water??[],id))));
   if(usedTimers.length)tags.push('timed');
+  const positiveWindow=(conditions,id)=>{
+    const guards=conditions.filter(c=>c[0]===id);if(!guards.length||testConditions(guards,{[id]:0}))return false;
+    for(let value=1;value<=room.fields[id].max;value++)if(testConditions(guards,{[id]:value}))return true;
+    return false;
+  };
+  const raceWindows=usedTimers.filter(id=>selectedOperations.some(({operation})=>positiveWindow(operation.when,id))||
+    positiveWindow(room.exit.when,id)||(terrainUsed&&positiveWindow(room.water??[],id))).length;
   tags.sort();
   const interactions=selected.length,tier=Math.min(4,1+Number(interactions>=4)+Number(decisions.length>=2)+Number(usedTimers.length>0));
   return {version:1,exhaustive:true,states:graph.nodes.length,interactions,decisions:decisions.length,
     choiceWitness:decisions[0]??null,tags,mechanics:exact.signature,strategy:hash(selected.join('|')),tier,
-    minInteractions:graph.distance[0],timers:usedTimers.length,dependencyDepth:Math.max(0,...depth.values())};
+    minInteractions:graph.distance[0],timers:usedTimers.length,reversibleRoutes,raceWindows,dependencyDepth:Math.max(0,...depth.values())};
 }
 
 export function reviewPuzzle(room,fact,solution,{history=[],target,maxStates}={}) {
@@ -306,6 +327,8 @@ export function reviewPuzzle(room,fact,solution,{history=[],target,maxStates}={}
   if(proof.decisions<(target?.minDecisions??1))fail('没有找到足够的真实资源、顺序或状态选择及其后果');
   if(!proof.tags.some(tag=>['resource','exchange','routing','timed'].includes(tag)))fail('缺少实际资源、换向或计时挑战');
   if(target?.tags?.some(tag=>!proof.tags.includes(tag)))fail('实际玩法未体现目标机制：'+target.tags.filter(tag=>!proof.tags.includes(tag)).join(', '));
+  if(target?.requiresReversibleRouting&&proof.reversibleRoutes<1)fail('所选双路换向需要实际使用可逆档位，分阶段的单向操作不能替代可逆换向');
+  if(target?.requiresTimeWindow&&proof.raceWindows<1)fail('所选回合竞速需要可以错过的正数倒计时窗口，仅等待归零不能替代竞速');
   const previous=readPuzzleHistory(history);
   if(previous.some(item=>item.mechanics===proof.mechanics))fail('交互机制重复：最近二十关已经出现相同机制，请重新设计');
   if(previous.slice(-2).some(item=>item.strategy===proof.strategy))fail('近期解题策略重复，调整数值或位置不足以成为新关');

@@ -38,7 +38,7 @@ const difference=shape({step:integer,action:text(240),kept:text(640),removed:tex
 const quality=shape({version:integer,exhaustive:boolean,states:integer,interactions:integer,decisions:integer,
   choiceWitness:nullable(shape({values,area:text(32),options:array(shape({objectId:text(64),operation:integer,from:position,before:values,
     travel:array(shape({type:text(12),dx:integer,dy:integer}),64),canWin:boolean,remainingInteractions:nullable(integer),after:values}),6)})),tags:array(text(16),5),mechanics:text(16),strategy:text(16),
-  tier:integer,minInteractions:integer,timers:integer,dependencyDepth:integer});
+  tier:integer,minInteractions:integer,timers:integer,reversibleRoutes:integer,raceWindows:integer,dependencyDepth:integer});
 const impact=shape({type:text(16),moves:integer,baselineMoves:nullable(integer),difference});
 const factBinding=shape({definitionId:text(64),subjectId:text(64),objectId:nullable(text(64)),field:text(64),value:integer,step:integer});
 const factProof=shape({carried:factBinding,next:nullable(factBinding),difference});
@@ -50,7 +50,7 @@ export function projectRoom(value){try{const room=validateRoom(value);if(room.tr
 export function projectFact(value){try{const fact=validateCarriedFact(value);if(fact.translations){const keys=[fact.subject?.label,fact.definition.label,...fact.definition.statements];
   fact.translations.en=Object.fromEntries(keys.filter(key=>key&&Object.hasOwn(fact.translations.en,key)).map(key=>[key,fact.translations.en[key]]));}return fact;}catch{return undefined;}}
 export const projectGenerationRecord=shape({id:nullable(text(64)),index:integer,seed:integer,qualityVersion:integer,director:readDirectorContract,
-  source:text(12),model:nullable(text(120)),target:shape({tier:integer,tags:array(text(16),5),minInteractions:integer,minDecisions:integer}),
+  source:text(12),model:nullable(text(120)),target:shape({tier:integer,tags:array(text(16),5),minInteractions:integer,minDecisions:integer,requiresReversibleRouting:boolean,requiresTimeWindow:boolean}),
   history:readPuzzleHistory,remembered:projectFact,brief:nullable(brief),quality:nullable(quality),
   programs:array(shape({attempt:integer,program:projectProgram,compiled:boolean,rejection:text(900)}),4),
   design:nullable(projectProgram),room:nullable(projectRoom),attempts,searchFailures:array(shape({attempt:integer,reason:text(900)}),512),

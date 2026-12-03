@@ -72,3 +72,10 @@ test('AI semantic field labels survive compilation and display without opaque pr
   const rows=roomReadout(room,makeState(room,puzzleFact()),'en');assert(rows.some(r=>r.label==='Dew collected'));
   assert(Object.values(room.fields).some(f=>f.label==='凝露已经收集'));
 });
+
+test('a fully clamped gain stays visible as wasted production in the exact forecast',async()=>{
+  const {deviceRules}=await assistance(),room=choiceRoom(),state=makeState(room,puzzleFact());state.values.water=3;
+  const effects=deviceRules(room,state,'collector','en').branches[0].effects;
+  const water=effects.find(e=>e.field==='water');assert(water,'Keep a fully wasted gain visible');
+  assert.equal(water.before,3);assert.equal(water.after,3);assert.equal(water.wasted,2);
+});

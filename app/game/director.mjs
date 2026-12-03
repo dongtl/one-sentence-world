@@ -27,7 +27,7 @@ export function directorTarget(context){
     history.filter(h=>h.profile.split('+').includes(tag)).length;
   const chosen=[...secondary].sort((a,b)=>score(a)-score(b)||
     ((secondary.indexOf(a)-offset+secondary.length)%secondary.length)-((secondary.indexOf(b)-offset+secondary.length)%secondary.length))[0];
-  return {...target,tags:[mode,chosen]};
+  return {...target,tags:[mode,chosen],...(mode==='routing'?{requiresReversibleRouting:true}:{}),...(mode==='timed'?{requiresTimeWindow:true}:{})};
 }
 export function directorLabel(mode,locale='zh-CN'){
   const labels={auto:['AI 自由设计','AI chooses'],exchange:['资源博弈','Resource tradeoffs'],routing:['双路换向','Reversible routes'],timed:['回合竞速','Timed challenge']};

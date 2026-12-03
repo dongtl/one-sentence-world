@@ -138,6 +138,12 @@ try {
   await poll(()=>evaluate('document.querySelector("#room-title").textContent==="Migration fixture"'),'Legacy translation did not finish');
   assert.equal(await evaluate('localStorage.getItem("one-sentence-world/run/1")'),legacyRaw,'Loading/auto translation must not migrate-write the original save');
   assert.equal(await evaluate('localStorage.getItem("one-sentence-world/backup/0.6")'),null);
+  const olderV2={...structuredClone(first),undoHistory:[{x:-99}],verification:{...first.verification,director:{version:99,mode:'timed'}}};
+  delete olderV2.room.translations;olderV2.room.title='版本二旧模型房间';
+  const olderV2Raw=JSON.stringify(olderV2);
+  await evaluate('localStorage.setItem("one-sentence-world/run/1",'+JSON.stringify(olderV2Raw)+')');await command('Page.reload');await ready();
+  await poll(()=>evaluate('document.querySelector("#room-title").textContent==="Migration fixture"'),'Version2 localization did not finish');
+  assert.equal(await evaluate('localStorage.getItem("one-sentence-world/run/1")')===olderV2Raw,true,'Automatic localization must not rewrite a valid v2 save before a command');
   async function loadSynthetic(room,current,startFact=null,verification=null,extra={}){
     const data={formatVersion:2,index:2,seed:781045,room,current,startFact,entryPhrase:'',latestPhrase:'',recent:[],verification,
       assetLibrary:room.assets??{},greenhouseExit:null,resetRecord:null,...extra};

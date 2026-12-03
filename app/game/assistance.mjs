@@ -60,8 +60,9 @@ export function deviceRules(room,state,id,locale='zh-CN'){
     const result=selected?advance(room,{...state,x:object.at[0]-1,y:object.at[1],won:false},{type:'interact',id}):null;
     const changed=new Set([...Object.keys(action.set),...Object.keys(action.add),...(selected?room.timers:[])]);
     const effects=[...changed].map(field=>({field,label:fieldLabel(room,field,locale),before:state.values[field],
-      ...(selected?{after:result.state.values[field]}:{}),set:action.set[field],add:action.add[field],max:room.fields[field].max}))
-      .filter(e=>!selected||e.before!==e.after);
+      ...(selected?{after:result.state.values[field],wasted:Math.max(0,(action.set[field]??state.values[field])+(action.add[field]??0)-room.fields[field].max)}:{}),
+      set:action.set[field],add:action.add[field],max:room.fields[field].max}))
+      .filter(e=>!selected||e.before!==e.after||Object.hasOwn(action.set,e.field)||Object.hasOwn(action.add,e.field));
     return {index,eligible,selected,conditions:action.when.map(c=>conditionView(room,state,c,locale)),effects};
   })};
 }

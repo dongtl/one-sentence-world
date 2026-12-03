@@ -60,6 +60,9 @@ try{
   assert.equal(await evaluate('document.querySelectorAll("#live-state [data-timer=true]").length'),first.room.timers.length);
   const beforeHint=first.current;for(let n=0;n<3;n++)await click('#request-hint');assert.deepEqual((await saved()).current,beforeHint);
   assert(await evaluate('!document.querySelector("#hint-text").hidden&&document.querySelector("#hint-text").textContent.length>3'));
+  await key('ArrowUp');assert.equal(await evaluate('document.querySelector("#hint-text").hidden'),false,'Detailed guidance survives a move');
+  assert.equal(await evaluate('document.querySelector("#request-hint").textContent'),'查看这一步提示');
+  await click('#undo-turn');assert.deepEqual((await saved()).current,beforeHint);
   await evaluate('document.querySelector("#language").value="en";document.querySelector("#language").dispatchEvent(new Event("change"))');
   assert.doesNotMatch(await evaluate('document.querySelector("#hint-text").innerText'),/[\u3400-\u9fff]/u,'Active hints must switch language');
   await evaluate('document.querySelector("#language").value="zh-CN";document.querySelector("#language").dispatchEvent(new Event("change"))');
@@ -73,6 +76,11 @@ try{
   assert(await evaluate('document.querySelector("#generation-elapsed").textContent.length>0'));await click('#generation-cancel');
   await poll(()=>evaluate('!document.querySelector("#memory-submit").disabled'),'Cancel did not release controls');
   assert.equal(await evaluate('localStorage.getItem("one-sentence-world/run/1")'),completed,'Cancel preserves raw saved progress');
+  await evaluate('globalThis.localCancelQueued=false;globalThis.fetch=(url,options)=>{if(String(url).includes("/api/next")){localCancelQueued=true;setTimeout(()=>document.querySelector("#generation-cancel").click(),0);return Promise.reject(new Error("test local recovery disconnect"))}return originalFetch(url,options)}');
+  await choose((await saved()).verification.factProof.next.definitionId);await click('#preview-confirm');
+  await poll(()=>evaluate('localCancelQueued&&!document.querySelector("#memory-dialog").open&&!document.querySelector("#memory-submit").disabled'),'Local cancellation did not finish');
+  assert.equal(await evaluate('localStorage.getItem("one-sentence-world/run/1")')===completed,true,'Queued cancellation must beat local synthesis and commit');
+  assert.match(await evaluate('document.querySelector("#game-note").textContent'),/取消|canceled/i,'Cancellation is not a generation failure');
   await evaluate('globalThis.fetch=originalFetch');await choose((await saved()).verification.factProof.next.definitionId);await confirm(2);
   const second=await saved();assert(second.verification.quality.tags.includes('routing'));assert.equal(second.undoHistory.length,0);
   await writeFile(join(output,'displayed-run.json'),JSON.stringify(second,null,2));

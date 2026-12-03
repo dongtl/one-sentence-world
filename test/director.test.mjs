@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {once} from 'node:events';
 import {generateRoom} from '../app/game/harness.mjs';
-import {puzzleTarget,puzzleHistoryEntry} from '../app/game/puzzle-quality.mjs';
+import {puzzleTarget,puzzleHistoryEntry,reviewPuzzle} from '../app/game/puzzle-quality.mjs';
 import {captureFact} from '../app/game/facts.mjs';
 import {puzzleFact,choiceProgram} from './helpers/puzzle-fixtures.mjs';
 import {deviceRecipe} from './helpers/facts-fixtures.mjs';
@@ -95,4 +95,32 @@ test('routing recovery is a return-path mirror puzzle, not the collector/process
   assert(!level.design.devices.some(d=>d.key==='collector'),'Use a distinct rule grammar');
   const selector=level.room.objects.find(o=>o.actions.some(a=>Object.values(a.set).includes(0))&&o.actions.some(a=>Object.values(a.set).includes(1)));
   assert(selector);assert(level.solution.filter(a=>a.type==='interact'&&a.id===selector.id).length>=2,'A -> B -> A is necessary');
+});
+
+test('selected routing rejects irreversible multi-stage actions even when the legacy routing tag is present',async()=>{
+  const {directorTarget}=await api(),program=choiceProgram(),fact=puzzleFact();delete program.fields.mode;
+  const workshop=program.devices.find(d=>d.key==='workshop');workshop.actions[0].when.push(['primed','=',1]);
+  program.devices.find(d=>d.key==='collector').actions.push(workshop.actions[0]);
+  program.devices=program.devices.filter(d=>!['workshop','selector'].includes(d.key));
+  const converter=program.devices.find(d=>d.key==='converter');converter.actions=[converter.actions[0]];
+  converter.actions[0].when=converter.actions[0].when.filter(([id])=>id!=='mode');
+  const {room}=compilePuzzle(program,{index:1,seed:3,remembered:fact});const solution=findSolution(room,fact);
+  assert.equal(solution.status,'solved');
+  assert.throws(()=>reviewPuzzle(room,fact,solution.actions,{target:directorTarget({index:1,seed:3,director:{version:1,mode:'routing'}})}),/reversible|可逆|换向/i);
+  program.fields.phase={start:0,max:1};
+  const stages=program.devices.find(d=>d.key==='collector').actions;
+  stages[0].when.push(['phase','=',0]);stages[0].set.phase=1;
+  stages[1].when.push(['phase','=',1]);stages[1].set.phase=0;
+  const staged=compilePuzzle(program,{index:1,seed:3,remembered:fact}).room;
+  assert.throws(()=>reviewPuzzle(staged,fact,findSolution(staged,fact).actions,
+    {target:directorTarget({index:1,seed:3,director:{version:1,mode:'routing'}})}),/reversible|可逆|换向/i,'A one-use workflow returning a bit to zero is not reversible control');
+});
+
+test('selected timed challenge rejects an exhausted startup clock that only gates waiting',async()=>{
+  const {directorTarget}=await api(),program=choiceProgram(),fact=puzzleFact();
+  program.fields.clock={start:1,max:1};program.timers=['clock'];
+  program.devices.find(d=>d.key==='workshop').actions[0].when.push(['clock','=',0]);
+  const {room}=compilePuzzle(program,{index:1,seed:3,remembered:fact});const solution=findSolution(room,fact);
+  assert.equal(solution.status,'solved');
+  assert.throws(()=>reviewPuzzle(room,fact,solution.actions,{target:directorTarget({index:1,seed:3,director:{version:1,mode:'timed'}})}),/window|窗口|竞速/i);
 });

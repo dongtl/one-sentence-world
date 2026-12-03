@@ -9,6 +9,7 @@ export function languageFor(preference) {
 }
 
 const english = new Map(Object.entries({
+  '本地生成任务未能完成，本关进度仍保留。':'Local generation could not finish. Your current room is preserved.',
   '正在构建下一个世界':'Building the next world',
   '取消并留在本关':'Cancel and stay here',
   '出口条件':'Exit requirements',

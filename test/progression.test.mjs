@@ -16,6 +16,14 @@ const request = current => ({protocolVersion: 2,index: 1,seed: current.seed,
   remembered: captureFact(greenhouse, won, 'greenhouse_bloom'),phrase: '这株幼苗已经开花',recent: [],library: {}});
 async function api() { let module; await assert.doesNotReject(async () => { module = await import('../app/web/progression.mjs'); }); return module; }
 
+test('aborting during local recovery preserves AbortError instead of wrapping cancellation as generation failure',async()=>{
+  const {advanceRun}=await api(),current=run(),before=structuredClone(current),controller=new AbortController();
+  await assert.rejects(advanceRun(current,request(current),{signal:controller.signal,
+    generateRemote:async()=>{throw Error('disconnected')},
+    generateOffline:async()=>{controller.abort();controller.signal.throwIfAborted()}}),{name:'AbortError'});
+  assert.deepEqual(current,before);
+});
+
 test('远端和内置生成均失败时，原关卡、事实和温室检查点保持原样', async () => {
   const {advanceRun} = await api();
   const current = run(); const before = structuredClone(current); let calls = 0;
