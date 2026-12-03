@@ -1,10 +1,17 @@
 import { createWorld, readWorld, captureMemory, resetWorld, applyRound, exactKeys } from './world.mjs';
 import { simulatePlan, dependenciesMatch, validatePlan } from './plans.mjs';
 
-const priorities = ['bloom', 'backup-power', 'preserve-pump'];
+export const PRIORITIES = Object.freeze(['bloom', 'backup-power', 'preserve-pump']);
 const identity = value => typeof value === 'string' && /^[\w:-]{1,100}$/.test(value);
 function proofKey(proof) { return JSON.stringify([proof.plan, proof.dependencies, proof.cost, proof.score]); }
 function fulfills(proof, priority) { return proof.score.won && (priority === 'bloom' || (priority === 'backup-power' ? proof.score.backupPower : proof.score.preservedPump)); }
+function validDependencies(dependencies) {
+  const allowed = ['turn', 'status', 'material', 'power', 'water', 'pump', 'lamp', 'bloom'];
+  return exactKeys(dependencies, ['worldId', 'values']) && typeof dependencies.worldId === 'string' && dependencies.worldId.length > 0 && dependencies.worldId.length <= 100
+    && exactKeys(dependencies.values, ['turn', 'status'], allowed)
+    && Object.entries(dependencies.values).every(([key, value]) => key === 'status' ? ['active', 'failed', 'won'].includes(value)
+      : Number.isInteger(value) && value >= 0 && value <= (key === 'turn' ? 8 : ['pump', 'lamp', 'bloom'].includes(key) ? 1 : 3));
+}
 
 // This is the trusted player boundary. No method here is exposed as an agent tool.
 export class WorldController {
@@ -21,13 +28,14 @@ export class WorldController {
   get plans() { return structuredClone([...this.#plans.values()]); }
   #fail(code) { return { ok: false, code, world: this.world }; }
   setGoal({ priority = 'bloom' } = {}) {
-    if (!priorities.includes(priority)) throw new Error('invalid-priority');
+    if (!PRIORITIES.includes(priority)) throw new Error('invalid-priority');
     this.cancel();
     this.#priority = priority;
     this.#goalVersion++;
     return { version: this.#goalVersion, priority };
   }
   propose({ id, owner, goalVersion, plan }) {
+    if (this.#world.status === 'won') return this.#fail('world-won');
     if (!identity(id) || !identity(owner)) return this.#fail('invalid-identity');
     if (goalVersion !== this.#goalVersion) return this.#fail('stale-goal');
     const previous = this.#plans.get(id);
@@ -67,18 +75,21 @@ export class WorldController {
       const { world, ...receipt } = result;
       this.#receipts.set(commandId, { key, result: structuredClone(receipt) });
     }
-    return result;
+    return structuredClone(result);
   }
-  approve(id, { commandId } = {}) {
-    return this.#command('approve', commandId, id, () => {
+  approve(id, { commandId, version } = {}) {
+    return this.#command('approve', commandId, { id, version }, () => {
+      if (this.#world.status === 'won') return this.#fail('world-won');
+      if (!Number.isSafeInteger(version) || version < 1) return this.#fail('plan-version-required');
       const candidate = this.#plans.get(id);
+      if (candidate && candidate.version !== version) return this.#fail('stale-plan-version');
       if (!candidate || candidate.status !== 'reviewed' || candidate.reviewedVersion !== candidate.version) return this.#fail('not-reviewed');
       if (candidate.goalVersion !== this.#goalVersion || !dependenciesMatch(this.#world, candidate.dependencies)) return this.#fail('stale-plan');
       const proof = simulatePlan(this.#world, candidate.plan);
       if (!proof.ok || !fulfills(proof, this.#priority)) return this.#fail('invalid-plan');
       candidate.status = 'approved';
       this.#active = { id, version: candidate.version, phase: candidate.plan.steps.length ? 'before-reset' : 'reset', index: 0, worldId: this.#world.id, revision: this.#world.revision };
-      return { ok: true, world: this.world, planId: id };
+      return { ok: true, world: this.world, planId: id, planVersion: version };
     });
   }
   executeNext({ commandId } = {}) {
@@ -138,7 +149,7 @@ export class WorldController {
   }
   static restore(data) {
     if (!exactKeys(data, ['schema', 'mode', 'world', 'goalVersion', 'priority', 'plans', 'receipts', 'active']) || data.schema !== 1 || data.mode !== 'swarm-rebuild'
-      || !Number.isSafeInteger(data.goalVersion) || data.goalVersion < 0 || !priorities.includes(data.priority) || !Array.isArray(data.plans) || !Array.isArray(data.receipts)) throw new Error('invalid-world-snapshot');
+      || !Number.isSafeInteger(data.goalVersion) || data.goalVersion < 0 || !PRIORITIES.includes(data.priority) || !Array.isArray(data.plans) || !Array.isArray(data.receipts)) throw new Error('invalid-world-snapshot');
     const controller = new WorldController({ world: data.world });
     controller.#goalVersion = data.goalVersion;
     controller.#priority = data.priority;
@@ -148,7 +159,9 @@ export class WorldController {
       if (!identity(id) || candidate?.id !== id || !identity(candidate.owner) || !Number.isSafeInteger(candidate.version) || candidate.version < 1
         || !Number.isSafeInteger(candidate.goalVersion) || candidate.goalVersion < 0 || candidate.goalVersion > data.goalVersion
         || !['candidate', 'reviewed', 'approved', 'executed', 'cancelled'].includes(candidate.status)
-        || !validatePlan(candidate.plan)) throw new Error('invalid-world-snapshot');
+        || !validatePlan(candidate.plan) || !validDependencies(candidate.dependencies)) throw new Error('invalid-world-snapshot');
+      const reviewed = ['reviewed', 'approved', 'executed'].includes(candidate.status) || Object.hasOwn(candidate, 'reviewer') || Object.hasOwn(candidate, 'reviewedVersion');
+      if (reviewed && (!identity(candidate.reviewer) || candidate.reviewer === candidate.owner || candidate.reviewedVersion !== candidate.version)) throw new Error('invalid-world-snapshot');
       controller.#plans.set(id, structuredClone(candidate));
     }
     for (const entry of data.receipts) {

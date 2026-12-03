@@ -54,7 +54,15 @@ The third bounded pair, using the configured `deepseek-flash` with low-effort th
 
 Both cases include explicit versioned handoff, a different member's fresh simulation/review, demo-player approval/reset, a save/load at the reset boundary, and independent replay of all submitted construction operations. The successful pair and all four earlier failed directives remain in ignored private evidence. These were three development revisions, with both protocol and model settings changed: **not a controlled thinking benchmark, not a stable 2/2 success rate**. The model chose two members rather than a forced five-member display.
 
-经典模式的隔离浏览器回归和声音回归通过：教程、三种事实选择、断网恢复、刷新续玩、取消、中文/英文与 1440/390/320 布局、声音独立开关/音量/静音/本机配音均按原流程检查。没有操控用户的浏览器会话。全量与最终独立代码检查记录随下方审查说明更新。
+经典模式的隔离浏览器回归和声音回归通过：教程、三种事实选择、断网恢复、刷新续玩、取消、中文/英文与 1440/390/320 布局、声音独立开关/音量/静音/本机配音均按原流程检查。没有操控用户的浏览器会话。
+
+## Independent review / 独立审查
+
+One fresh read-only whole-branch review identified nine Important issues. A classic-provider configuration issue was also graded Important because an irrelevant swarm option could prevent the existing game from starting. All ten received offline failing reproductions: **16 RED→GREEN regression tests**, followed by **210 passing full-suite tests**. No second review or extra live calls were substituted for tests.
+
+修复覆盖：施工/重置返回值与内部状态隔离；玩家批准绑定预览的方案版本与幂等收据；胜利世界停止新提案与模型调用；求助消息只在回答被接受后确认消费；方案改稿区分历史来源与仍需当前有效的依赖；验证器强制版本化批准并核对模型/样例来源；加载存档时拒绝可检测的不可能世界与缺少真实审查身份的状态；已取消或无效的新指令不撤销原有工作；全局事件序号与工具收据序号分开；新模式的配置只在需要该模式时校验。
+
+The two unchanged accepted model plans were then executed again through the corrected controller: version-bound demo-player approval, real construction, one truthful reset and snapshot restoration all passed the stricter eleven checks. This is explicitly recorded as **recorded-model-plan-replay, zero fresh model turns**, with SHA-256 links to the untouched original live reports. The original 32.341/10.455-second measurements remain historical model-run times; replay is not a new model success-rate sample. Legacy schema-1 reports retain their original unversioned approval format; new demo reports use schema 2. Local invariant checks are not cryptographic authenticity for edited save files.
 
 The offline fixture proves protocol and engine execution, not model intelligence. Controller snapshots restore committed work/remaining approvals, not unfinished model conversations. Raw directives/private histories are absent from diagnostic fields; model-derived plan titles or game text may reuse user words. New browser saves and all new pen.dev screens remain the next integration phase; the v0.9 classic UI, saves, language switching and audio are preserved. No new third-party assets, audio, dependencies or license changes are introduced.
 

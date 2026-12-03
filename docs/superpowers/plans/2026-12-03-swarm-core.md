@@ -34,10 +34,10 @@
 
 **Interfaces:** createWorld({id?}) and readWorld(data); applyRound(world,operations,{worldId,revision}) -> new immutable world/result; captureMemory(world,field) and resetWorld(world,fact,{id?}); solveWorld(world,{allowReset,maxStates}) distinguishes budget from exhaustive unsolved; simulatePlan(world,{steps,memory?,afterReset?}) -> authoritative trace, score, dependencies and human reset boundary. WorldController owns state, plan approval, execute-next-round, manual reset and idempotent command receipts; snapshot/restore only valid committed data.
 
-- [ ] Write failing tests: documented water/pump routes and different bonuses; no-reset exhaustive search; atomic overspend and same-start requirements; two repairs cannot race; invalid actions do not consume a turn; success-before-failure at turn8; false/stale/combined memory and banned material; one retained field; wrong memory recoverable; snapshot/duplicate-command does not roll state back; stale plan rejected.
-- [ ] Run `node --test test/swarm-world.test.mjs` and observe failures.
-- [ ] Implement pure bounded world/actions, plan simulation and controller. Derive costs and truth from registered rules, never from model-supplied numbers. End-round/reset have explicit distinct semantics.
-- [ ] Run focused and full `node --test`; commit task deliverable.
+- [x] Write failing tests: documented water/pump routes and different bonuses; no-reset exhaustive search; atomic overspend and same-start requirements; two repairs cannot race; invalid actions do not consume a turn; success-before-failure at turn8; false/stale/combined memory and banned material; one retained field; wrong memory recoverable; snapshot/duplicate-command does not roll state back; stale plan rejected.
+- [x] Run `node --test test/swarm-world.test.mjs` and observe failures.
+- [x] Implement pure bounded world/actions, plan simulation and controller. Derive costs and truth from registered rules, never from model-supplied numbers. End-round/reset have explicit distinct semantics.
+- [x] Run focused and full `node --test`; commit task deliverable.
 
 ### Task 2: Real game-scoped collaboration and controlled tools
 
@@ -45,10 +45,10 @@
 
 **Interfaces:** SwarmRuntime({controller,provider,limits,onEvent}) exposes runDirective({text,priority,signal}), inspect(public), revise/cancel and an internal scoped tool dispatcher. Provider.agentTurn({agent,goal,history,observation,tools},signal) returns bounded {actions:[{tool,args}],status:continue|yield|done}. Each member gets its own real role-delimited history. Tool receipts bind agent/task/attempt/world/goal versions. Artifacts are versioned and shared explicitly; accepted plans require independent actual simulation and a peer review before player approval. Coordinator can delegate/request help dynamically; members can share observations and seek review, not just occupy fixed pipeline stages.
 
-- [ ] Add failing fixture-provider tests that inspect distinct agent contexts and exercise model-directed delegation, actual tool simulation, failed draft/local revision, explicit handoff and peer review.
-- [ ] Pin resource/cardinality/budget limits, cancellation while provider pending, stale response after new world/goal, unknown tool/extra args, unshared artifact access, self-review rejection, no world changes before explicit controller action, and projection excluding raw directive/private histories.
-- [ ] Implement tools: observe, catalogue, delegate, inspect/share artifact, request_help, simulate, propose/revise plan, peer review and finish/yield. Derive plan dependencies and invalidate/recheck at current-world approval; keep unrelated observations/materials instead of whole-job rewrites. No privileged execution tools are exposed to unapproved agents.
-- [ ] Run `node --test test/swarm-world.test.mjs test/swarm-runtime.test.mjs`, then full suite; commit.
+- [x] Add failing fixture-provider tests that inspect distinct agent contexts and exercise model-directed delegation, actual tool simulation, failed draft/local revision, explicit handoff and peer review.
+- [x] Pin resource/cardinality/budget limits, cancellation while provider pending, stale response after new world/goal, unknown tool/extra args, unshared artifact access, self-review rejection, no world changes before explicit controller action, and projection excluding raw directive/private histories.
+- [x] Implement tools: observe, catalogue, delegate, inspect/share artifact, request_help, simulate, propose/revise plan, peer review and finish/yield. Derive plan dependencies and invalidate/recheck at current-world approval; keep unrelated observations/materials instead of whole-job rewrites. No privileged execution tools are exposed to unapproved agents.
+- [x] Run `node --test test/swarm-world.test.mjs test/swarm-runtime.test.mjs`, then full suite; commit.
 
 ### Task 3: Configured model adapter and reproducible core demo
 
@@ -56,8 +56,8 @@
 
 **Interfaces:** Agent turns use actual separate conversations and strict JSON action envelopes when native function calling is not used. Existing model configuration remains; load main .env in memory via OSW_MODEL_ENV_FILE for live worktree checks, never copy or print it. Demo controller explicitly plays the human approval/reset part and executes the model's submitted plan without filling missing steps from a template.
 
-- [ ] Write failing adapter tests: role/history isolation, bounded valid envelope, malformed/unknown action handling, original planner/API behavior unchanged. Make public reports identify fixture/model mode and actual calls/delegation/plan/repair outcomes.
-- [ ] Implement offline core demonstration with explicitly scripted fixtures, plus opt-in real-model checks for backup-power and preserve-pump priorities. The live runs must author different valid memory strategies, demonstrate real delegation and artifact handoff/peer review, then execute the accepted plans through the engine. Failure remains failure, no model-labeled fallback.
-- [ ] Verify core routes, full unit suite, existing browser/audio checks appropriate to provider compatibility; run at most a bounded pair of live directives and use failed receipts for targeted corrections. Further live attempts require a new change/identified concern and retain every failure.
-- [ ] Document actual evidence, launch commands, privacy/limits, human-only actions, and that UI/pen.dev is the next phase; commit.
-- [ ] One fresh whole-branch review; grade findings by player effect, one RED→GREEN fix pass and full suite. Preserve evidence/ledger, integrate under existing authorization. Do not touch HiveScope.
+- [x] Write failing adapter tests: role/history isolation, bounded valid envelope, malformed/unknown action handling, original planner/API behavior unchanged. Make public reports identify fixture/model mode and actual calls/delegation/plan/repair outcomes.
+- [x] Implement offline core demonstration with explicitly scripted fixtures, plus opt-in real-model checks for backup-power and preserve-pump priorities. The live runs must author different valid memory strategies, demonstrate real delegation and artifact handoff/peer review, then execute the accepted plans through the engine. Failure remains failure, no model-labeled fallback.
+- [x] Verify core routes, full unit suite, existing browser/audio checks appropriate to provider compatibility; run at most a bounded pair of live directives and use failed receipts for targeted corrections. Further live attempts require a new change/identified concern and retain every failure.
+- [x] Document actual evidence, launch commands, privacy/limits, human-only actions, and that UI/pen.dev is the next phase; commit.
+- [x] One fresh whole-branch review; grade findings by player effect, one RED→GREEN fix pass and full suite. Preserve evidence/ledger, integrate under existing authorization. Do not touch HiveScope.

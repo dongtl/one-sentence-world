@@ -28,7 +28,7 @@ test('dynamic delegation, private histories, failed simulation/local repair, exp
   assert.equal(report.experiments.some(item => item.plan.steps[0].length === 2 && item.result.code === 'insufficient-material'), true);
   assert.equal(JSON.stringify(controller.world) === before, true);
   assert.equal(controller.plans.find(plan => plan.status === 'reviewed')?.owner, 'builder');
-  assert.equal(controller.approve(report.readyPlans[0], { commandId: 'human-approved' }).ok, true);
+  assert.equal(controller.approve(report.readyPlans[0], { commandId: 'human-approved', version: report.proposals.find(plan => plan.id === report.readyPlans[0]).version }).ok, true);
   for (const call of provider.calls.filter(call => call.agent.id !== 'builder')) assert.equal(JSON.stringify(call.history).includes('PRIVATE_BUILDER'), false);
   assert.equal(provider.calls.filter(call => call.agent.id === 'builder').at(-1).history.length > 1, true);
   assert.equal(JSON.stringify(runtime.inspect()).includes('RAW_PRIVATE_DIRECTIVE'), false);

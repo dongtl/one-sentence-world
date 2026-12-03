@@ -54,11 +54,11 @@ export class ArtifactStore {
   #items = new Map();
   #counter = 0;
   constructor(prefix) { this.prefix = prefix; }
-  put({ owner, kind, data, dependencies, parents = [], id }) {
+  put({ owner, kind, data, dependencies, parents = [], provenance = [], id }) {
     id ??= `${this.prefix}:artifact-${++this.#counter}`;
     const versions = this.#items.get(id) ?? [];
     if (versions.length && versions[0].owner !== owner) throw new Error('artifact-not-owner');
-    const item = { ref: { id, version: versions.length + 1 }, owner, kind, data: structuredClone(data), dependencies: structuredClone(dependencies), parents: structuredClone(parents), access: new Set([owner]) };
+    const item = { ref: { id, version: versions.length + 1 }, owner, kind, data: structuredClone(data), dependencies: structuredClone(dependencies), parents: structuredClone(parents), provenance: structuredClone(provenance), access: new Set([owner]) };
     this.#items.set(id, [...versions, item]);
     return item;
   }
@@ -89,7 +89,7 @@ export class ArtifactStore {
   }
   metadata(world) {
     return [...this.#items.values()].flat().map(item => ({ ref: item.ref, owner: item.owner, kind: item.kind,
-      sharedWith: [...item.access].filter(id => id !== item.owner), current: this.latest(item.ref),
+      sharedWith: [...item.access].filter(id => id !== item.owner), current: this.latest(item.ref), parents: item.parents, provenance: item.provenance,
       stale: this.stale(item.ref, world) }));
   }
 }

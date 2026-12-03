@@ -2,6 +2,8 @@
 // Copyright (c) 2026 Dong. Domain-specific collaboration; no HiveScope runtime dependency.
 import { catalogue } from './world.mjs';
 import { simulatePlan } from './plans.mjs';
+import { dependenciesMatch } from './plans.mjs';
+import { PRIORITIES } from './controller.mjs';
 import { ArtifactStore, TOOL_DEFINITIONS, envelopeValid, validateTool, materialView, planKey } from './tools.mjs';
 
 const DEFAULT_LIMITS = Object.freeze({ maxAgents: 5, maxConcurrent: 2, maxCalls: 12, budgetMs: 90000 });
@@ -40,7 +42,7 @@ export class SwarmRuntime {
     });
   }
   #event(job, type, details = {}) {
-    const event = { sequence: job.events.length + 1, jobId: job.id, type, ...details };
+    const event = { ...details, sequence: job.events.length + 1, jobId: job.id, type };
     job.events.push(event);
     try { this.#onEvent(structuredClone(event)); } catch { /* Telemetry cannot change game semantics. */ }
   }
@@ -72,13 +74,14 @@ export class SwarmRuntime {
       goalVersion: job.goal.version, agentId: agent.id, taskVersion, attempt: agent.attempt, tool,
       ok: result.ok, ...(result.code && { code: result.code }), ...(result.ref && { ref: result.ref }) };
     job.receipts.push(receipt);
-    this.#event(job, 'tool-receipt', receipt);
+    const { sequence, ...details } = receipt;
+    this.#event(job, 'tool-receipt', { ...details, receiptSequence: sequence });
   }
   #observation(job, agent) {
     const materials = job.store.list(agent.id).map(materialView);
     return { world: this.#controller.world, catalogue: catalogue(), materials,
       agents: [...job.agents.values()].map(({ id, parent, status }) => ({ id, parent, status })),
-      inbox: structuredClone(agent.inbox.splice(0)), results: structuredClone(agent.results),
+      inbox: structuredClone(agent.inbox), results: structuredClone(agent.results),
       budget: { callsRemaining: this.#limits.maxCalls - job.calls, maxMembers: this.#limits.maxAgents, maxConcurrent: this.#limits.maxConcurrent } };
   }
   #tool(job, agent, name, args) {
@@ -133,12 +136,12 @@ export class SwarmRuntime {
     if (name === 'propose') {
       const simulation = read(args.simulation);
       if (simulation.kind !== 'simulation' || simulation.owner !== agent.id || !simulation.data.result.ok
-        || planKey(simulation.data.plan) !== planKey(args.plan) || store.stale(args.simulation, current)) return { ok: false, code: 'simulation-required' };
+        || planKey(simulation.data.plan) !== planKey(args.plan) || !dependenciesMatch(current, simulation.dependencies)) return { ok: false, code: 'simulation-required' };
       const controllerId = `${job.id}:${args.id}`;
       const result = this.#controller.propose({ id: controllerId, owner: agent.id, goalVersion: job.goal.version, plan: args.plan });
       if (!result.ok) return { ok: false, code: result.code };
       const item = put('plan', { controllerId, candidateVersion: result.candidate.version, title: args.title, plan: args.plan },
-        { id: `${job.id}:plan:${args.id}`, dependencies: result.proof.dependencies, parents: [args.simulation] });
+        { id: `${job.id}:plan:${args.id}`, dependencies: result.proof.dependencies, provenance: [args.simulation] });
       return returned(item);
     }
     if (name === 'review') {
@@ -163,6 +166,7 @@ export class SwarmRuntime {
     agent.attempt++;
     job.calls++;
     const version = agent.taskVersion;
+    const includedMessages = agent.inbox.slice();
     const observation = this.#observation(job, agent);
     const historyLength = agent.history.length;
     agent.history.push({ role: 'user', content: JSON.stringify({ goal: { ...job.goal, text: job.text }, task: agent.task, observation }) });
@@ -180,16 +184,21 @@ export class SwarmRuntime {
       if (!this.#fresh(job)) return;
       if (agent.taskVersion !== version) {
         agent.history.length = historyLength;
-        this.#receipt(job, agent, 'turn', { ok: false, code: 'stale-task' }, version);
+        const failure = { ok: false, code: 'stale-task' };
+        this.#receipt(job, agent, 'turn', failure, version);
+        agent.results.push(failure);
         agent.status = 'runnable'; return;
       }
       if (!envelopeValid(output)) {
         agent.history.length = historyLength;
         const failure = { ok: false, code: 'invalid-envelope' };
         this.#receipt(job, agent, 'turn', failure, version);
-        agent.results = [failure]; agent.status = 'runnable'; return;
+        agent.results.push(failure); agent.status = 'runnable'; return;
       }
       agent.history.push({ role: 'assistant', content: JSON.stringify(output) });
+      // Only an accepted response acknowledges the exact messages included in its input.
+      // New arrivals and requests interrupted by transport/schema/staleness remain pending.
+      agent.inbox = agent.inbox.filter(message => !includedMessages.includes(message));
       agent.results = [];
       for (const action of output.actions) {
         if (!this.#fresh(job)) return;
@@ -208,16 +217,26 @@ export class SwarmRuntime {
       agent.history.length = historyLength;
       const failure = { ok: false, code: ['invalid-envelope', 'invalid-history', 'model-json', 'model-truncated'].includes(error.code) ? error.code : 'provider-unavailable' };
       this.#receipt(job, agent, 'turn', failure, version);
-      agent.results = [failure]; agent.status = 'runnable';
+      agent.results.push(failure); agent.status = 'runnable';
     } finally { this.#wake(); }
+  }
+  #newJob(text, goal, status = 'running') {
+    const job = { id: `swarm-${crypto.randomUUID()}`, text, goal, world: this.#controller.world, calls: 0, peakConcurrent: 0,
+      store: null, agents: new Map(), pending: new Map(), receipts: [], events: [], readyPlans: new Set(), completionFeedback: 0, status, abort: new AbortController() };
+    job.store = new ArtifactStore(job.id);
+    return job;
   }
   async runDirective({ text, priority = 'bloom', signal } = {}) {
     if (typeof text !== 'string' || !text.trim() || text.length > 4000) throw new Error('invalid-directive');
+    if (!PRIORITIES.includes(priority)) throw new Error('invalid-priority');
+    if (signal?.aborted || this.#controller.world.status === 'won') {
+      const job = this.#newJob(text, { version: this.#controller.goalVersion, priority }, signal?.aborted ? 'cancelled' : 'world-closed');
+      this.#event(job, 'job-finished', { status: job.status, calls: 0 });
+      return this.#project(job);
+    }
     if (this.#current?.status === 'running') this.cancel('superseded');
     const goal = this.#controller.setGoal({ priority });
-    const job = { id: `swarm-${crypto.randomUUID()}`, text, goal, world: this.#controller.world, calls: 0, peakConcurrent: 0,
-      store: null, agents: new Map(), pending: new Map(), receipts: [], events: [], readyPlans: new Set(), completionFeedback: 0, status: 'running', abort: new AbortController() };
-    job.store = new ArtifactStore(job.id);
+    const job = this.#newJob(text, goal);
     this.#current = job;
     this.#member(job, 'coordinator', 'Organize only needed collaborators; propose a feasible plan meeting the player priority and obtain independent simulation/review. Do not execute or reset the world.');
     const stop = reason => { job.stopReason = reason; job.abort.abort(); this.#wake(); };

@@ -20,9 +20,10 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const physical = world => ['cycle', 'turn', 'status', 'material', 'power', 'water', 'pump', 'lamp', 'bloom'].map(key => world[key]);
 
 export function checkSwarmDemo(report) {
-  const checks = { proposal: false, delegation: false, handoff: false, peerReview: false, won: false, priority: false, oneFactReset: false, exactExecution: false, saveRestore: false };
+  const checks = { provenance: false, proposal: false, delegation: false, handoff: false, peerReview: false, playerApproval: false, won: false, priority: false, oneFactReset: false, exactExecution: false, saveRestore: false };
   try {
     const c = report.collaboration;
+    checks.provenance = ['fixture', 'model', 'custom'].includes(report.mode) && report.mode === c.mode;
     checks.delegation = c.agents.length >= 2 && c.receipts.some(r => r.tool === 'delegate' && r.ok);
     const candidate = c.proposals.find(p => p.id === c.readyPlans[0]);
     checks.proposal = c.status === 'ready' && Boolean(candidate);
@@ -34,11 +35,17 @@ export function checkSwarmDemo(report) {
     const { plan, commands, snapshot } = report.execution;
     const proof = simulatePlan(report.initialWorld, plan);
     if (!proof.ok || !candidate || !same(plan, candidate.plan)) return { passed: false, checks };
+    const approvals = commands.filter(command => command.type === 'approve');
+    checks.playerApproval = approvals.length === 1 && commands[0] === approvals[0]
+      && approvals[0].planId === candidate.id && approvals[0].version === candidate.version
+      && candidate.reviewedVersion === candidate.version && candidate.reviewer !== candidate.owner;
     let replay = readWorld(report.initialWorld);
     let resets = 0;
-    let valid = true;
+    let valid = checks.playerApproval;
+    const commandIds = new Set();
     for (const command of commands) {
-      if (command.actor !== 'demo-player' || !command.ok) { valid = false; break; }
+      if (command.actor !== 'demo-player' || !command.ok || typeof command.commandId !== 'string' || !command.commandId.length || commandIds.has(command.commandId)) { valid = false; break; }
+      commandIds.add(command.commandId);
       if (command.type === 'approve') continue;
       const result = command.type === 'round' ? applyRound(replay, command.operations, { worldId: replay.id, revision: replay.revision })
         : command.type === 'reset' ? resetWorld(replay, command.fact, { id: command.world.id }) : { ok: false };
@@ -59,9 +66,35 @@ export function checkSwarmDemo(report) {
   return { passed: Object.values(checks).every(Boolean), checks };
 }
 export function summarizeSwarmChecks(results, { requireModel = true } = {}) {
-  const missing = priorities.filter(priority => !results.some(report => report.priority === priority && (!requireModel || report.mode === 'model') && checkSwarmDemo(report).passed));
-  const memories = new Set(results.filter(report => checkSwarmDemo(report).passed).map(report => report.execution.plan.memory));
+  const eligible = results.filter(report => priorities.includes(report.priority) && (!requireModel || report.mode === 'model') && checkSwarmDemo(report).passed);
+  const missing = priorities.filter(priority => !eligible.some(report => report.priority === priority));
+  const memories = new Set(eligible.map(report => report.execution.plan.memory));
   return { passed: !missing.length && memories.size >= 2, missing, differentStrategies: memories.size >= 2, requireModel };
+}
+export function executeReviewedPlan(controller, candidate) {
+    const commands = [];
+    const record = (type, result, extra = {}) => {
+      if (!result.ok) throw new Error(`demo-player:${type}:${result.code}`);
+      commands.push({ actor: 'demo-player', type, ok: true, world: result.world, ...extra });
+    };
+    record('approve', controller.approve(candidate.id, { commandId: 'demo-approve', version: candidate.version }), { planId: candidate.id, version: candidate.version, commandId: 'demo-approve' });
+    let index = 0;
+    for (const operations of candidate.plan.steps) {
+      const commandId = `demo-round-${++index}`;
+      record('round', controller.executeNext({ commandId }), { operations, commandId });
+    }
+    // Restore committed state and approval; private/in-flight model turns are never restored.
+    controller = WorldController.restore(JSON.parse(JSON.stringify(controller.snapshot())));
+    if (candidate.plan.memory !== undefined) {
+      const fact = captureMemory(controller.world, candidate.plan.memory);
+      record('reset', controller.reset(fact, { commandId: 'demo-reset' }), { fact, commandId: 'demo-reset' });
+      for (const operations of candidate.plan.afterReset) {
+        const commandId = `demo-round-${++index}`;
+        record('round', controller.executeNext({ commandId }), { operations, commandId });
+      }
+    }
+    const execution = { planId: candidate.id, plan: candidate.plan, commands, score: scoreWorld(controller.world), snapshot: controller.snapshot() };
+    return { controller, execution };
 }
 export async function runSwarmDemo({ provider = fixtureProvider(), priority = 'backup-power', text = directives[priority], signal, onEvent = () => {} } = {}) {
   let controller = new WorldController();
@@ -72,25 +105,11 @@ export async function runSwarmDemo({ provider = fixtureProvider(), priority = 'b
   let execution = null;
   if (collaboration.status === 'ready') {
     const candidate = controller.plans.find(p => p.id === collaboration.readyPlans[0]);
-    const commands = [];
-    const record = (type, result, extra = {}) => {
-      if (!result.ok) throw new Error(`demo-player:${type}:${result.code}`);
-      commands.push({ actor: 'demo-player', type, ok: true, world: result.world, ...extra });
-    };
-    record('approve', controller.approve(candidate.id, { commandId: 'demo-approve' }), { planId: candidate.id });
-    let index = 0;
-    for (const operations of candidate.plan.steps) record('round', controller.executeNext({ commandId: `demo-round-${++index}` }), { operations });
-    // Restore committed state and approval; private/in-flight model turns are never restored.
-    controller = WorldController.restore(JSON.parse(JSON.stringify(controller.snapshot())));
-    if (candidate.plan.memory !== undefined) {
-      const fact = captureMemory(controller.world, candidate.plan.memory);
-      record('reset', controller.reset(fact, { commandId: 'demo-reset' }), { fact });
-      for (const operations of candidate.plan.afterReset) record('round', controller.executeNext({ commandId: `demo-round-${++index}` }), { operations });
-    }
-    execution = { planId: candidate.id, plan: candidate.plan, commands, score: scoreWorld(controller.world), snapshot: controller.snapshot() };
+    ({ controller, execution } = executeReviewedPlan(controller, candidate));
   }
   const noReset = solveWorld(initialWorld, { allowReset: false });
-  const report = { schema: 1, mode: collaboration.mode, model: provider.modelName ?? null, modelSettings: provider.swarmSettings ?? null, priority, elapsedMs: Math.round(performance.now() - started),
+  const report = { schema: 2, mode: collaboration.mode, model: provider.modelName ?? null, modelSettings: provider.swarmSettings ?? null, priority, elapsedMs: Math.round(performance.now() - started),
+    validation: { kind: collaboration.mode === 'model' ? 'live-model-run' : 'fixture-run', freshModelTurns: collaboration.mode === 'model' ? collaboration.calls : 0 },
     initialWorld, finalWorld: controller.world, proof: { noReset }, collaboration, execution };
   return { ...report, ...checkSwarmDemo(report) };
 }

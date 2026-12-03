@@ -128,13 +128,14 @@ function offer(controller, plan = waterPlan) {
   assert.equal(candidate.ok, true);
   assert.equal(controller.review('plan', { reviewer: 'checker', simulation: simulatePlan(controller.world, plan) }).ok, true);
 }
+const approve = (controller, id, options) => controller.approve(id, { version: controller.plans.find(candidate => candidate.id === id)?.version ?? 1, ...options });
 
 test('player approval, round execution and explicit human reset are distinct durable transactions', () => {
   const controller = new WorldController();
   controller.setGoal({ priority: 'backup-power' });
   offer(controller);
   assert.equal(controller.executeNext({ commandId: 'early' }).code, 'not-approved');
-  assert.equal(controller.approve('plan', { commandId: 'approve' }).ok, true);
+  assert.equal(approve(controller, 'plan', { commandId: 'approve' }).ok, true);
   assert.equal(controller.executeNext({ commandId: 'round-1' }).world.turn, 1);
   assert.equal(controller.executeNext({ commandId: 'round-2' }).awaitingReset, true);
   assert.equal(controller.world.water, 3);
@@ -161,12 +162,12 @@ test('stale intent/world plans and self reviews cannot get player approval; canc
   assert.equal(controller.propose({ id: 'p', owner: 'a', goalVersion: 0, plan: waterPlan }).code, 'stale-goal');
   controller.propose({ id: 'p', owner: 'a', goalVersion: controller.goalVersion, plan: waterPlan });
   assert.equal(controller.review('p', { reviewer: 'a', simulation: simulatePlan(controller.world, waterPlan) }).code, 'self-review');
-  assert.equal(controller.approve('p', { commandId: 'unreviewed' }).code, 'not-reviewed');
+  assert.equal(approve(controller, 'p', { commandId: 'unreviewed' }).code, 'not-reviewed');
   offer(controller);
   controller.setGoal({ priority: 'preserve-pump' });
-  assert.equal(controller.approve('plan', { commandId: 'stale' }).ok, false);
+  assert.equal(approve(controller, 'plan', { commandId: 'stale' }).ok, false);
   offer(controller, pumpPlan);
-  controller.approve('plan', { commandId: 'approve' });
+  approve(controller, 'plan', { commandId: 'approve' });
   controller.executeNext({ commandId: 'built' });
   const before = JSON.stringify(controller.world);
   controller.cancel();
@@ -184,7 +185,7 @@ test('a plan authored in a retained world survives save/load and resumes from it
   const controller = new WorldController({ world });
   controller.setGoal({ priority: 'backup-power' });
   offer(controller, { steps: [['repair_lamp'], ['grow']] });
-  controller.approve('plan', { commandId: 'approve' });
+  approve(controller, 'plan', { commandId: 'approve' });
   controller.executeNext({ commandId: 'lamp' });
   const restored = WorldController.restore(controller.snapshot());
   assert.equal(restored.executeNext({ commandId: 'bloom' }).world.status, 'won');
@@ -195,7 +196,7 @@ test('an already useful memory can be approved with an immediate explicit reset;
   const controller = new WorldController({ world });
   controller.setGoal({ priority: 'preserve-pump' });
   offer(controller, { steps: [], memory: 'pump', afterReset: [['repair_lamp', 'fill'], ['grow']] });
-  controller.approve('plan', { commandId: 'approve' });
+  approve(controller, 'plan', { commandId: 'approve' });
   assert.equal(controller.executeNext({ commandId: 'must-reset' }).code, 'human-reset-required');
   assert.equal(controller.reset(captureMemory(world, 'pump'), { commandId: 'reset' }).ok, true);
   controller.executeNext({ commandId: 'build' });

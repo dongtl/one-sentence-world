@@ -31,6 +31,19 @@ export function readWorld(data) {
     || !Number.isInteger(data.turn) || data.turn < 0 || data.turn > MAX_ROUNDS
     || fields.some(key => !Number.isInteger(data[key]) || data[key] < 0 || data[key] > (['pump', 'lamp', 'bloom'].includes(key) ? 1 : 3))
     || data.status !== (data.bloom ? 'won' : data.turn === MAX_ROUNDS ? 'failed' : 'active')) throw new Error('invalid-world');
+  const bad = () => { throw new Error('invalid-world-invariants'); };
+  if (data.revision !== data.turn || ![1, 3].includes(data.material) || ![0, 3].includes(data.water)) bad();
+  if (data.bloom && (data.cycle < 2 || data.turn < 1 || !data.lamp || data.water !== 3 || data.material !== 1 || data.power !== (data.pump ? 0 : 1))) bad();
+  if (data.cycle === 1) {
+    if (data.bloom || (data.material === 3 && (data.pump || data.lamp || data.water || data.power !== 3))
+      || (data.material === 1 && data.pump + data.lamp !== 1)
+      || (data.lamp && (data.water || data.power !== 3))
+      || (data.pump && (data.water === 0 ? data.power !== 3 : data.power > 2))) bad();
+  }
+  if (data.turn === 0 && (data.material !== 3 || data.bloom || MEMORY_FIELDS.filter(field => data[field] !== BASE_VALUES[field]).length > 1)) bad();
+  if (data.material === 1 && !data.pump && !data.lamp) bad();
+  if (data.material === 3 && data.lamp && (data.pump || data.water || data.power !== 3)) bad();
+  if (data.pump && data.lamp && (data.water === 0 ? data.power !== 3 : data.power > 2)) bad();
   return structuredClone(data);
 }
 export function scoreWorld(world) {

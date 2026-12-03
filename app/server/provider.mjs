@@ -50,7 +50,6 @@ export function modelFromEnvironment(env, request = fetch) {
   if (!['https:', 'http:'].includes(url.protocol)) throw new Error('OSW_MODEL_URL 必须是 HTTP 或 HTTPS URL');
   const deepSeekFlash = url.hostname === 'api.deepseek.com' && env.OSW_MODEL_NAME === 'deepseek-flash';
   const swarmThinking = env.OSW_SWARM_THINKING ?? 'enabled';
-  if (!['enabled', 'disabled'].includes(swarmThinking)) throw new Error('OSW_SWARM_THINKING must be enabled or disabled');
   const timeout = Number(env.OSW_MODEL_TIMEOUT_MS ?? 20000);
   if (!Number.isInteger(timeout) || timeout < 1000 || timeout > 30000) {
     throw new Error('OSW_MODEL_TIMEOUT_MS 必须在 1000 至 30000 之间');
@@ -126,6 +125,7 @@ export function modelFromEnvironment(env, request = fetch) {
     swarmSettings: { protocol: 'json-action-envelope', thinking: deepSeekFlash ? swarmThinking : 'provider-default', reasoningEffort: deepSeekFlash && swarmThinking === 'enabled' ? 'low' : null,
       maxTokens: deepSeekFlash && swarmThinking === 'enabled' ? 8192 : 2048 },
     async agentTurn({ agent, history, tools }, deadline) {
+      if (deepSeekFlash && !['enabled', 'disabled'].includes(swarmThinking)) throw new Error('OSW_SWARM_THINKING must be enabled or disabled');
       if (!Array.isArray(history) || !history.length || history.length > 24 || history.length % 2 !== 1
         || history.some((message, index) => message?.role !== (index % 2 ? 'assistant' : 'user') || typeof message.content !== 'string' || message.content.length > 64000)
         || JSON.stringify(history).length > 180000) throw modelError('invalid-history', 'Invalid swarm history / 蜂群上下文无效');
