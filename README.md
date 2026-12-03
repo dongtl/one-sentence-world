@@ -4,55 +4,25 @@ English · [简体中文](README.zh-CN.md)
 
 A browser puzzle game where one true sentence survives a reset. Carry a fact into the next room and let AI agents turn it into a new puzzle, with device drawings and a verified solution.
 
-![v0.9 gameplay with live progress, exact rules, and an experiment-friendly device inspector](docs/images/playtest-v090-en.png)
+![v0.11 game UI](docs/images/ui-v011-graphite-en.png)
 
-*Actual v0.9.0 gameplay. The pictured prism room is honestly labeled procedural recovery; AI writes full rule programs when its design passes the same independent checks.*
+*Actual v0.11.0 authored tutorial, Graphite theme. The puzzle and device rules are shared by all themes.*
 
 **Explore → keep one true fact → reset → enter a puzzle shaped by that fact.**
 
-## Swarm rebuilding: play in the browser (v0.10)
+## Themes and fitting the game to your screen
 
-The next mode lets you **command agents to rebuild the current world**. The first mission is a greenhouse with 3 material and 3 power. Repairing both necessary facilities costs 4 material: a truthful one-fact reset is essential. Saving water can preserve backup power; saving a repaired facility can preserve the pump at victory. These are different resource strategies.
+Choose **Forest**, **Graphite**, or **Warm paper** in the header. The page, terrain, built-in devices and generated device recipes change together; the geometry, rules, inherited fact and gameplay save stay the same. Graphite is the neutral default. The preference is saved independently and can be changed during a run. Sound settings are in the header **Sound** menu, with independent music/effects/local voice/mute.
 
-Start with `npm start` (Windows PowerShell: `npm.cmd start`) and open **[Swarm rebuilding](http://127.0.0.1:4173/swarm)**. The header links both ways between it and classic exploration at `/`. They use separate saves. No frontend build or dependencies to install. Chinese/English and independent music/effects/local narration/mute work in both modes.
+The desktop map uses the available height and width. Its controls, objective, device action and **Keep one sentence** entry fit tested ordinary desktop viewports including 1366×768 and 1528×732 (roughly a 1910×915 window at125% scaling). Click **Keep one sentence** or press R to open the existing fact form; preview and confirmation remain explicit. Phones stack naturally. Dense/tall maps retain a24px cell minimum and accessible local/page scrolling instead of hiding controls. Long help, generation logs, warnings and unusually constrained viewports can still scroll.
 
-![Swarm rebuilding: a real model proposal in the playable greenhouse](docs/images/swarm-v010-en.png)
+| Forest | Graphite | Warm paper |
+| --- | --- | --- |
+| ![Forest theme](docs/images/ui-v011-forest-en.png) | ![Graphite theme](docs/images/ui-v011-graphite-en.png) | ![Warm paper theme](docs/images/ui-v011-paper-en.png) |
 
-*Actual browser UI replaying the retained, independently reviewed model run. This screenshot makes no new model calls. The greenhouse is one bounded mission; it is not yet an endless construction game.*
+Swarm collaboration is a backend development reference. The separate construction experiment has been removed from normal game navigation and this play guide. Its code remains available in [developer experiment notes](docs/experiments/swarm-rebuilding.md); it is not another player mode to learn. Integrating its orchestration into the original generation pipeline is separate future work.
 
-1. Choose **Make it bloom**, **Bloom with backup power**, or **Bloom with the pump intact**. Optionally add a directive. Changing the dropdown alone does not change an existing proposal: ask the swarm to plan again to submit the new preference.
-2. Press **Ask the swarm to plan**. Members delegate, share versioned artifacts, simulate and review. The page shows actual events, calls and elapsed time. Waiting spends no game rounds. A cancelled or failed job leaves committed construction intact; there is no scripted model-success fallback.
-3. **Review proposal** shows actual engine-simulated rounds, costs, the future retained fact and final tradeoff. **Approve this version**, then **Build the next round**. Approval never executes all rounds automatically.
-4. At the reset boundary, choose a fact **already true now**. Compare all values before/after, then confirm. Only that atom survives; other resources/facilities return to baseline and the round counter returns to zero. A different fact clears the approved remaining route.
-5. Continue the approved rounds to a real bloom. The result checks your selected preference. After eight unsuccessful construction rounds, preserve a fact and retry or rechallenge the baseline. A won mission offers rechallenge, with no automatic next mission or paid request.
-
-Click a labeled facility to see its exact rules. **Build manually** uses the same real costs and preconditions, accepts up to two compatible operations with costs totaled, and cancels an unexecuted proposal when construction succeeds. Without a configured model, the primary button offers manual practice and the source is explicitly labeled. Text cannot invent resources or arbitrary new physics. On phones the scene becomes a readable facility list and the primary action remains at the bottom.
-
-![Exactly one current fact survives: full before-and-after preview](docs/images/swarm-memory-v010-en.png)
-
-*Same retained real-model run, replayed in the shipped UI. The preview is not a world mutation.*
-
-~~~sh
-# Offline, explicitly SCRIPTED protocol fixture; no API calls or keys
-npm run demo:swarm -- --lang en
-
-# Real agents: configure the game's .env as described below, then opt in
-npm run verify:swarm:model -- --en
-~~~
-
-In Windows PowerShell, use `npm.cmd` in place of `npm`. The real check sends two directives to your configured model: prioritize backup power, then preserve the repaired pump. Each directive allows at most **5 members, 2 concurrent requests, 12 model turns and 90 seconds**. API usage is billed by your provider. `demo:swarm -- --model --priority backup-power --lang en` runs only one live case. Without `--model`, the demo never loads model credentials.
-
-Members have separate conversations, dynamically delegate work, explicitly share artifact versions, simulate proposals, and obtain another member's independent review. There is no agent shell, arbitrary file access or generated-code execution. JSON action envelopes are executed by the harness; this adapter does not claim native function calling. Official DeepSeek Flash uses low-effort thinking for this new core; `OSW_SWARM_THINKING=disabled` opts into the measured fast mode. Classic model settings are unchanged. Private reasoning is discarded, not displayed or exported.
-
-The CLI's clearly named **demo-player** automates human approval/construction/reset only for its demonstration. In the browser **you** perform them. Agents only propose and simulate. **Collaboration & construction** opens public tool events and player commits; export contains the mode's checkpoint and public records, not private conversations or a raw-directive field. Typed directives are transient. Tool failures and rejected experiments remain visible. Private runs, profiles and logs under `work/` are ignored from Git.
-
-**Autosave:** every committed command and public planning update saves to `one-sentence-world/swarm/1`; one previous valid checkpoint is retained. Reload/restart using the **same browser and address/port** resumes the world and approved remaining rounds, including a pending reset. Unfinished model calls are marked interrupted and must be started again. Damaged bytes are preserved until explicit backup recovery or a new game; export the raw damaged save first if needed. Full/blocked storage warns and continues in memory. Clearing browser data, changing origin/device or private browsing may lose the local save. Export is currently for backup/diagnostics, with no in-game import UI. Classic progress uses another key.
-
-Continue the same save in one tab. If another page changes it, this page stops writing and offers separate local/shared exports before reloading the latest checkpoint. Full in-memory records remain downloadable even beyond the autosave size cap; the log shows the latest 256 entries. Manual preferences save and determine the result; editing a pending proposal's preference is a draft until replanning or manual construction. A temporary service connection failure offers **Retry connection**, separate from “no model configured” and from the last run's recorded source.
-
-Use the computer instructions below on Windows or macOS. For same-Wi-Fi phones, use the computer's LAN address and append `/swarm`, e.g. `http://192.168.1.20:4173/swarm`; `127.0.0.1` on a phone means the phone itself. No desktop/mobile app is required. Model configuration stays in the **server's** `.env`, never in phone settings or frontend JavaScript. Restart the service after configuring it. For hosting, the same Node service serves the page and `/api/swarm`; this mode is not a static-only deployment. The bounded shared job gate is not user authentication or per-user billing isolation.
-
-`npm run verify:swarm:browser` runs isolated offline fixture/manual UI checks with no model usage. `npm run verify:swarm:browser -- --model` opts into **exactly two** bounded live page/HTTP playthroughs. It reads the game's `.env` or `OSW_MODEL_ENV_FILE`; never put API keys on the command line. See [v0.10 browser design and evidence](docs/releases/0.10.0.md), [native pen.dev source](design/swarm-rebuild.pen), and [core design](docs/releases/swarm-core.md). Two observed successful runs do not establish reliability, subjective fun or commercial readiness.
+[UI iteration evidence](docs/releases/0.11.0.md) · [Native pen.dev design](design/game-ui.pen)
 
 ## Direct the AI, then test its world
 

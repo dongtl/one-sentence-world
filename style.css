@@ -447,3 +447,77 @@ dialog h2 { font-size: 23px; }
   #generation-source { padding-right: 0; }
   .map-intention { flex-basis: 100%; text-align: center; }
 }
+
+/* The normal play screen gives its height to the map and actions. */
+.header-actions {gap:10px;flex-wrap:wrap;justify-content:flex-end;}
+.header-actions>.quiet,.language-picker select {min-height:36px;font-size:12px;}
+.header-actions .mode {font-size:11px;}
+.page {padding-top:12px;padding-bottom:24px;}
+.room-intro {margin-bottom:12px;}
+.room-tag {font-size:11px;}
+.room-intro h1 {font-size:clamp(24px,2.5vw,30px);line-height:1.2;margin-block:3px 4px;}
+.room-intro .muted {font-size:13px;line-height:1.5;max-width:85ch;}
+.world-rule {margin-top:5px;font-size:12px;line-height:1.5;}
+.inherited,.carry-explanation {margin-top:3px;font-size:12px;line-height:1.5;}
+#generation-source {font-size:11px;line-height:1.5;}
+#export-diagnostics {font-size:11px;min-height:28px;}
+.mission-panel {padding:13px 15px;}
+.mission-copy h2 {font-size:21px;}
+.mission-copy p {font-size:13px;line-height:1.45;}
+.tutorial-steps {margin-bottom:10px;}
+.tutorial-steps li {min-height:26px;font-size:11px;}
+#mission-action {margin-top:10px;min-height:38px;}
+.mission-meters {margin-top:10px;padding-top:8px;gap:7px 12px;}
+.condition-summary {font-size:11px;}
+.map-viewport {display:flow-root;max-width:100%;overflow-x:auto;overflow-y:visible;}
+.board-wrap {max-width:none;}
+.board-controls {gap:6px;}
+.board-controls .quiet {font-size:12px;padding:7px 10px;min-height:36px;}
+.board-footer {flex-wrap:wrap;align-items:start;}
+.game-note {font-size:12px;flex:1 1 200px;}
+.inspector {align-items:stretch;gap:7px;padding:12px;}
+.inspection-copy p {font-size:12px;line-height:1.5;}
+#inspection-action {min-height:38px;padding:8px 11px;}
+#operation-forecast {font-size:12px;}
+#rule-branches {max-height:170px;overflow:auto;}
+.memory-launcher {padding:12px 14px;border:1px solid var(--line);background:var(--panel);border-radius:12px;}
+#open-memory {width:100%;min-height:40px;}
+.memory-launcher p {font-size:11px;line-height:1.5;margin-top:7px;}
+.sidebar>details {padding:10px 14px;}
+.sidebar {gap:9px;}
+#memory-sheet {width:min(620px,calc(100vw - 28px));}
+.sheet-heading {display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:14px;}
+.sheet-heading h2 {font-size:23px;}
+.sheet-heading .quiet {font-size:12px;white-space:nowrap;}
+#memory-sheet .memory-panel {padding:0;border:0;background:transparent;}
+#memory-sheet .memory-panel>summary {display:none;}
+#memory-sheet .branch-choices {grid-template-columns:repeat(2,minmax(0,1fr));}
+#memory-sheet .director-panel {margin-bottom:12px;}
+.audio-menu {position:relative;}
+.audio-menu>summary {list-style:none;border:1px solid var(--line);background:var(--surface);border-radius:7px;padding:7px 11px;font-size:12px;min-height:36px;cursor:pointer;}
+.audio-menu>summary::-webkit-details-marker {display:none;}
+.audio-menu>summary::after {content:' ▾';color:var(--muted);}
+.audio-menu[open]>summary {border-color:var(--mint);}
+.audio-menu .audio-controls {position:absolute;z-index:20;top:calc(100% + 9px);right:0;width:480px;max-width:calc(100vw - 32px);margin:0;box-shadow:0 12px 36px #0005;text-align:left;}
+.audio-menu .audio-settings {flex-basis:100%;}
+.audio-menu .audio-levels {grid-template-columns:repeat(3,minmax(0,1fr));}
+.audio-menu #audio-mute-all {grid-column:1/-1;}
+@media(max-width:800px){
+  .header-inner {padding-block:9px;}
+  .header-actions {gap:7px;}
+  .page {padding-top:12px;}
+  .room-intro {margin-bottom:12px;}
+  .room-intro h1 {font-size:27px;}
+  .audio-menu .audio-controls {position:fixed;left:16px;right:16px;top:calc(var(--header-bottom,90px) + 8px);width:auto;max-width:none;max-height:calc(100dvh - var(--header-bottom,90px) - 24px);overflow:auto;}
+  .board-controls .quiet {min-height:42px;}
+  .board-wrap {margin-top:12px;}
+}
+@media(max-width:480px){
+  .header-actions {width:100%;justify-content:flex-start;}
+  .header-actions .language-picker {flex:1;}
+  .header-actions select {width:100%;}
+  .header-actions #new-game {margin-left:auto;}
+  #memory-sheet .branch-choices {grid-template-columns:1fr;}
+  .audio-menu .audio-levels {grid-template-columns:1fr;}
+  .audio-menu .audio-controls {left:12px;right:12px;}
+}

@@ -18,6 +18,7 @@ import {hintFor} from '../game/assistance.mjs';
 import {normalizeDirector,directorLabel} from '../game/director.mjs';
 import {rememberCommand,undoCommand} from './undo.mjs';
 import {createThemeController} from './themes.mjs';
+import {attachViewportLayout} from './viewport.mjs';
 
 const element = id => document.getElementById(id);
 const canvas = element('board');
@@ -30,6 +31,8 @@ const inspectionButton = element('inspection-action');
 const memoryPanel = element('memory-panel');
 const phraseField = element('memory-phrase');
 const previewDialog = element('memory-dialog');
+const memorySheet=element('memory-sheet');
+const audioMenu=element('audio-menu');
 const restartDialog = element('restart-dialog');
 const branchDialog = element('branch-dialog');
 const submit = element('memory-submit');
@@ -458,6 +461,7 @@ function generationTrace() {
 function render() {
   const { room, current, index } = run;
   audio.setScene(room);
+  element('memory-sheet-close').disabled=busy;
   const type = ROOM_NAMES[room.technique];
   const open = testConditions(room.exit.when, current.values);
   const mission = missionFor(room, current);
@@ -685,7 +689,9 @@ function routeClick(event) {
 }
 
 function focusMemory() {
+  audioMenu.open=false;
   memoryPanel.open = true;
+  if(!memorySheet.open)memorySheet.showModal();
   if (run.current.won && !phraseField.value) facts[0].focus();
   else phraseField.focus();
 }
@@ -896,6 +902,7 @@ previewDialog.addEventListener('close', async () => {
     return;
   }
   if (previewDialog.returnValue !== 'confirm') return;
+  if(memorySheet.open)memorySheet.close();
   clearError();
   if (run.current.won) {
     busy = true;
@@ -905,7 +912,7 @@ previewDialog.addEventListener('close', async () => {
       element('room-title').scrollIntoView({ block: 'nearest' });
     } catch (error) {
       if(error.name==='AbortError'){note='已取消生成，本关进度未改变。';clearError();}
-      else {memoryPanel.open=true;showError(error.message || '暂时无法生成下一关');}
+      else {memoryPanel.open=true;showError(error.message || '暂时无法生成下一关');if(!memorySheet.open)memorySheet.showModal();}
     } finally {
       busy = false;
       render();
@@ -1030,6 +1037,8 @@ branchDialog.addEventListener('close', () => {
 });
 
 window.addEventListener('keydown', event => {
+  if(audioMenu.open&&event.key==='Escape'){audioMenu.open=false;return;}
+  if(memorySheet.open||audioMenu.open)return;
   if (awaitingInput() ||
       event.altKey || event.ctrlKey || event.metaKey ||
       (event.target instanceof Element && event.target.matches('input, textarea, select, [contenteditable]'))) return;
@@ -1051,6 +1060,12 @@ window.addEventListener('keydown', event => {
 });
 
 new ResizeObserver(draw).observe(boardWrap);
+const viewportLayout=attachViewportLayout({getRoom:()=>run.room,boardWrap,panel:document.querySelector('.board-panel'),mapViewport:element('map-viewport'),header:document.querySelector('.site-header')});
+element('open-memory').addEventListener('click',focusMemory);
+element('memory-sheet-close').addEventListener('click',()=>memorySheet.close());
+memorySheet.addEventListener('cancel',event=>{if(busy)event.preventDefault()});
+document.addEventListener('click',event=>{if(!audioMenu.contains(event.target))audioMenu.open=false});
+window.addEventListener('pagehide',event=>{if(!event.persisted)viewportLayout.dispose()});
 languagePicker.addEventListener('change', () => {
   language = languageFor(languagePicker.value);
   try { localStorage.setItem(LANGUAGE_KEY, language); } catch { /* Language remains active for this page. */ }

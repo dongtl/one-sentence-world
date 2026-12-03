@@ -91,6 +91,7 @@ try {
   assert.equal(await evaluate('audioProbe.contexts.length'), 0, 'Loading must stay silent');
   assert.equal(await evaluate('audioProbe.speech.length'), 0);
   await click('#mission-action'); const preserved = await currentSave(); assert(preserved);
+  await click('#audio-menu summary');
   const writesBeforeAudio = await evaluate('audioProbe.saveWrites.length');
   await click('#audio-narration'); await volume('music', 0); await volume('effects', 70);
   assert.equal(await currentSave(), preserved, 'Settings must not write gameplay state');
@@ -120,6 +121,7 @@ try {
   assert.equal(await enabled('music'), false); assert.equal(await enabled('effects'), false); assert.equal(await enabled('narration'), false);
   assert.equal(await currentSave(), preserved);
   await volume('music', 0); await command('Page.reload'); await ready();
+  await click('#audio-menu summary');
   assert.equal(await enabled('music'), false); assert.equal(await enabled('effects'), false); assert.equal(await enabled('narration'), false);
   assert.equal(await evaluate('document.querySelector("#audio-volume-music").value'), '0');
   assert.equal(await evaluate('document.querySelector("#audio-start").hidden'), true, 'A muted saved setup should offer channel switches, not an activation button that plays nothing');
@@ -214,7 +216,7 @@ try {
   for (const width of [1440, 390, 320]) {
     await command('Emulation.setDeviceMetricsOverride', {width, height: 1080, deviceScaleFactor: 1, mobile: width < 600});
     for (const locale of ['zh-CN', 'en']) {
-      await evaluate('document.querySelector("#language").value=' + JSON.stringify(locale) + ';document.querySelector("#language").dispatchEvent(new Event("change"));document.querySelector("#audio-settings").open=true;scrollTo(0,0)');
+      await evaluate('document.querySelector("#language").value=' + JSON.stringify(locale) + ';document.querySelector("#language").dispatchEvent(new Event("change"));document.querySelector("#audio-menu").open=true;document.querySelector("#audio-settings").open=true;scrollTo(0,0)');
       assert.equal(await evaluate('document.documentElement.scrollWidth<=innerWidth'), true, 'Overflow: ' + width + '/' + locale);
       const controls = await evaluate('document.querySelector("#audio-controls").innerText');
       assert.doesNotMatch(controls, /undefined/);
