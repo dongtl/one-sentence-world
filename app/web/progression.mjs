@@ -6,6 +6,11 @@ import {checkDraft} from '../game/harness.mjs';
 import {generationPlan} from '../game/rooms.mjs';
 import {mergeAssetLibrary, validateCarriedFact} from '../game/schema.mjs';
 import {puzzleTarget,readPuzzleHistory,reviewPuzzle,puzzleHistoryEntry} from '../game/puzzle-quality.mjs';
+import {compilePuzzle} from '../game/puzzle-program.mjs';
+import {validateRoom} from '../game/schema.mjs';
+import {projectProgram,projectVerification} from '../game/diagnostic-data.mjs';
+const stable=value=>JSON.stringify(value,(_,item)=>item&&typeof item==='object'&&!Array.isArray(item)?
+  Object.fromEntries(Object.keys(item).sort().map(key=>[key,item[key]])):item);
 
 export async function advanceRun(run, request, {generateRemote, generateOffline, onProgress,signal} = {}) {
   signal?.throwIfAborted();
@@ -26,8 +31,14 @@ export async function advanceRun(run, request, {generateRemote, generateOffline,
     const checked = checkDraft(result.room, fact, body.recent, {library,plan,protocolVersion: 2});
     const witness = replay(checked.room, result.solution, fact);
     if (!witness.valid || !witness.state.won) throw new Error('生成结果未通过本地复核，请重试');
-    let quality;
+    let quality,boundPlan;
     if(body.qualityVersion===1){
+      if(result.provenance?.source!==result.source||(offline&&result.source!=='offline')||
+        (result.source==='model'?typeof result.provenance.model!=='string'||!result.provenance.model.trim():result.provenance.model!=null))
+        throw new Error('生成结果未通过本地复核，请重试');
+      boundPlan=compilePuzzle(result.design,{...body,library});
+      const boundRoom=validateRoom({...boundPlan.room,assets:checked.room.assets},{library});
+      if(stable(boundRoom)!==stable(checked.room)||stable(boundPlan.brief)!==stable(result.brief))throw new Error('生成结果未通过本地复核，请重试');
       if(result.qualityVersion!==1||!['title','goal','challenge'].every(key=>
         ['zh','en'].every(locale=>typeof result.brief?.[key]?.[locale]==='string'&&result.brief[key][locale].trim()&&
           result.brief[key][locale].length<=640&&(locale!=='en'||!/[\u3400-\u9fff]/u.test(result.brief[key][locale])))))
@@ -35,7 +46,8 @@ export async function advanceRun(run, request, {generateRemote, generateOffline,
       quality=reviewPuzzle(checked.room,fact,checked.solution,{history:body.history,target:puzzleTarget(body)});
     }
     const source = offline ? 'offline' : result.source;
-    return {...result,...checked,...(quality?{qualityVersion:1,quality}:{}),source,provenance: {...result.provenance,source,
+    return {...result,...checked,...(quality?{qualityVersion:1,quality,brief:boundPlan.brief,design:projectProgram(boundPlan.program)}:{}),source,provenance: {source,
+      promptVersion:result.provenance?.promptVersion,
       model: source === 'model' ? result.provenance?.model ?? null : null}};
   }
   let level;
@@ -60,5 +72,6 @@ export async function advanceRun(run, request, {generateRemote, generateOffline,
       collaboration: level.collaboration ?? [],...(body.qualityVersion===1?{
         qualityVersion:1,quality:level.quality,brief:level.brief,design:level.design,
         diagnosticId:level.diagnosticId??null,diagnosticSaved:level.diagnosticSaved??null}:{} )}};
+  if(body.qualityVersion===1)nextRun.verification=projectVerification(nextRun.verification);
   return {nextRun,level};
 }

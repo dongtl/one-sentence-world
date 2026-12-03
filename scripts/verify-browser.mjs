@@ -159,7 +159,7 @@ try {
     const {request,level}=JSON.parse(await readFile(process.env.OSW_BROWSER_PUZZLE_ARTIFACT,'utf8'));
     const checked=inspectPuzzleLevel(level,request);assert.equal(level.source,'model','Show only an actually accepted model artifact');
     const {room,solution,signature,...verification}=level;
-    await loadSynthetic(room,makeState(room,request.remembered),request.remembered,verification,
+    await loadSynthetic(room,makeState(room,request.remembered),request.remembered,{...verification,quality:checked.quality},
       {index:request.index,seed:request.seed,puzzleHistory:[...request.history,puzzleHistoryEntry(checked.quality,level.brief)].slice(-20)});
     await command('Emulation.setDeviceMetricsOverride',{width:1440,height:1000,deviceScaleFactor:1,mobile:false});
     for(const locale of ['zh-CN','en']){
@@ -169,6 +169,7 @@ try {
       const clip=await evaluate('(()=>{const r=document.querySelector("#trace").getBoundingClientRect();return {x:r.x+scrollX,y:r.y+scrollY,width:r.width,height:r.height,scale:1}})()');
       await capture('v080-model-evidence-'+locale+'.png',clip);await evaluate('document.querySelector("#trace").open=false');
     }
+    await play(room,request.remembered);assert.equal((await saved()).current.won,true,'An actual accepted model room must be playable through the UI');
   }
   assert.deepEqual(errors,[]);
   console.log('PASS | owned headless browser: tutorial, three choices, new quality protocol/history, diagnostic download, cancel, checkpoint return, binary carry, disconnect fallback, refresh, wait key/button, direct IDs with ambiguous English, no migration write on load, zh/en at 1440/390/320');

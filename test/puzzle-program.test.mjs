@@ -99,3 +99,27 @@ test('协议退回指出确切保留别名与计时格式，不能只给含糊�
   delete input.fields.memory;input.timers=[{field:'clock',start:0,max:12}];
   assert.throws(()=>compiler.compilePuzzle(input,context()),/timers.*names.*fields/s);
 });
+
+test('已有配方标识不得被新素材分配器复用',()=>{
+  const ctx=context(),source=compiler.compilePuzzle(choiceProgram(),ctx);
+  const recipe={role:'control',idle:[['rect',5,5,20,20,'steel']],active:[['rect',5,5,20,20,'lime']]};
+  const fact=structuredClone(ctx.remembered);fact.subject.kind='a_2_1';fact.subject.recipe=recipe;
+  const plan=compiler.compilePuzzle(choiceProgram(),{...ctx,seed:2,remembered:fact});
+  assert.notEqual(Object.keys(plan.briefs)[0],'a_2_1');assertInheritance(plan.room,fact);
+});
+
+test('中文同名事实去重不能截断完整英文句尾含义',()=>{
+  const input=choiceProgram(),ctx=context();input.outgoing.statements.zh[0]=ctx.remembered.definition.statements[0];
+  const ending='The lock stays closed.',text='A'.repeat(240-ending.length)+ending;input.outgoing.statements.en[0]=text;
+  const plan=compiler.compilePuzzle(input,ctx),definition=plan.room.memoryFacts.find(d=>d.type==='boolean'&&d.id!==ctx.remembered.definition.id);
+  assert.equal(plan.room.translations.en[definition.statements[0]],text);
+});
+
+test('超长同名中文事实使用明确数值句，不截出可能丢失否定的半句话',()=>{
+  const input=choiceProgram(),ctx=context(),original='装置'.repeat(57)+'尚未解锁';
+  delete ctx.remembered.translations.en[ctx.remembered.definition.statements[0]];
+  ctx.remembered.definition.statements[0]=original;ctx.remembered.translations.en[original]='The original device remains locked.';
+  input.outgoing.statements.zh[0]=original;
+  const plan=compiler.compilePuzzle(input,ctx),definition=plan.room.memoryFacts.find(d=>d.type==='boolean'&&d.id!==ctx.remembered.definition.id);
+  assert.match(definition.statements[0],/ = 0$/);assert(definition.statements[0].length<=120);
+});

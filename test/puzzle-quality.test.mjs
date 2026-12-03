@@ -130,3 +130,22 @@ test('真实三级依赖链使用 add 更新进度时仍识别顺序机制',()=>
   const solution=findSolution(room,fact);assert.equal(solution.status,'solved');
   assert(quality.analyzePuzzle(room,fact,solution.actions).tags.includes('ordering'));
 });
+
+test('恒真时钟条件不算计时机制，出口的真实到期限制应识别',()=>{
+  const fact=puzzleFact(),room=choiceRoom();room.fields.clock={start:0,max:8};room.timers=['clock'];
+  room.objects.find(o=>o.id==='output').actions[0].when.push(['clock','>=',0]);
+  let solution=findSolution(room,fact);assert.equal(solution.status,'solved');
+  assert(!quality.analyzePuzzle(room,fact,solution.actions).tags.includes('timed'));
+  room.objects.find(o=>o.id==='output').actions[0].set.clock=8;room.exit.when.push(['clock','>=',1]);
+  solution=findSolution(room,fact);assert.equal(solution.status,'solved');
+  assert(quality.analyzePuzzle(room,fact,solution.actions).tags.includes('timed'));
+});
+
+test('恒真条件和互斥分支的重排不能同时绕过机制与策略去重',()=>{
+  const fact=puzzleFact(),room=choiceRoom(),proof=quality.analyzePuzzle(room,fact,findSolution(room,fact).actions);
+  const changed=structuredClone(room);changed.objects.find(o=>o.id==='output').actions[0].when.push(['water','>=',0]);
+  changed.objects.find(o=>o.id==='selector').actions.reverse();
+  const other=quality.analyzePuzzle(changed,fact,findSolution(changed,fact).actions);
+  assert.equal(other.mechanics,proof.mechanics);assert.equal(other.strategy,proof.strategy);
+  assert.throws(()=>quality.reviewPuzzle(changed,fact,findSolution(changed,fact).actions,{history:[quality.puzzleHistoryEntry(proof)]}),/重复/);
+});

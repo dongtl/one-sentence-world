@@ -13,8 +13,9 @@ test('当前关卡诊断可复核规则和质量，白名单排除原句、设�
   const level=await generateRoom({protocolVersion:2,qualityVersion:1,index:1,seed:781045,remembered:fact});
   const result=api.buildRunDiagnostic({index:1,seed:781045,room:level.room,startFact:fact,current:makeState(level.room,fact),
     entryPhrase:'PRIVATE_PHRASE',latestPhrase:'PRIVATE_PHRASE',settings:{key:'PRIVATE_KEY'},env:{key:'PRIVATE_KEY'},
-    verification:{...level,credentials:'PRIVATE_KEY'},puzzleHistory:[]});
+    verification:{...level,credentials:'PRIVATE_KEY',design:{...level.design,extra:{playerPhrase:'NONGAME_PRIVATE',accessToken:'NONGAME_PRIVATE'}},
+      provenance:{...level.provenance,extra:{accessToken:'NONGAME_PRIVATE'}},collaboration:[{stage:'design',status:'accepted',detail:'OK',extra:{accessToken:'NONGAME_PRIVATE'}}]},puzzleHistory:[]});
   assert.equal(result.qualityVersion,1);assert.equal(result.room.id,level.room.id);assert(result.verification.quality.exhaustive);
-  assert.doesNotMatch(JSON.stringify(result),/PRIVATE_KEY|PRIVATE_PHRASE|credentials|settings|entryPhrase|latestPhrase/);
+  assert.doesNotMatch(JSON.stringify(result),/PRIVATE_KEY|PRIVATE_PHRASE|credentials|settings|entryPhrase|latestPhrase|NONGAME_PRIVATE/);
   assert(result.verification.brief.challenge.en);
 });

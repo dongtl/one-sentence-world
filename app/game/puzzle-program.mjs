@@ -39,7 +39,7 @@ export function compilePuzzle(input,{index,seed,remembered,library={}}) {
   const title=pair(input.title,48,180),intro=pair(input.intro,180,600);
   pair(input.challenge,360,640);
   const brief={title:structuredClone(input.title),goal:structuredClone(input.intro),challenge:structuredClone(input.challenge)};
-  const reserved=new Set([inherited.id,inherited.subjectId,inherited.objectId,inherited.field,fact.sourceRoomId,'water','power'].filter(Boolean));
+  const reserved=new Set([inherited.id,inherited.subjectId,inherited.objectId,inherited.field,fact.sourceRoomId,'water','power',...Object.keys(effectiveLibrary)].filter(Boolean));
   const namespace=seed.toString(36)+'_'+index.toString(36);
   function allocate(base){let result=base,n=1;while(reserved.has(result))result=base.slice(0,19)+'_'+(n++).toString(36);reserved.add(result);return result;}
   requireValue(record(input.resources)&&['water','power'].every(id=>Number.isInteger(input.resources[id])&&input.resources[id]>=0&&input.resources[id]<=3),'程序水电起点必须在零到三之间');
@@ -131,8 +131,8 @@ export function compilePuzzle(input,{index,seed,remembered,library={}}) {
   const inheritedSentences=new Set(inherited.statements.map(sentenceKey));
   for(let value=0;value<2;value++)if(inheritedSentences.has(sentenceKey(sentences[value]))){
     const suffix='（新装置 '+index+'）';const original=sentences[value];
-    sentences[value]=original.slice(0,120-suffix.length)+suffix;
-    en[sentences[value]]=(outgoing.statements.en[value].slice(0,205)+' (new device '+index+')').slice(0,240);
+    sentences[value]=original.length+suffix.length<=120?original+suffix:label+' · '+index+' = '+value;
+    en[sentences[value]]=outgoing.statements.en[value];
   }
   const definition={id:allocate('f_'+namespace),subjectId:allocate('d_'+namespace),property:outgoing.property.toLowerCase(),field:outgoingField,
     objectId:outgoingObject,type:'boolean',max:1,label,statements:sentences};

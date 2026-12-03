@@ -141,9 +141,9 @@ After the authored greenhouse, the shipped browser requests free puzzle programs
 
 The director selects underrepresented combinations of resource allocation, conversion, routing, ordering and timing. An independent 16,000-state engine analysis checks actual necessary interactions and consequential choices. It rejects incomplete evidence, recent equivalent mechanics, repeated strategies and dominant profiles. Twenty compact history entries survive reloads. Cosmetic differences and a model's own difficulty claim do not establish variety or quality.
 
-![An actual v0.8.0 model-designed timed sequence puzzle, replayed in the browser with its honest model label](docs/images/puzzle-v080-en.png)
+![An actual v0.8.0 model-designed resource conversion and routing puzzle, replayed in the browser with its model label](docs/images/puzzle-v080-en.png)
 
-*An accepted DeepSeek Flash program with ordering and timing. In a continuous 20-room online sample, 4 rooms came from the model and 16 from procedural fallback. The configured model's delivery remains limited. See [the bounded acceptance results](docs/releases/0.8.0.md).*
+*An accepted DeepSeek Flash program with resource conversion and routing, including a newly drawn device. In the final continuous 20-room online sample, 4 rooms came from the model and 16 from procedural fallback. The configured model's delivery remains limited. See [the bounded acceptance results](docs/releases/0.8.0.md).*
 
 <details>
 <summary>Actual engine evidence for this model room · Spoilers</summary>

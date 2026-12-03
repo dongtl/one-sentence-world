@@ -2,9 +2,8 @@
 // Copyright (c) 2026 Dong.
 import {mkdir,appendFile,rename,unlink,stat} from 'node:fs/promises';
 import {join,resolve} from 'node:path';
+import {projectGenerationRecord} from '../game/diagnostic-data.mjs';
 
-const FIELDS=['id','index','seed','qualityVersion','source','model','target','history','remembered','brief','quality',
-  'programs','design','room','attempts','searchFailures','stages','error'];
 export function createGenerationLogger({directory,maxFileBytes=4_000_000,maxFiles=4,maxRecordBytes=128_000,secrets=[]}={}) {
   const root=resolve(directory),active=join(root,'runs.ndjson');let queue=Promise.resolve();
   const privateValues=secrets.filter(value=>typeof value==='string'&&value.length>=4);
@@ -20,7 +19,7 @@ export function createGenerationLogger({directory,maxFileBytes=4_000_000,maxFile
   return record=>{
     const task=queue.then(async()=>{
       try{
-        let safe={timestamp:new Date().toISOString(),...Object.fromEntries(FIELDS.filter(key=>Object.hasOwn(record,key)).map(key=>[key,clean(record[key])]))};
+        let safe={timestamp:new Date().toISOString(),...clean(projectGenerationRecord(record)??{})};
         let line=JSON.stringify(safe)+'\n';
         if(Buffer.byteLength(line)>maxRecordBytes){safe={timestamp:safe.timestamp,id:safe.id,index:safe.index,seed:safe.seed,source:safe.source,
           model:safe.model,error:safe.error,truncated:true};line=JSON.stringify(safe)+'\n';}

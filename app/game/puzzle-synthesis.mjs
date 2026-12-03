@@ -10,19 +10,23 @@ function randomFor(seed,index,attempt){let state=(seed^Math.imul(index,265443576
 export function synthesizePuzzle({index,seed,remembered,history=[],target=puzzleTarget({index,seed,history}),attempt=0}) {
   const fact=validateCarriedFact(remembered),random=randomFor(seed,index,attempt);
   const routing=target.tags.includes('routing'),timed=target.tags.includes('timed'),ordered=target.tags.includes('ordering');
-  const exchange=target.tags.includes('exchange')||(!routing&&timed);
+  const emptyCarry=fact.definition.type==='resource'&&fact.value===0;
+  const exchange=target.tags.includes('exchange')||(!routing&&timed)||emptyCarry;
   let inputResource=random(2)?'power':'water';
-  if(!exchange&&fact.definition.type==='resource'&&fact.value===0&&fact.definition.field===inputResource)
+  if(fact.definition.type==='resource'&&fact.value===0&&fact.definition.field===inputResource)
     inputResource=inputResource==='water'?'power':'water';
   const outputResource=inputResource==='water'?'power':'water';
   const name=id=>id==='water'?'水':'电',nameEn=id=>id==='water'?'water':'power';
   const resourceStarts={water:random(3),power:1+random(3)};
+  // A zero-valued inherited resource cannot simultaneously pay the collection
+  // cost. Give the other resource room to fund collection and later conversion.
+  if(fact.definition.type==='resource'&&fact.value===0)resourceStarts[inputResource]=3;
   const sourceCost=1;
   const needsSupply=exchange||(fact.definition.type==='resource'&&fact.value===0);
   const sourceGain=needsSupply?1+random(2):0;
-  const workInput=1+random(2),workOther=random(2),exitCost=1;
+  const workInput=1+random(2),workOther=emptyCarry?0:random(2),exitCost=1;
   const sourceMode=random(2),workMode=1-sourceMode,window=8+random(5);
-  const convertCost=1+random(2),convertGain=1+random(2),convertInput=random(2)?'water':'power';
+  const convertCost=emptyCarry?1:1+random(2),convertGain=1+random(2),convertInput=emptyCarry?inputResource:random(2)?'water':'power';
   const convertOutput=convertInput==='water'?'power':'water';
   const fields={collected:{start:0,max:1},processed:{start:0,max:1},complete:{start:0,max:1}};
   if(routing)fields.route={start:0,max:1};
@@ -68,6 +72,10 @@ export function synthesizePuzzle({index,seed,remembered,history=[],target=puzzle
   if(routing)devices.push(device('selector','switch','线路换向器','Line selector','切换 A、B 线，不消耗水电。','Switch between lines A and B without spending resources.',
     'route',[action([['route','=',0]],{route:1},{},'已切换到 B 线。','Switched to line B.'),
       action([['route','=',1]],{route:0},{},'已切换到 A 线。','Switched to line A.')]));
+  if(emptyCarry)devices.push(device('recirculator','crank','回流平衡器','Recirculation balancer',
+    '用一格'+name(outputResource)+'回收两格'+name(inputResource)+'，容量最多三格。先检查采集状态与剩余工序。',
+    'Spend 1 '+nameEn(outputResource)+' to recover 2 '+nameEn(inputResource)+', capped at 3. Check collection state and remaining work first.',null,
+    [action([[outputResource,'>=',1],[inputResource,'<=',2]],{},{[outputResource]:-1,[inputResource]:2},'回流完成，检查资源配比。','Recirculation completed. Check the resource balance.')]));
   const challengeZh='为'+products[0]+'分配有限水电，注意资源的三格上限。'+
     (routing?'两台设备使用不同线路，提前选择切换顺序。':'')+(exchange?'转换会改变资源配比，先比较收益和消耗。':'')+
     (ordered?'处理必须发生在采集之后。':'')+(timed?'准备好资源再启动有限回合窗口。':'');

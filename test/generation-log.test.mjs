@@ -36,6 +36,15 @@ test('并发日志保持完整 JSON 并按大小轮转，损坏路径不会向�
   const failed=logger.createGenerationLogger({directory:blocked});assert.equal(await failed({id:'failed',index:1}),false);
 });
 
+test('无效模型提案也只记录嵌套协议白名单，不保存额外原句和令牌',async t=>{
+  const directory=await temporary(t),record=logger.createGenerationLogger({directory});
+  await record({id:'nested',programs:[{attempt:1,program:{programVersion:1,extra:{playerPhrase:'NONGAME_PRIVATE',accessToken:'NONGAME_PRIVATE'},
+    fields:{flag:{start:0,max:1,playerPhrase:'NONGAME_PRIVATE'}},devices:[{key:'d',actions:[{when:[],set:{flag:1},text:{zh:'合法内容',en:'Game content'},extra:{accessToken:'NONGAME_PRIVATE'}}]}]}}],
+    stages:[{stage:'design',status:'rejected',detail:'Bad program',extra:{accessToken:'NONGAME_PRIVATE'}}]});
+  const raw=await readFile(join(directory,'runs.ndjson'),'utf8');assert.doesNotMatch(raw,/NONGAME_PRIVATE|playerPhrase|accessToken/);
+  assert.equal(JSON.parse(raw).programs[0].program.fields.flag.start,0);
+});
+
 test('显式启动时可读取可选环境文件，已有环境优先且模块导入不自动读配置',async t=>{
   const {loadOptionalEnvironment}=await import('../server.mjs');assert.equal(typeof loadOptionalEnvironment,'function');
   const directory=await temporary(t),path=join(directory,'fixture.env');

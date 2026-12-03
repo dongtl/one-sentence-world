@@ -67,7 +67,7 @@ function graphFor(room,fact,maxStates) {
       if(edge.cost===0)queue.set(--head,edge.from);else queue.set(tail++,edge.from);
     }
   }
-  return {nodes,fields,valuesKey,distance,exhaustive};
+  return {nodes,fields,valuesKey,distance,exhaustive,indexOf:state=>seen.get(stateKey(state))};
 }
 
 function usedRules(room,graph,terrainUsed) {
@@ -75,11 +75,11 @@ function usedRules(room,graph,terrainUsed) {
   const possible=new Map();
   for(const node of graph.nodes)for(const edge of node.edges){
     if(edge.action.type!=='interact'||!Number.isFinite(graph.distance[edge.from])||!Number.isFinite(graph.distance[edge.to]))continue;
-    const object=byId.get(edge.action.id),operation=object.actions[edge.operation];
+    const object=byId.get(edge.action.id),raw=object.actions[edge.operation],operation={...raw,when:normalConditions(raw.when,room)};
     if(![...Object.keys(operation.set),...Object.keys(operation.add)].some(id=>node.state.values[id]!==graph.nodes[edge.to].state.values[id]))continue;
     possible.set(object.id+'/'+edge.operation,{object,operation,index:edge.operation});
   }
-  const relevant=new Set([...room.exit.when,...(terrainUsed?room.water??[]:[])].map(([id])=>id));
+  const relevant=new Set([...normalConditions(room.exit.when,room),...(terrainUsed?normalConditions(room.water??[],room):[])].map(([id])=>id));
   let changed=true;
   while(changed){changed=false;
     for(const {operation} of possible.values())if([...Object.keys(operation.set),...Object.keys(operation.add)].some(id=>relevant.has(id))){
@@ -89,6 +89,21 @@ function usedRules(room,graph,terrainUsed) {
   const used=new Map([...possible].filter(([,item])=>[...Object.keys(item.operation.set),...Object.keys(item.operation.add)].some(id=>relevant.has(id))));
   return {used,relevant};
 }
+
+function intervals(conditions,room){
+  const ranges=new Map();
+  for(const [id,op,value] of conditions){const range=ranges.get(id)??[0,room.fields[id].max];
+    if(op==='='||op==='>=')range[0]=Math.max(range[0],value);
+    if(op==='='||op==='<=')range[1]=Math.min(range[1],value);ranges.set(id,range);
+  }return ranges;
+}
+function normalConditions(conditions,room){
+  const result=[];for(const [id,[low,high]] of intervals(conditions,room)){
+    if(low===high)result.push([id,'=',low]);
+    else {if(low>0)result.push([id,'>=',low]);if(high<room.fields[id].max)result.push([id,'<=',high]);}
+  }return result;
+}
+function overlaps(first,second,room){return [...intervals([...first,...second],room).values()].every(([low,high])=>low<=high);}
 
 function canonical(room,fact,used,relevant,coarse=false,terrainUsed=false) {
   const base=[],edges=[],fieldNodes=new Map(),deviceNodes=new Map(),actionNodes=new Map();
@@ -103,17 +118,17 @@ function canonical(room,fact,used,relevant,coarse=false,terrainUsed=false) {
       start:amount(id,field.start),timer:room.timers.includes(id)}));
   }
   for(const {object} of used.values())if(!deviceNodes.has(object.id))deviceNodes.set(object.id,addNode({type:'device'}));
-  const ranks=new Map();
-  for(const [key,item] of [...used].sort((a,b)=>a[1].index-b[1].index)){
-    const rank=ranks.get(item.object.id)??0;ranks.set(item.object.id,rank+1);
-    const node=addNode({type:'action',rank});actionNodes.set(key,node);addEdge(node,deviceNodes.get(item.object.id),'device');
+  for(const [key,item] of used){
+    const node=addNode({type:'action'});actionNodes.set(key,node);addEdge(node,deviceNodes.get(item.object.id),'device');
     for(const [id,operator,value] of item.operation.when)if(fieldNodes.has(id))addEdge(fieldNodes.get(id),node,'when:'+operator+':'+amount(id,value));
     for(const [id,value] of Object.entries(item.operation.set))if(fieldNodes.has(id))addEdge(node,fieldNodes.get(id),'set:'+amount(id,value));
-    for(const [id,value] of Object.entries(item.operation.add))if(fieldNodes.has(id))addEdge(node,fieldNodes.get(id),'add:'+amount(id,value));
+    for(const [id,value] of Object.entries(item.operation.add))if(value!==0&&fieldNodes.has(id))addEdge(node,fieldNodes.get(id),'add:'+amount(id,value));
   }
+  for(const [a,first] of used)for(const [b,second] of used)if(first.object.id===second.object.id&&first.index<second.index&&overlaps(first.operation.when,second.operation.when,room))
+    addEdge(actionNodes.get(a),actionNodes.get(b),'priority');
   const goal=addNode({type:'goal'});
-  for(const [id,operator,value] of room.exit.when)if(fieldNodes.has(id))addEdge(fieldNodes.get(id),goal,'goal:'+operator+':'+amount(id,value));
-  for(const [id,operator,value] of terrainUsed?room.water??[]:[])if(fieldNodes.has(id))addEdge(fieldNodes.get(id),goal,'terrain:'+operator+':'+amount(id,value));
+  for(const [id,operator,value] of normalConditions(room.exit.when,room))if(fieldNodes.has(id))addEdge(fieldNodes.get(id),goal,'goal:'+operator+':'+amount(id,value));
+  for(const [id,operator,value] of terrainUsed?normalConditions(room.water??[],room):[])if(fieldNodes.has(id))addEdge(fieldNodes.get(id),goal,'terrain:'+operator+':'+amount(id,value));
   let colors=base.map(hash);
   for(let step=0;step<Math.min(12,base.length);step++){
     const links=base.map(()=>[]);
@@ -121,6 +136,39 @@ function canonical(room,fact,used,relevant,coarse=false,terrainUsed=false) {
     colors=base.map((value,i)=>hash(value+'|'+links[i].sort().join('|')));
   }
   return {signature:hash([...colors].sort().join('|')),actionColors:new Map([...actionNodes].map(([id,node])=>[id,colors[node]]))};
+}
+
+// Propagate only actual state changes on remaining winning edges. A timer or
+// selector that cannot help any remaining operation is not a useful option.
+function futureNeeds(room,graph,used,terrainUsed){
+  const pairs=[],bits=new Map(),masks=graph.nodes.map(()=>0n);
+  const queue=[],queued=new Set();
+  for(const [from,node] of graph.nodes.entries())for(const edge of node.edges){
+    const rule=used.get(edge.action.id+'/'+edge.operation);
+    if(!rule||!Number.isFinite(graph.distance[from])||!Number.isFinite(graph.distance[edge.to]))continue;
+    for(const id of Object.keys(room.fields))if(node.state.values[id]!==graph.nodes[edge.to].state.values[id]){
+      const key=edge.action.id+'/'+edge.operation+'/'+id;
+      if(!bits.has(key)){bits.set(key,1n<<BigInt(pairs.length));pairs.push({id,operation:rule.operation,bit:bits.get(key)});}
+      masks[from]|=bits.get(key);
+    }
+  }
+  for(let i=0;i<masks.length;i++)if(masks[i]){queue.push(i);queued.add(i);}
+  for(let cursor=0;cursor<queue.length;cursor++){
+    const index=queue[cursor];queued.delete(index);
+    for(const edge of graph.nodes[index].back){if(!Number.isFinite(graph.distance[edge.from]))continue;
+      const next=masks[edge.from]|masks[index];if(next===masks[edge.from])continue;
+      masks[edge.from]=next;if(!queued.has(edge.from)){queue.push(edge.from);queued.add(edge.from);}
+    }
+  }
+  const cache=new Map();return index=>{
+    const mask=masks[index];if(cache.has(mask))return cache.get(mask);
+    const conditions=[...normalConditions(room.exit.when,room),...(terrainUsed?normalConditions(room.water??[],room):[])];
+    const fields=new Set(conditions.map(([id])=>id));let changed=true;
+    while(changed){changed=false;for(const pair of pairs)if((pair.bit&mask)&&fields.has(pair.id))for(const condition of pair.operation.when){
+      conditions.push(condition);if(!fields.has(condition[0])){fields.add(condition[0]);changed=true;}
+    }}
+    const value={fields,conditions};cache.set(mask,value);return value;
+  };
 }
 
 function floorAreas(room,values) {
@@ -145,8 +193,27 @@ export function analyzePuzzle(room,fact,solution,{maxStates=16000}={}) {
   const graph=graphFor(room,fact,maxStates);
   if(!graph.exhaustive)return {exhaustive:false,states:graph.nodes.length,interactions:solution.filter(a=>a.type==='interact').length};
   const {used,relevant}=usedRules(room,graph,terrainUsed);
-  const exact=canonical(room,fact,used,relevant,false,terrainUsed),coarse=canonical(room,fact,used,relevant,true,terrainUsed);
+  const exact=canonical(room,fact,used,relevant,false,terrainUsed);
+  const needed=futureNeeds(room,graph,used,terrainUsed);
   const groups=new Map(),areaCache=new Map();
+  function offer(group,index,edge,travel=[]){
+    const node=graph.nodes[index],id=edge.action.id+'/'+edge.operation;
+    if(edge.action.type!=='interact'||!used.has(id))return;
+    const operation=used.get(id).operation,after=graph.nodes[edge.to].state;
+    if(![...Object.keys(operation.set),...Object.keys(operation.add)].some(field=>relevant.has(field)&&after.values[field]!==node.state.values[field]))return;
+    const canWin=Number.isFinite(graph.distance[edge.to]);
+    const future=needed(canWin?edge.to:index),changedFields=[...future.fields].filter(field=>after.values[field]!==node.state.values[field]);
+    if(!changedFields.length)return;
+    const deficit=(condition,values)=>{const [id,op,value]=condition,current=values[id];return op==='='?Math.abs(current-value):op==='>='?Math.max(0,value-current):Math.max(0,current-value);};
+    const beneficial=changedFields.some(field=>future.conditions.some(condition=>condition[0]===field&&
+      (deficit(condition,after.values)<deficit(condition,node.state.values)||
+        (['water','power'].includes(field)&&after.values[field]>node.state.values[field]&&condition[1]!== '<='))));
+    if(!beneficial)return;
+    const prior=group.options.get(id),remaining=canWin?graph.distance[edge.to]:null;
+    if(!prior||(!prior.canWin&&canWin)||(canWin&&prior.canWin&&remaining<prior.remainingInteractions))
+      group.options.set(id,{objectId:edge.action.id,operation:edge.operation,from:[node.state.x,node.state.y],before:node.state.values,
+        travel,canWin,remainingInteractions:remaining,after:after.values});
+  }
   for(const [index,node] of graph.nodes.entries()){
     if(!Number.isFinite(graph.distance[index])||node.state.won||room.timers.some(id=>node.state.values[id]>0))continue;
     const valueKey=graph.valuesKey(node.state);
@@ -154,15 +221,23 @@ export function analyzePuzzle(room,fact,solution,{maxStates=16000}={}) {
     const area=areaCache.get(valueKey).get(node.state.x+','+node.state.y),key=valueKey+'|'+area;
     if(!groups.has(key))groups.set(key,{values:node.state.values,area,options:new Map()});
     const group=groups.get(key);
-    for(const edge of node.edges){
-      const id=edge.action.id+'/'+edge.operation;if(edge.action.type!=='interact'||!used.has(id))continue;
-      const operation=used.get(id).operation,after=graph.nodes[edge.to].state;
-      if(![...Object.keys(operation.set),...Object.keys(operation.add)].some(field=>relevant.has(field)&&after.values[field]!==node.state.values[field]))continue;
-      const canWin=Number.isFinite(graph.distance[edge.to]);
-      const prior=group.options.get(id);
-      if(!prior||(!prior.canWin&&canWin))group.options.set(id,{objectId:edge.action.id,operation:edge.operation,
-        from:[node.state.x,node.state.y],canWin,remainingInteractions:canWin?graph.distance[edge.to]:null,after:after.values});
-    }
+    for(const edge of node.edges)offer(group,index,edge);
+  }
+  // Active clocks make positions consequential. At witnessed decision points,
+  // explore real earliest walking arrivals to the next operation, preserving
+  // timer ticks. Deliberately waiting for a reset is not an additional option.
+  const anchors=new Set();
+  replay(room,solution,fact,(result,action)=>{if(action.type==='interact')anchors.add(graph.indexOf(result.state));});
+  for(const anchor of anchors){const state=graph.nodes[anchor]?.state;
+    if(!state||state.won||!room.timers.some(id=>state.values[id]>0))continue;
+    const group={values:state.values,area:state.x+','+state.y,options:new Map()},walk=[{index:anchor,travel:[]}],seen=new Set([anchor]),arrival=new Map();
+    for(let cursor=0;cursor<walk.length;cursor++){const item=walk[cursor];
+      for(const object of room.objects)if(object.actions.length&&isBeside(graph.nodes[item.index].state,object.at)&&!arrival.has(object.id))arrival.set(object.id,item.travel.length);
+      for(const edge of graph.nodes[item.index].edges){
+        if(edge.action.type==='interact'&&item.travel.length===arrival.get(edge.action.id))offer(group,item.index,edge,item.travel);
+        else if(edge.action.type==='move'&&!seen.has(edge.to)){seen.add(edge.to);walk.push({index:edge.to,travel:[...item.travel,edge.action]});}
+      }
+    }groups.set('clock:'+anchor,group);
   }
   const decisions=[];
   for(const group of groups.values()){
@@ -172,11 +247,16 @@ export function analyzePuzzle(room,fact,solution,{maxStates=16000}={}) {
     }
   }
   const selected=[],selectedOperations=[];let before=makeState(room,fact).values;
+  const everPositive=new Set(room.timers.filter(id=>before[id]>0));
   replay(room,solution,fact,(result,action)=>{if(action.type==='interact'){
-    const key=action.id+'/'+result.interactionIndex;selected.push(coarse.actionColors.get(key)??'other');
-    selectedOperations.push({object:room.objects.find(o=>o.id===action.id),operation:room.objects.find(o=>o.id===action.id).actions[result.interactionIndex],
+    const object=room.objects.find(o=>o.id===action.id),operation=object.actions[result.interactionIndex];
+    const role=id=>['water','power'].includes(id)?id:id===fact.definition.field?'memory':room.timers.includes(id)?'timer':room.fields[id].max===1?'progress':'counter';
+    selected.push(JSON.stringify({device:room.assets?.[object.kind]?.role??object.kind,
+      readsMemory:normalConditions(operation.when,room).some(([id])=>id===fact.definition.field),
+      effects:Object.keys(room.fields).filter(id=>before[id]!==result.state.values[id]).map(id=>[role(id),Math.sign(result.state.values[id]-before[id])]).sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b)))}));
+    selectedOperations.push({object,operation,
       delta:Object.fromEntries(['water','power'].map(id=>[id,result.state.values[id]-before[id]]))});
-  }before=result.state.values;});
+  }for(const id of room.timers)if(result.state.values[id]>0)everPositive.add(id);before=result.state.values;});
   const tags=[];
   if(selectedOperations.some(({delta})=>Object.values(delta).some(value=>value<0)))tags.push('resource');
   if(selectedOperations.some(({delta})=>Object.values(delta).some(value=>value>0)&&Object.values(delta).some(value=>value<0)))tags.push('exchange');
@@ -205,13 +285,15 @@ export function analyzePuzzle(room,fact,solution,{maxStates=16000}={}) {
     else depth.set(id,Math.max(1,depth.get(id)??0));
   }
   if(Math.max(0,...depth.values())>=3)tags.push('ordering');
-  const usedTimers=room.timers.filter(id=>selectedOperations.some(({operation})=>operation.when.some(([field])=>field===id))||
-    (terrainUsed&&room.water?.some(([field])=>field===id)));
+  const timerMatters=(conditions,id)=>conditions.some(condition=>condition[0]===id&&
+    (testConditions([condition],{[id]:0})!==testConditions([condition],{[id]:room.fields[id].max})));
+  const usedTimers=room.timers.filter(id=>everPositive.has(id)&&(selectedOperations.some(({operation})=>timerMatters(operation.when,id))||
+    timerMatters(room.exit.when,id)||(terrainUsed&&timerMatters(room.water??[],id))));
   if(usedTimers.length)tags.push('timed');
   tags.sort();
   const interactions=selected.length,tier=Math.min(4,1+Number(interactions>=4)+Number(decisions.length>=2)+Number(usedTimers.length>0));
   return {version:1,exhaustive:true,states:graph.nodes.length,interactions,decisions:decisions.length,
-    choiceWitness:decisions[0]??null,tags,mechanics:exact.signature,strategy:hash(coarse.signature+'|'+selected.join(',')),tier,
+    choiceWitness:decisions[0]??null,tags,mechanics:exact.signature,strategy:hash(selected.join('|')),tier,
     minInteractions:graph.distance[0],timers:usedTimers.length,dependencyDepth:Math.max(0,...depth.values())};
 }
 

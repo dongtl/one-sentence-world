@@ -87,3 +87,12 @@ test('取消新关卡生成不进入回退，也不提交存档或历史',async(
     generateOffline:async()=>{fallback++;throw new Error('unexpected');}}),{name:'AbortError'});
   assert.equal(fallback,0);assert.deepEqual(current,before);
 });
+
+test('来源矛盾及与实际房间无关的设计不能通过新版浏览器验收',async()=>{
+  const {advanceRun}=await api(),current=run(),req={...request(current),qualityVersion:1};
+  const level=await generateRoom(req);const before=structuredClone(current);
+  for(const forged of [{...level,source:'model',provenance:{source:'offline',model:null}},
+    {...level,design:{programVersion:1,devices:[]},provenance:{...level.provenance,source:'offline'}}]){
+    await assert.rejects(advanceRun(current,req,{generateRemote:async()=>forged,generateOffline:async()=>forged}));
+  }assert.deepEqual(current,before);
+});
