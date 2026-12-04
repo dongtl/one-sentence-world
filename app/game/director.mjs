@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (c) 2026 Dong.
 import {puzzleTarget,readPuzzleHistory} from './puzzle-quality.mjs';
-export const DIRECTOR_MODES=['auto','exchange','routing','timed'];
+export const DIRECTOR_MODES=['auto','exchange','routing','timed','reset','spatial'];
 export function normalizeDirector(input){
   if(input==null)return {version:1,mode:'auto'};
   if(typeof input!=='object'||Array.isArray(input)||input.version!==1||!DIRECTOR_MODES.includes(input.mode)||
@@ -17,6 +17,7 @@ export function readDirectorContract(input){
 export function directorTarget(context){
   const target=puzzleTarget(context),{mode}=normalizeDirector(context.director);
   if(mode==='auto')return target;
+  if(mode==='reset'||mode==='spatial')return {...target,tags:[mode,'resource']};
   const secondary=['resource','exchange','routing','ordering','timed'].filter(t=>t!==mode);
   const history=readPuzzleHistory(context.history).slice(-10),offset=((context.seed>>>0)+(context.index??1))%secondary.length;
   const predicted=tag=>{
@@ -30,6 +31,6 @@ export function directorTarget(context){
   return {...target,tags:[mode,chosen],...(mode==='routing'?{requiresReversibleRouting:true}:{}),...(mode==='timed'?{requiresTimeWindow:true}:{})};
 }
 export function directorLabel(mode,locale='zh-CN'){
-  const labels={auto:['AI 自由设计','AI chooses'],exchange:['资源博弈','Resource tradeoffs'],routing:['双路换向','Reversible routes'],timed:['回合竞速','Timed challenge']};
+  const labels={auto:['AI 自由设计','AI chooses'],exchange:['资源博弈','Resource tradeoffs'],routing:['双路换向','Reversible routes'],timed:['回合竞速','Timed challenge'],reset:['保留与重启','Memory reset'],spatial:['地形通路','Terrain crossing']};
   return (labels[mode]??labels.auto)[locale==='en'?1:0];
 }

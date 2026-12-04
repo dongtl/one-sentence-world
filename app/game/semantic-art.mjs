@@ -1,0 +1,22 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// Copyright (c) 2026 Dong.
+// Original composable silhouettes using the existing bounded drawing language.
+export function semanticRecipe(id,brief,{index,seed,attempt=0}){
+  const text=(id+' '+brief.description).toLowerCase();let hash=(seed^Math.imul(index,2654435761)^Math.imul(attempt+1,2246822519))>>>0;
+  for(const char of text)hash=Math.imul(hash^char.charCodeAt(0),16777619)>>>0;
+  const family=/prism|mirror|棱镜|折光|镜/.test(text)?'prism':/coil|energy|storage|线圈|储能|蓄能/.test(text)?'coil':
+    /gate|seal|bridge|闸|封印|桥/.test(text)||brief.role==='bridge'?'gate':/chamber|cool|冷却|腔/.test(text)?'chamber':
+    /valve|regulat|阀|稳压/.test(text)?'valve':/water|tank|reservoir|水|冷凝/.test(text)?'reservoir':'console';
+  function parts(active){const body=active?'lime':'steel',light=active?'ivory':hash%2?'amber':'water';let out;
+    if(family==='prism')out=[['rect',24,6,12,6,body],['rect',18,12,24,8,body],['rect',12,20,36,12,body],['rect',18,32,24,8,body],['rect',24,40,12,8,body],['rect',26,18,8,16,light],...(active?[['rect',4,28,52,4,'ivory']]:[])];
+    else if(family==='coil')out=[['rect',10,44,40,6,body],['rect',24,10,12,34,'shadow'],...Array.from({length:4},(_,i)=>['ellipse',12,9+i*8,36,12,i%2?body:light]),['rect',26,14,8,28,active?'ivory':'shadow']];
+    else if(family==='gate')out=[['rect',8,8,6,44,body],['rect',46,8,6,44,body],['rect',8,8,44,7,body],['rect',10,48,40,5,body],...(active?[['ellipse',8,20,6,8,'ivory'],['ellipse',46,20,6,8,'ivory']]:[['rect',20,16,4,30,light],['rect',29,16,4,30,light],['rect',38,16,4,30,light]])];
+    else if(family==='chamber')out=[['ellipse',8,12,44,36,body],['ellipse',14,16,32,28,'shadow'],['ellipse',22,20,16,20,light],['rect',12,46,8,7,body],['rect',40,46,8,7,body],['rect',4,27,8,6,light],['rect',48,27,8,6,light]];
+    else if(family==='valve')out=[['rect',6,27,48,8,body],['ellipse',16,12,28,28,body],['ellipse',21,17,18,18,'shadow'],['ellipse',25,21,10,10,light],active?['rect',28,8,4,36,'ivory']:['rect',12,24,36,4,light],['rect',24,42,12,9,body]];
+    else if(family==='reservoir')out=[['rect',14,10,32,36,body],['rect',19,14,22,28,'shadow'],['rect',20,active?22:34,20,active?18:6,light],['rect',9,23,8,7,body],['rect',44,32,9,6,body],['rect',16,46,6,7,body],['rect',38,46,6,7,body]];
+    else out=[['rect',8,44,44,6,body],['rect',12,10,36,30,body],['rect',17,15,26,17,'shadow'],['rect',20,18,20,active?10:3,light],['ellipse',18,34,6,6,light],['ellipse',36,34,6,6,active?'ivory':'amber']];
+    out.push(['rect',14+((hash>>>3)%8)*4,51,4,3,light]);
+    return out.map(([shape,x,y,w,h,color])=>[shape,x+(hash%3),y+((hash>>>2)%2),w,h,color]);
+  }
+  return {role:brief.role,idle:parts(false),active:parts(true)};
+}

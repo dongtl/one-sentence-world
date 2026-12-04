@@ -85,7 +85,9 @@ function levelRequest(input) {
     if(history.length!==raw.length)throw new Error('玩法历史格式无效');
     quality={qualityVersion:1,history,...(input.director!=null?{director:normalizeDirector(input.director)}:{})};
   }
+  if(input.generationMode!=null&&!['ai','offline'].includes(input.generationMode))throw new Error('生成方式无效');
   return { protocolVersion, index: input.index, seed: input.seed, remembered, recent,
+    ...(input.generationMode!=null?{generationMode:input.generationMode}:{}),
     library: input.library ?? {},...quality };
 }
 

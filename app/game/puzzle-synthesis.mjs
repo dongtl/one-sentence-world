@@ -4,11 +4,16 @@
 import {validateCarriedFact} from './schema.mjs';
 import {puzzleTarget} from './puzzle-quality.mjs';
 import {synthesizeRoutingPuzzle} from './puzzle-routing.mjs';
+import {semanticRecipe} from './semantic-art.mjs';
+import {synthesizeResetPuzzle} from './puzzle-reset.mjs';
+import {synthesizeCrossingPuzzle} from './puzzle-crossing.mjs';
 
 function randomFor(seed,index,attempt){let state=(seed^Math.imul(index,2654435761)^Math.imul(attempt+1,2246822519))>>>0;
   return maximum=>{state^=state<<13;state^=state>>>17;state^=state<<5;return (state>>>0)%maximum;};}
 
 export function synthesizePuzzle({index,seed,remembered,history=[],target=puzzleTarget({index,seed,history}),attempt=0}) {
+  if(target.tags.includes('reset'))return synthesizeResetPuzzle({index,seed,remembered,target,attempt});
+  if(target.tags.includes('spatial'))return synthesizeCrossingPuzzle({index,seed,remembered,target,attempt});
   if(target.tags.includes('routing')&&attempt%2===0)return synthesizeRoutingPuzzle({index,seed,remembered,target,attempt});
   const fact=validateCarriedFact(remembered),random=randomFor(seed,index,attempt);
   const routing=target.tags.includes('routing'),timed=target.tags.includes('timed'),ordered=target.tags.includes('ordering');
@@ -97,8 +102,5 @@ export function synthesizePuzzle({index,seed,remembered,history=[],target=puzzle
 }
 
 export function proceduralDrawings(briefs,{index,seed,attempt=0}) {
-  const variant=((seed>>>0)+index*7+attempt*3)%64,x=3+(variant%8)*2,width=16+Math.floor(variant/8)*3;
-  return Object.fromEntries(Object.entries(briefs).map(([id,brief])=>[id,{role:brief.role,
-    idle:[['rect',x,20,width,24,'steel'],['ellipse',20,8,14,12,'amber']],
-    active:[['rect',x,20,width,24,'lime'],['ellipse',18,4,20,20,'ivory']]}]));
+  return Object.fromEntries(Object.entries(briefs).map(([id,brief])=>[id,semanticRecipe(id,brief,{index,seed,attempt})]));
 }

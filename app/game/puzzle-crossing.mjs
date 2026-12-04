@@ -1,0 +1,36 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// Copyright (c) 2026 Dong.
+import {validateCarriedFact} from './schema.mjs';
+const pair=(zh,en)=>({zh,en});
+export function synthesizeCrossingPuzzle({index,seed,remembered,target,attempt=0}){
+  const fact=validateCarriedFact(remembered),other=fact.definition.type==='resource'?fact.definition.field:'water',fund=other==='water'?'power':'water';
+  const zh=id=>id==='water'?'水':'电',en=id=>id==='water'?'water':'power',staged=target.minInteractions>=4||target.tags.includes('ordering'),timed=target.tags.includes('timed');
+  const cost=1+(attempt%2),gain=cost+1;
+  const fields={bridge:{start:0,max:1,label:pair('水道已连通','Canal connected')},built:{start:0,max:1,label:pair('彼岸装置已校准','Far-side device calibrated')},complete:{start:0,max:1,label:pair('渡口封印已开启','Crossing seal open')}};
+  if(staged)fields.inspected={start:0,max:1,label:pair('彼岸信号已验证','Far-side signal verified')};
+  if(timed)fields.window={start:0,max:12,label:pair('校验窗口','Verification window')};
+  const act=(when,set,add,zh,en)=>({when,set,add,text:pair(zh,en)}),clock=timed?[['window','>=',1]]:[];
+  const theme=[['潮汐','Tidal'],['镜湖','Mirror-lake'],['雾港','Mist-harbor'],['折光','Prismatic']][(seed+index+attempt)%4],label=theme[0]+'渡口 '+index,labelEn=theme[1]+' crossing '+index;
+  const devices=[
+    {key:'sluice',kind:'relay',label:pair('水道升降机','Canal lift'),hint:pair('凭继承事实消耗一格'+zh(fund)+'连通水道。','Use the carried fact and one '+en(fund)+' to connect the canal.'),at:[3,3],stateField:'bridge',
+      actions:[act([['memory','=',fact.value],['bridge','=',0],[fund,'>=',1]],{bridge:1},{[fund]:-1},'水道已连通，可走向彼岸。','The canal is connected. Cross to the far side.')]},
+    {key:'far_station',kind:'console',label:pair('彼岸校准台','Far-side calibrator'),hint:pair('在彼岸消耗一格'+zh(fund)+'完成校准。','On the far side, spend one '+en(fund)+' to calibrate.'),at:[5,3],stateField:'built',
+      actions:[act([['bridge','=',1],['built','=',0],[fund,'>=',1]],{built:1,...(timed?{window:12}:{})},{[fund]:-1},'彼岸校准完成。','Far-side calibration completed.')]},
+    {key:'balancer',kind:'valve',label:pair('岸边资源平衡器','Shore resource balancer'),
+      hint:pair('用 '+cost+' 格'+zh(fund)+'换 '+gain+' 格'+zh(other)+'，或用一格'+zh(other)+'换一格'+zh(fund)+'。容量三格。',
+        'Exchange '+cost+' '+en(fund)+' for '+gain+' '+en(other)+', or one '+en(other)+' for one '+en(fund)+'. Capacity is 3.'),at:[2,3],
+      actions:[act([[fund,'>=',cost],[other,'<=',2]],{},{[fund]:-cost,[other]:gain},'完成正向交换。','Forward exchange completed.'),
+        act([[other,'>=',1],[fund,'<=',2]],{},{[other]:-1,[fund]:1},'完成反向交换。','Reverse exchange completed.')]}
+  ];
+  if(staged)devices.push({key:'inspector',kind:'console',label:pair('彼岸信号验证器','Far-side signal verifier'),hint:pair('校准后验证彼岸信号。','Verify the far-side signal after calibration.'),at:[6,5],stateField:'inspected',
+    actions:[act([['built','=',1],['inspected','=',0],...clock],{inspected:1},{},'信号已验证。','The signal is verified.')]});
+  devices.push({key:'seal',kind:'lock',label:pair(label,labelEn),hint:pair('彼岸工作完成后，各用一格水电打开渡口。','After the far-side work, spend one water and one power to open the crossing.'),at:[7,3],stateField:'complete',
+    actions:[act([[staged?'inspected':'built','=',1],['complete','=',0],['water','>=',1],['power','>=',1],...clock],{complete:1},{water:-1,power:-1},'渡口已打开。','The crossing opens.')]});
+  return {programVersion:1,title:pair(theme[0]+'彼岸',theme[1]+' far shore'),
+    intro:pair('先让水道连通，带着合适的资源到彼岸完成任务。','Connect the canal, then bring the right resource balance to the far-side task.'),
+    challenge:pair('继承事实控制水道。平衡器留在近岸，校准台和渡口在彼岸；计算资源后再跨越水面，必要时返回近岸交换。',
+      'The carried fact controls the canal. The balancer stays on the near shore; calibration and the exit are across the water. Plan resources before crossing, or return to exchange them.'),
+    resources:{[other]:1,[fund]:3},fields,devices,layout:'canal',terrainWhen:[['bridge','=',1]],exit:[['complete','=',1]],...(timed?{timers:['window']}:{}),
+    outgoing:{device:'seal',field:'complete',property:'connected',label:pair(label+'状态',labelEn+' state'),
+      statements:{zh:[label+'尚未连通',label+'已经连通'],en:[labelEn+' is disconnected.',labelEn+' is connected.']}}};
+}

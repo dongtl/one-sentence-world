@@ -39,6 +39,8 @@ export function summarizePuzzleChecks(results,{expected=20,model=false}={}){
     mechanics:new Set(accepted.map(row=>row.quality.mechanics)).size,
     strategies:new Set(accepted.map(row=>row.quality.strategy)).size,
     profiles:[...new Set(accepted.map(row=>row.quality.tags.join('+')))],
+    macroFamilies:[...new Set(accepted.map(row=>row.quality.family).filter(Boolean))],
+    resetRequired:accepted.filter(row=>row.quality.resetRequired).length,
     minInteractions:accepted.length?Math.min(...accepted.map(row=>row.quality.minInteractions)):null,
     maxInteractions:accepted.length?Math.max(...accepted.map(row=>row.quality.minInteractions)):null,
     errors:results.filter(row=>!row.passed).map(row=>({index:row.index,error:row.error}))};
@@ -90,13 +92,13 @@ async function main(){
       }catch(error){row={index,passed:false,error:error.message,durationMs:Math.round(performance.now()-start)};}
       results.push(row);await save();
       console.log(JSON.stringify({index,passed:row.passed,source:row.source,title:row.title,profile:row.quality?.tags,
-        interactions:row.quality?.minInteractions,choices:row.quality?.decisions,durationMs:row.durationMs,error:row.error}));
+        interactions:row.quality?.minInteractions,choices:row.quality?.decisions,family:row.quality?.family,resetRequired:row.quality?.resetRequired,durationMs:row.durationMs,error:row.error}));
       if(!row.passed)break;
     }
   }finally{await new Promise(done=>server.close(done));}
   const summary=summarizePuzzleChecks(results,{expected:count,model});
   await save();console.log(JSON.stringify(summary));
-  if(!summary.complete||(!model&&count>=20&&(summary.profiles.length<4||summary.mechanics<20||summary.strategies<8))||
+  if(!summary.complete||(!model&&count>=20&&(summary.profiles.length<4||summary.mechanics<20||summary.strategies<8||summary.macroFamilies.length<4||summary.resetRequired<1))||
     (process.argv.includes('--require-model')&&!summary.allModel))process.exitCode=1;
 }
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url))await main().catch(error=>{console.error(error.message);process.exitCode=1;});

@@ -28,7 +28,7 @@ export const projectProgram=shape({programVersion:integer,title:pair,intro:pair,
   resources:shape({water:integer,power:integer}),fields:dictionary(shape({start:integer,max:integer,label:pair})),
   devices:array(shape({key:text(36),kind:text(36),label:pair,hint:pair,stateField:text(36),at:position,actions:array(action,4)}),6),
   exit:conditions,outgoing:shape({device:text(36),field:text(36),property:text(36),label:pair,
-    statements:shape({zh:array(text(120),2),en:array(text(240),2)})}),timers:array(text(36),2),layout:text(12)});
+    statements:shape({zh:array(text(120),2),en:array(text(240),2)})}),timers:array(text(36),2),layout:text(12),terrainWhen:conditions});
 const provenance=shape({source:text(12),model:nullable(text(120)),promptVersion:text(64)});
 const attempts=array(shape({source:text(12),accepted:boolean,reason:text(900),reasonEn:text(900)}));
 const stages=array(shape({stage:text(16),status:text(16),attempt:integer,seq:integer,elapsedMs:number,
@@ -40,7 +40,7 @@ const choice=shape({values,area:text(32),options:array(shape({objectId:text(64),
 const quality=shape({version:integer,exhaustive:boolean,states:integer,interactions:integer,decisions:integer,
   choiceWitness:nullable(choice),choiceSamples:array(choice,8),tags:array(text(16),8),mechanics:text(16),strategy:text(16),
   tier:integer,minInteractions:integer,timers:integer,reversibleRoutes:integer,raceWindows:integer,dependencyDepth:integer,
-  resets:integer,resetRequired:boolean,resetAnalysis:text(12)});
+  resets:integer,resetRequired:boolean,resetAnalysis:text(12),family:text(16)});
 const impact=shape({type:text(16),moves:integer,baselineMoves:nullable(integer),difference});
 const factBinding=shape({definitionId:text(64),subjectId:text(64),objectId:nullable(text(64)),field:text(64),value:integer,step:integer});
 const factProof=shape({carried:factBinding,next:nullable(factBinding),difference});

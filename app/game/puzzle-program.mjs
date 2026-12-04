@@ -10,7 +10,8 @@ const requireValue=(condition,message)=>{if(!condition)throw new Error(message);
 const LAYOUTS={
   open:['#########','#.......#','#.......#','#.......#','#.......#','#.......#','#########'],
   ring:['#########','#.......#','#...#...#','#...#...#','#...#...#','#.......#','#########'],
-  split:['#########','#...#...#','#...#...#','#.......#','#...#...#','#.......#','#########']
+  split:['#########','#...#...#','#...#...#','#.......#','#...#...#','#.......#','#########'],
+  canal:['#########','#...~...#','#...~...#','#...~...#','#...~...#','#...~...#','#########']
 };
 const SLOTS=[[3,1],[5,1],[7,3],[3,5],[5,5],[7,5]];
 
@@ -25,7 +26,7 @@ export function compilePuzzle(input,{index,seed,remembered,library={}}) {
     requireValue(!['function','symbol','bigint'].includes(typeof value),'关卡程序只能包含 JSON 数据');
   }
   inspect(input);
-  const allowed=['programVersion','title','intro','challenge','resources','fields','devices','exit','outgoing','timers','layout'];
+  const allowed=['programVersion','title','intro','challenge','resources','fields','devices','exit','outgoing','timers','layout','terrainWhen'];
   requireValue(Object.keys(input).every(key=>allowed.includes(key)),'关卡程序包含不支持的字段');
   const fact=validateCarriedFact(remembered);requireValue(fact.version===2,'开放关卡程序需要完整事实');
   const inherited=fact.definition;
@@ -73,6 +74,7 @@ export function compilePuzzle(input,{index,seed,remembered,library={}}) {
     }return result;
   };
   const layout=input.layout??'open';requireValue(Object.hasOwn(LAYOUTS,layout),'程序布局类型无效');
+  if(layout==='canal')requireValue(Array.isArray(input.terrainWhen)&&input.terrainWhen.length>0,'canal 布局需要 terrainWhen 通行条件');
   requireValue(Array.isArray(input.devices)&&input.devices.length>=1&&input.devices.length<=6,'程序需要一至六台互动装置');
   const deviceIds=new Map();
   for(const device of input.devices){
@@ -145,7 +147,8 @@ export function compilePuzzle(input,{index,seed,remembered,library={}}) {
   const exitHint='满足目标后，从出口离开。';en[exitHint]='Meet the objective, then leave through the exit.';
   const raw={schemaVersion:2,id:allocate('r_'+namespace),technique:'generated',title,intro,grid:LAYOUTS[layout],start:[1,5],
     exit:{at:[7,1],when:conditions(input.exit),hint:exitHint},fields,objects,
-    memoryFacts:[...(fact.subject?[inherited]:[]),definition],timers:(input.timers??[]).map(resolve),translations:{en}};
+    memoryFacts:[...(fact.subject?[inherited]:[]),definition],timers:(input.timers??[]).map(resolve),translations:{en},
+    ...(input.terrainWhen?{water:conditions(input.terrainWhen)}:{})};
   const checked=validateRoomPlan({room:raw,briefs},effectiveLibrary);
   return {...checked,brief,program:structuredClone(input),library:effectiveLibrary,aliases:Object.fromEntries(aliases)};
 }

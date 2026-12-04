@@ -236,8 +236,10 @@ function checkRules(room, fact, recent, library, plan, protocolVersion = 1) {
   };
 }
 
-export async function generateRoom({ protocolVersion = 1, qualityVersion, history = [], director, index, seed, remembered, recent = [], library: entries = {} },
-  { provider, onProgress, signal, onDiagnostic, diagnosticId } = {}) {
+export async function generateRoom({ protocolVersion = 1, qualityVersion, history = [], director, generationMode, index, seed, remembered, recent = [], library: entries = {} },
+  { provider, onProgress, signal, onDiagnostic, diagnosticId, initialProgram, designAttempts=4 } = {}) {
+  if(generationMode!=null&&!['ai','offline'].includes(generationMode))throw new Error('生成方式无效');
+  if(generationMode==='offline')provider=undefined;
   const fact = validateCarriedFact(remembered);
   let library = validateAssetLibrary(entries);
   if (fact.version === 2 && fact.subject?.recipe) {
@@ -251,7 +253,7 @@ export async function generateRoom({ protocolVersion = 1, qualityVersion, histor
   if(qualityVersion===1){
     if(protocolVersion!==2||fact.version!==2)throw new Error('新玩法需要协议二和完整事实');
     return generatePuzzleRoom({protocolVersion,qualityVersion,index,seed,remembered:fact,recent,library,history,director},
-      {provider,onProgress,signal,onDiagnostic,diagnosticId},{
+      {provider,onProgress,signal,onDiagnostic,diagnosticId,initialProgram,designAttempts},{
         reviewRules:room=>checkRules(room,fact,recent,library,{technique:'generated'},2),checkDrawing:drawingChecker(library,{}),
         newDrawingCheck:()=>drawingChecker(library,{})});
   }

@@ -7,12 +7,16 @@ import {puzzleTarget,readPuzzleHistory,reviewPuzzle,puzzleFailureReport} from '.
 import {validateRoom} from './schema.mjs';
 import {normalizeDirector,readDirectorContract,directorTarget} from './director.mjs';
 import {makeState} from './engine.mjs';
+import {expandProgramPatch,engineRepairEvidence} from './puzzle-repair.mjs';
 
-export async function generatePuzzleRoom(request,{provider,onProgress,signal,onDiagnostic,diagnosticId}={},checks) {
+export async function generatePuzzleRoom(request,{provider,onProgress,signal,onDiagnostic,diagnosticId,initialProgram,designAttempts=4}={},checks) {
+  if(!Number.isInteger(designAttempts)||designAttempts<1||designAttempts>4)throw Error('设计尝试次数必须为一至四次');
   const {index,seed,remembered,library={},recent=[]}=request;
   const director=normalizeDirector(request.director);
   const history=readPuzzleHistory(request.history),target=directorTarget({index,seed,history,director});
   const context={index,seed,remembered,library,history,target,director};
+  const designContract=target.tags.includes('reset')?{...engineRepairEvidence({program:null,plan:null,fact:remembered,target,
+    error:{message:'Build the required reset around an explicit recovery budget.',quality:{tags:[]}}}),kind:'design-contract'}:null;
   const collaboration=[],attempts=[],programs=[],searchFailures=[];
   const started=performance.now();let current,delivered,failure;
   function emit(event){const stamped={...event,seq:collaboration.length+1,elapsedMs:Math.round(performance.now()-started)};
@@ -23,11 +27,13 @@ export async function generatePuzzleRoom(request,{provider,onProgress,signal,onD
       if(report&&error.message.includes('找不到通关路径')){
         const evidence=puzzleFailureReport(room,remembered),aliases=new Map(Object.entries(plan.aliases??{}).map(([a,id])=>[id,a]));
         const values=v=>Object.fromEntries(Object.entries(v).map(([id,value])=>[aliases.get(id)??id,value]));
-        error.message+=' Engine reachable: '+JSON.stringify({...evidence,initialValues:values(makeState(room,remembered).values),
-          closestExitValues:values(evidence.closestExitValues),unmetExit:evidence.unmetExit.map(([id,op,v])=>[aliases.get(id)??id,op,v])})+
+        const report={...evidence,initialValues:values(makeState(room,remembered).values),
+          closestExitValues:values(evidence.closestExitValues),unmetExit:evidence.unmetExit.map(([id,op,v])=>[aliases.get(id)??id,op,v])};
+        error.evidence={kind:'rules',reason:'unreachable',...report};
+        error.message+=' Engine reachable: '+JSON.stringify(report)+
           '. Values use your program aliases. Repair resource balance, dependencies or timer travel; never bypass memory.';
       }
-      if(report&&error.message.includes('同一条解法仍然有效'))error.message+=' Counterfactual replay also wins. Require memory = carried.value on a mandatory progress operation and remove bypasses.';
+      if(report&&error.message.includes('同一条解法仍然有效')){error.evidence={kind:'rules',reason:'memory-not-causal',message:'Counterfactual replay wins without the carried fact.'};error.message+=' Counterfactual replay also wins. Require memory = carried.value on a mandatory progress operation and remove bypasses.';}
       throw error;
     }
     if(report)emit({stage:'quality',status:'running',detail:'分析可达状态、选择后果与近期机制',detailEn:'Analyze reachable states, consequential choices, and recent mechanics.'});
@@ -47,7 +53,7 @@ export async function generatePuzzleRoom(request,{provider,onProgress,signal,onD
     attempts.push({source,accepted:true,reason:source==='model'?'模型规则与玩法验收通过':'内置程序与玩法验收通过'});
     delivered={...level,source,protocolVersion:2,qualityVersion:1,attempts,collaboration,diagnosticId:diagnosticId??null,
       ...(request.director?{director:readDirectorContract(director)}:{}),
-      provenance:{source,model:source==='model'?String(provider?.modelName??'custom-provider'):null,promptVersion:'puzzle-director-v2'}};
+      provenance:{source,model:source==='model'?String(provider?.modelName??'custom-provider'):null,promptVersion:'puzzle-director-v3'}};
     return delivered;
   }
   try{
@@ -55,18 +61,24 @@ export async function generatePuzzleRoom(request,{provider,onProgress,signal,onD
     if(provider){
       if(typeof provider.planPuzzle==='function'&&typeof provider.draw==='function'){
         const timeout=AbortSignal.timeout(52000),deadline=signal?AbortSignal.any([signal,timeout]):timeout;
-        let previous=null;
+        let previous=initialProgram?structuredClone(initialProgram):null,lastEvidence=null,seedFeedback=null;
+        if(previous){try{current=compilePuzzle(previous,context);const checked=inspect(current.room,current,false);lastEvidence={kind:'retained-draft',message:'Keep the verified rules valid while revising.',measured:checked.quality};}
+          catch(error){seedFeedback=String(error.message).slice(0,900);lastEvidence=engineRepairEvidence({program:previous,plan:current,fact:remembered,target,error});}}
         const adapter={async design({attempt,feedback},activeSignal){
-          const program=await provider.planPuzzle({...context,attempt,feedback,previous},activeSignal);
+          const proposal=await provider.planPuzzle({...context,attempt,feedback:feedback??seedFeedback,
+            feedbackEvidence:designContract||lastEvidence?{...designContract,...lastEvidence}:null,previous},activeSignal);
+          const program=expandProgramPatch(proposal,previous);
           previous=program;const artifact={attempt:attempt+1,program};programs.push(artifact);
           try{current=compilePuzzle(program,context);artifact.compiled=true;
             const {assets,...room}=current.room;return {room,briefs:current.briefs};
-          }catch(error){artifact.rejection=String(error.message).slice(0,190);throw error;}
+          }catch(error){artifact.rejection=String(error.message).slice(0,190);lastEvidence={kind:'compile',message:String(error.message).slice(0,1200),revision:attempt+1};throw error;}
         },draw:(brief,activeSignal)=>provider.draw(brief,activeSignal)};
         try{
           const level=await generateWithTeam({protocolVersion:2,index,seed,remembered,library,recent,history,plan:{...target,qualityVersion:1}},
-            {provider:adapter,emit,signal:deadline,designAttempts:4,checkDrawing:checks.checkDrawing,
-              reviewRules:room=>{try{return inspect(room,current);}catch(error){if(programs.length)programs.at(-1).rejection=String(error.message).slice(0,190);throw error;}}});
+            {provider:adapter,emit,signal:deadline,designAttempts,checkDrawing:checks.checkDrawing,
+              reviewRules:room=>{try{return inspect(room,current);}catch(error){
+                lastEvidence=engineRepairEvidence({program:previous,plan:current,fact:remembered,target,error});
+                if(programs.length)programs.at(-1).rejection=String(error.message).slice(0,190);throw error;}}});
           return finish(level,'model');
         }catch(error){attempts.push({source:'model',accepted:false,reason:String(error.message||error).slice(0,190)});}
       }else attempts.push({source:'model',accepted:false,reason:'此服务未提供新规则程序设计接口'});

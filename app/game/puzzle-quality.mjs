@@ -5,7 +5,9 @@ import {analyzeOrdering} from './puzzle-ordering.mjs';
 import {buildPuzzleGraph} from './puzzle-graph.mjs';
 
 const DIRECTIONS=[[0,-1],[1,0],[0,1],[-1,0]];
-const TAGS=['resource','exchange','routing','ordering','timed','reset'];
+const TAGS=['resource','exchange','routing','ordering','timed','reset','spatial'];
+const FAMILIES=['sequence','routing','reset','crossing'];
+const familyFor=tags=>tags.includes('reset')?'reset':tags.includes('spatial')?'crossing':tags.includes('routing')?'routing':'sequence';
 const fail=message=>{throw new Error(message);};
 const hash=text=>{let a=2166136261,b=0x9e3779b9;for(let i=0;i<text.length;i++){
   a=Math.imul(a^text.charCodeAt(i),16777619);b=Math.imul(b^text.charCodeAt(i),2246822519);
@@ -19,15 +21,18 @@ export function readPuzzleHistory(input) {
     Number.isInteger(item.interactions)&&item.interactions>=0&&item.interactions<=200&&
     Number.isInteger(item.decisions)&&item.decisions>=0&&item.decisions<=10000&&
     Number.isInteger(item.tier)&&item.tier>=1&&item.tier<=4&&typeof item.title==='string'&&item.title.length<=100)
-    .map(({v,mechanics,strategy,profile,interactions,decisions,tier,title})=>({v,mechanics,strategy,profile,interactions,decisions,tier,title}));
+    .map(({v,mechanics,strategy,profile,interactions,decisions,tier,title,family})=>({v,mechanics,strategy,profile,interactions,decisions,tier,title,
+      ...(FAMILIES.includes(family)?{family}:{} )}));
 }
 
 export function puzzleTarget({index=1,seed=0,history=[]}={}) {
   const previous=readPuzzleHistory(history),tier=Math.min(4,1+Math.floor(Math.max(0,index-1)/4));
   const packs=[['resource','exchange'],['resource','routing'],['routing','ordering'],['resource','timed'],
     ['exchange','routing'],['timed','ordering'],['exchange','ordering']];
+  if(index>1||previous.length)packs.push(['reset','resource'],['spatial','resource']);
   const offset=((seed>>>0)+index)%packs.length;
-  const score=tags=>previous.slice(-8).reduce((sum,item)=>sum+tags.filter(tag=>item.profile.split('+').includes(tag)).length,0);
+  const score=tags=>previous.slice(-8).reduce((sum,item)=>sum+tags.filter(tag=>item.profile.split('+').includes(tag)).length+
+    ((item.family??familyFor(item.profile.split('+')))===familyFor(tags)?20:0),0);
   const tags=[...packs].sort((a,b)=>score(a)-score(b)||
     ((packs.indexOf(a)-offset+packs.length)%packs.length)-((packs.indexOf(b)-offset+packs.length)%packs.length))[0];
   return {tier,tags:[...tags],minInteractions:tier<3?3:4,minDecisions:tier<4?1:2};
@@ -36,7 +41,7 @@ export function puzzleTarget({index=1,seed=0,history=[]}={}) {
 export function puzzleHistoryEntry(proof,brief={}) {
   return {v:1,mechanics:proof.mechanics,strategy:proof.strategy,profile:proof.tags.join('+'),
     interactions:Math.min(200,proof.interactions),decisions:Math.min(10000,proof.decisions),tier:proof.tier??1,
-    title:String(brief.title?.en??brief.title??brief.goal?.en??'Puzzle').slice(0,100)};
+    title:String(brief.title?.en??brief.title??brief.goal?.en??'Puzzle').slice(0,100),family:proof.family??familyFor(proof.tags)};
 }
 
 function graphFor(room,fact,maxStates){return buildPuzzleGraph(room,fact,maxStates,floorAreas);}
@@ -246,6 +251,7 @@ export function analyzePuzzle(room,fact,solution,{maxStates=16000}={}) {
   }for(const id of room.timers)if(result.state.values[id]>0)everPositive.add(id);before=result.state.values;});
   const tags=[];
   if(resets)tags.push('reset');
+  if(terrainUsed)tags.push('spatial');
   if(selectedOperations.some(({delta})=>Object.values(delta).some(value=>value<0)))tags.push('resource');
   if(selectedOperations.some(({delta})=>Object.values(delta).some(value=>value>0)&&Object.values(delta).some(value=>value<0)))tags.push('exchange');
   if(selectedOperations.some(({object})=>[...used.values()].filter(item=>item.object.id===object.id).length>1))tags.push('routing');
@@ -286,10 +292,15 @@ export function analyzePuzzle(room,fact,solution,{maxStates=16000}={}) {
   tags.sort();
   const interactions=selectedOperations.length,tier=Math.min(4,1+Number(interactions>=4)+Number(decisions.length>=2)+Number(usedTimers.length>0));
   const ordinary=findSolution(room,fact,{maxStates});
+  const modeUses=selectedOperations.filter(({object})=>Object.keys(room.fields).some(id=>
+    !['water','power',fact.definition.field].includes(id)&&!room.timers.includes(id)&&
+    new Set(object.actions.filter(action=>Object.hasOwn(action.set,id)).map(action=>action.set[id])).size>1)).length;
   return {version:1,exhaustive:true,states:graph.nodes.length,interactions,decisions:decisions.length,
     choiceWitness:decisions[0]??null,choiceSamples:decisions.slice(0,8),tags,mechanics:exact.signature,strategy:hash(selected.join('|')),tier,
     minInteractions:graph.distance[0],timers:usedTimers.length,reversibleRoutes,raceWindows,dependencyDepth,
-    resets,resetRequired:ordinary.status==='unsolved',resetAnalysis:ordinary.status};
+    resets,resetRequired:ordinary.status==='unsolved',resetAnalysis:ordinary.status,
+    family:ordinary.status==='unsolved'?'reset':terrainUsed?'crossing':
+      modeUses>=2?'routing':'sequence'};
 }
 
 export function reviewPuzzle(room,fact,solution,{history=[],target,maxStates}={}) {
@@ -301,6 +312,7 @@ export function reviewPuzzle(room,fact,solution,{history=[],target,maxStates}={}
   if(proof.decisions<(target?.minDecisions??1))fail('没有找到足够的真实资源、顺序或状态选择及其后果');
   if(!proof.tags.some(tag=>['resource','exchange','routing','timed'].includes(tag)))fail('缺少实际资源、换向或计时挑战');
   if(target?.tags?.some(tag=>!proof.tags.includes(tag)))fail('实际玩法未体现目标机制：'+target.tags.filter(tag=>!proof.tags.includes(tag)).join(', '));
+  if(target?.tags?.includes('reset')&&!proof.resetRequired)fail('保留与重启挑战必须证明关内重置不可省略');
   if(target?.requiresReversibleRouting&&proof.reversibleRoutes<1)fail('所选双路换向需要实际使用可逆档位，分阶段的单向操作不能替代可逆换向');
   if(target?.requiresTimeWindow&&proof.raceWindows<1)fail('所选回合竞速需要可以错过的正数倒计时窗口，仅等待归零不能替代竞速');
   const previous=readPuzzleHistory(history);

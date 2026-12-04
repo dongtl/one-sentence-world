@@ -14,6 +14,7 @@ const stable=value=>JSON.stringify(value,(_,item)=>item&&typeof item==='object'&
   Object.fromEntries(Object.keys(item).sort().map(key=>[key,item[key]])):item);
 
 export async function advanceRun(run, request, {generateRemote, generateOffline, onProgress,signal} = {}) {
+  if(request.generationMode!=null&&!['ai','offline'].includes(request.generationMode))throw new Error('生成方式无效');
   signal?.throwIfAborted();
   if (!run.current.won || request.protocolVersion !== 2 || request.index !== run.index + 1 ||
       request.index > 1000000 || request.seed !== run.seed ||
@@ -23,6 +24,7 @@ export async function advanceRun(run, request, {generateRemote, generateOffline,
   if (fact.version !== 2 || run.current.values[binding.field] !== fact.value) throw new Error('这条事实还没有成立');
   const library = fact.subject?.recipe ? mergeAssetLibrary(run.assetLibrary, {[fact.subject.kind]: fact.subject.recipe}) : run.assetLibrary;
   const body = {protocolVersion: 2,index: request.index,seed: run.seed,remembered: fact,
+    ...(request.generationMode!=null?{generationMode:request.generationMode}:{}),
     recent: [...run.recent],library: structuredClone(library),...(request.qualityVersion===1?
       {qualityVersion:1,history:readPuzzleHistory(run.puzzleHistory),...(request.director!=null?{director:normalizeDirector(request.director)}:{})}:{})};
   const plan = body.qualityVersion===1?{technique:'generated'}:generationPlan(body);
@@ -53,7 +55,9 @@ export async function advanceRun(run, request, {generateRemote, generateOffline,
       model: source === 'model' ? result.provenance?.model ?? null : null}};
   }
   let level;
-  try {
+  if(body.generationMode==='offline'){
+    level=checkedLevel(await generateOffline(structuredClone(body),onProgress),true);
+  }else try {
     level = checkedLevel(await generateRemote(structuredClone(body), onProgress), false);
   } catch (remoteError) {
     signal?.throwIfAborted();

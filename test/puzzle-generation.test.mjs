@@ -67,11 +67,11 @@ test('新模型提示提供程序协议与挑战历史，不提供旧检测器�
   assert.equal(program.programVersion,1);
 });
 
-test('DeepSeek 的有时限关卡提交使用快速 JSON，只消费最终规则与绘图',async()=>{
-  const provider=modelFromEnvironment({OSW_MODEL_URL:'https://api.deepseek.com/chat/completions',OSW_MODEL_NAME:'deepseek-flash'},async(_,init)=>{
+test('DeepSeek 可选择低强度初稿思考且绘图仍快速，只消费最终公开规则',async()=>{
+  const provider=modelFromEnvironment({OSW_MODEL_URL:'https://api.deepseek.com/chat/completions',OSW_MODEL_NAME:'deepseek-flash',OSW_PUZZLE_THINKING:'enabled'},async(_,init)=>{
     const payload=JSON.parse(init.body),task=JSON.parse(payload.messages[1].content).task;
-    assert.equal(payload.thinking.type,'disabled');
-    assert.equal(payload.reasoning_effort,undefined);
+    assert.equal(payload.thinking.type,task==='plan-puzzle'?'enabled':'disabled');
+    assert.equal(payload.reasoning_effort,task==='plan-puzzle'?'low':undefined);
     return new Response(JSON.stringify({choices:[{message:{content:JSON.stringify(task==='plan-puzzle'?choiceProgram():deviceRecipe),reasoning_content:'PRIVATE_REASONING'}}]}));
   });
   const program=await provider.planPuzzle({...request(),target:{tags:['resource','exchange'],minInteractions:3,minDecisions:1}},AbortSignal.timeout(2000));

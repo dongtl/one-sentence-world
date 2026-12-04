@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {existsSync} from 'node:fs';
 import {compilePuzzle} from '../app/game/puzzle-program.mjs';
-import {findSolution,replay,makeState} from '../app/game/engine.mjs';
+import {findSolution,findPlayableSolution,replay,makeState} from '../app/game/engine.mjs';
 import {captureFact,assertInheritance} from '../app/game/facts.mjs';
 import {validateRoom,mergeAssetLibrary} from '../app/game/schema.mjs';
 import {reviewPuzzle,puzzleTarget,puzzleHistoryEntry} from '../app/game/puzzle-quality.mjs';
@@ -23,7 +23,7 @@ test('约束合成连续二十关有实质选择、多种机制和可继承的�
       const ctx={index,seed:781045,remembered,library,history,target,attempt};
       const plan=compilePuzzle(synth.synthesizePuzzle(ctx),ctx);
       const room=validateRoom({...plan.room,assets:synth.proceduralDrawings(plan.briefs,ctx)},{library:plan.library});
-      const solution=findSolution(room,remembered);if(solution.status!=='solved')throw new Error(solution.status);
+      const solution=findPlayableSolution(room,remembered);if(solution.status!=='solved')throw new Error(solution.status);
       const proof=reviewPuzzle(room,remembered,solution.actions,{history,target});
       assertInheritance(room,remembered);const end=replay(room,solution.actions,remembered).state;
       assert(!replay(room,solution.actions).state.won);
