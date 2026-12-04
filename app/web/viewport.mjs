@@ -33,6 +33,8 @@ export function attachViewportLayout({getRoom,boardWrap,panel,mapViewport,header
     const offset=host.visualViewport?.offsetTop??0;
     host.document.documentElement.style.setProperty('--viewport-offset-top',offset+'px');
     host.document.documentElement.style.setProperty('--viewport-bottom-gap',Math.max(0,host.innerHeight-viewportHeight-offset)+'px');
+    const slot=mapViewport.getBoundingClientRect();
+    for(const [key,value]of [['left',slot.left],['top',slot.top],['width',mapViewport.clientWidth],['height',mapViewport.clientHeight]])host.document.documentElement.style.setProperty('--map-slot-'+key,value+'px');
   }
   function refresh(){if(!queued&&!disposed){queued=true;host.requestAnimationFrame(update)}}
   const observer=new host.ResizeObserver(refresh);

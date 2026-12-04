@@ -7,10 +7,12 @@ export function attachPlayPanels({inspector,catalogue,host=window}){
   function layout(){
     const mode=narrow()?'narrow':host.innerWidth<=1100?'compact':'wide';
     if(mode!==lastMode){
+      const focused=host.document.activeElement,refocus=catalogue.contains(focused);
       if(mode==='narrow'&&inspector.contains(host.document.activeElement))opened=true;
       catalogue.open=mode!=='compact';lastMode=mode;
       if(mode==='compact')controls.insertBefore(catalogue,controls.querySelector('.map-intention'));
       else home.append(catalogue);
+      if(refocus)(mode==='compact'?catalogue.querySelector('summary'):focused)?.focus({preventScroll:true});
     }
     host.document.documentElement.dataset.playLayout=mode;
     inspector.dataset.open=String(mode!=='narrow'||opened);
@@ -18,11 +20,13 @@ export function attachPlayPanels({inspector,catalogue,host=window}){
     if(mode==='narrow')inspector.setAttribute('aria-modal','false');else inspector.removeAttribute('aria-modal');
   }
   function open(trigger){
+    for(const panel of host.document.querySelectorAll('.sidebar>details[name="game-support"]'))panel.open=false;
     if(origin&&origin!==trigger)origin.setAttribute('aria-expanded','false');
     origin=trigger;opened=true;origin?.setAttribute('aria-expanded','true');
+    const hidesFocus=!narrow()&&host.innerWidth<=1100&&catalogue.contains(host.document.activeElement);
     if(!narrow()&&host.innerWidth<=1100)catalogue.open=false;
     layout();
-    if(narrow()){const target=inspector.querySelector('#inspection-action:not([hidden])')??inspector.querySelector('#inspection-name');target?.focus({preventScroll:true});}
+    if(narrow()||hidesFocus){const target=inspector.querySelector('#inspection-action:not([hidden])')??inspector.querySelector('#inspection-name');target?.focus({preventScroll:true});}
   }
   function close({restoreFocus=true}={}){
     opened=false;origin?.setAttribute('aria-expanded','false');layout();

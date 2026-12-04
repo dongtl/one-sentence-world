@@ -5,7 +5,7 @@ import {mkdir,writeFile} from 'node:fs/promises';
 import {resolve,join} from 'node:path';
 import {createGameServer} from '../server.mjs';
 import {generateRoom} from '../app/game/harness.mjs';
-import {makeState} from '../app/game/engine.mjs';
+import {makeState,advance} from '../app/game/engine.mjs';
 import {validateRoom} from '../app/game/schema.mjs';
 import {puzzleFact} from '../test/helpers/puzzle-fixtures.mjs';
 import {ownedBrowser,poll} from './helpers/owned-browser.mjs';
@@ -25,6 +25,14 @@ const only=process.argv.find(a=>a.startsWith('--case='))?.slice(7);
 async function check(name,fn){if(only&&!name.includes(only))return;try{await fn();checks.push({name,passed:true});console.log('PASS | '+name)}catch(e){checks.push({name,passed:false,error:e.message});console.log('FAIL | '+name+' | '+e.message)}}
 const ready=()=>poll(()=>evaluate('Boolean(document.querySelector("#room-title")?.textContent)'),'Game not ready');
 const frames=()=>evaluate('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))');
+async function pointer(selector){
+  const point=await evaluate(`(()=>{const n=document.querySelector(${JSON.stringify(selector)}),r=n.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;return{x,y,hit:n.contains(document.elementFromPoint(x,y))}})()`);
+  assert(point.hit,'Pointer target is covered: '+selector);
+  await command('Input.dispatchMouseEvent',{type:'mousePressed',x:point.x,y:point.y,button:'left',clickCount:1});
+  await command('Input.dispatchMouseEvent',{type:'mouseReleased',x:point.x,y:point.y,button:'left',clickCount:1});await frames();
+}
+async function nativeKey(key,code,windowsVirtualKeyCode){for(const type of ['keyDown','keyUp'])await command('Input.dispatchKeyEvent',{type,key,code,windowsVirtualKeyCode,...(type==='keyDown'&&key==='Enter'?{text:'\r',unmodifiedText:'\r'}:{})});await frames();}
+async function fresh(width=1024,height=576){await command('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:width<=800});await evaluate(`localStorage.setItem('one-sentence-world/run/1',${JSON.stringify(JSON.stringify(run))})`);await command('Page.reload');await ready();await frames();if(width<=800){await evaluate('scrollTo(0,document.querySelector(".board-panel").getBoundingClientRect().top+scrollY-document.querySelector(".site-header").getBoundingClientRect().height-8)');await frames();}}
 const rects=()=>evaluate(`(()=>{const box=id=>{const n=document.querySelector(id),r=n?.getBoundingClientRect();return r?{top:r.top,left:r.left,right:r.right,bottom:r.bottom,width:r.width,height:r.height,visible:n.checkVisibility()}:null};return{viewport:[innerWidth,innerHeight],scroll:[scrollX,scrollY],page:[document.documentElement.scrollWidth,document.documentElement.scrollHeight],map:box('#board-wrap'),mapArea:box('#map-viewport'),player:box('#player-marker'),controls:box('.board-controls'),inspector:box('#inspector'),action:box('#inspection-action'),feedback:box('#play-feedback'),hint:box('#hint-text'),note:box('#game-note'),memory:box('#open-memory')}})()`);
 function inView(box,width,height){return box?.visible&&box.left>=-1&&box.top>=-1&&box.right<=width+1&&box.bottom<=height+1}
 try{
@@ -71,6 +79,38 @@ try{
     await command('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});await frames();
     try{await evaluate('Object.defineProperty(visualViewport,"height",{configurable:true,get:()=>300});visualViewport.dispatchEvent(new Event("resize"))');await frames();const f=(await rects()).feedback;assert(f.bottom<=301,'Feedback stayed below the visible viewport');await click('#open-memory');const dialog=await evaluate('(()=>{const r=document.querySelector("#memory-sheet").getBoundingClientRect();return{top:r.top,bottom:r.bottom}})()');assert(dialog.top>=0&&dialog.bottom<=301,'Memory form is behind the keyboard');await click('#memory-sheet-close');}
     finally{await evaluate('delete visualViewport.height;visualViewport.dispatchEvent(new Event("resize"))');await frames()}
+  });
+  await check('review support panels never cover action, memory or walking controls',async()=>{
+    await fresh();const id=level.room.objects.find(o=>o.actions.length).id;await pointer('#map-markers [data-object-id="'+id+'"]');
+    for(const panel of ['.help-panel','#trace']){
+      await pointer(panel+'>summary');assert(await evaluate('document.querySelector('+JSON.stringify(panel)+').open'));
+      for(const selector of ['#inspection-action','#open-memory','#wait-turn','#request-hint'])assert(await evaluate(`(()=>{const n=document.querySelector(${JSON.stringify(selector)}),r=n.getBoundingClientRect();return n.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2))})()`),'Support panel covers '+selector);
+      await evaluate('document.querySelector('+JSON.stringify('#map-markers [data-object-id="'+id+'"]')+').focus({preventScroll:true})');await nativeKey('Enter','Enter',13);assert.equal(await evaluate('document.querySelector('+JSON.stringify(panel)+').open'),false,'Selecting a device must dismiss support prose');
+    }
+  });
+  await check('review compact catalogue preserves focus after pointer selection and resizing',async()=>{
+    const focused=[];await fresh();await pointer('#catalogue-panel>summary');await pointer('#device-catalog .device-entry');focused.push(await evaluate('document.activeElement.matches("#inspection-action,#inspection-name")'));
+    await command('Emulation.setDeviceMetricsOverride',{width:1366,height:768,deviceScaleFactor:1,mobile:false});await frames();await evaluate('document.querySelector("#device-catalog .device-entry").focus({preventScroll:true})');
+    await command('Emulation.setDeviceMetricsOverride',{width:1024,height:576,deviceScaleFactor:1,mobile:false});await frames();focused.push(await evaluate('document.activeElement.matches("#catalogue-panel>summary")'));
+    await pointer('#catalogue-panel>summary');await evaluate('document.querySelector("#device-catalog .device-entry").focus({preventScroll:true})');await nativeKey('Enter','Enter',13);focused.push(await evaluate('document.activeElement.matches("#inspection-action,#inspection-name")'));assert.deepEqual(focused,[true,true,true],'Pointer selection / resize / keyboard selection lost focus: '+await evaluate('JSON.stringify({active:document.activeElement.outerHTML,catalogue:document.querySelector("#catalogue-panel").open})'));
+  });
+  await check('review scrolling prose with native arrow keys never issues a game command',async()=>{
+    await fresh();await pointer('#map-markers [data-object-id="'+level.room.objects.find(o=>o.actions.length).id+'"]');
+    const move=[['ArrowUp',0,-1,38],['ArrowRight',1,0,39],['ArrowDown',0,1,40],['ArrowLeft',-1,0,37]].find(([,dx,dy])=>advance(run.room,run.current,{type:'move',dx,dy}).changed);assert(move,'Fixture needs a legal move to detect accidental commands');
+    const read=[];for(const selector of ['.mission-scroll','.inspector-body','#feedback-content']){
+      const before=await evaluate('localStorage.getItem("one-sentence-world/run/1")');await evaluate(`(()=>{const n=document.querySelector(${JSON.stringify(selector)});if(n.scrollHeight<=n.clientHeight){const p=document.createElement('p');p.textContent='Long readable feedback. '.repeat(80);n.append(p)}n.scrollTop=0;n.focus({preventScroll:true})})()`);
+      await nativeKey('ArrowDown','ArrowDown',40);await evaluate('new Promise(resolve=>setTimeout(resolve,180))');const scrolled=await evaluate('document.querySelector('+JSON.stringify(selector)+').scrollTop>0');await nativeKey(move[0],move[0],move[3]);
+      read.push({selector,saved:(await evaluate('localStorage.getItem("one-sentence-world/run/1")'))===before,scrolled});
+    }assert(read.every(r=>r.saved&&r.scrolled),'Native prose scrolling must preserve the game: '+JSON.stringify(read));
+  });
+  await check('review narrow walking leaves the follow-up action visible and respects dismissal',async()=>{
+    await fresh(390,844);const id=level.room.objects.find(o=>o.actions.length).id;await pointer('#map-markers [data-object-id="'+id+'"]');await pointer('#inspection-action');await poll(()=>evaluate('document.querySelector("#stop-walk").hidden'),'Walk did not finish');
+    assert.equal(await evaluate('document.querySelector("#inspector").dataset.open'),'true','Arrival hid the selected device action');assert(inView((await rects()).action,390,844));
+    await pointer('#inspection-close');await frames();assert.equal(await evaluate('document.querySelector("#inspector").dataset.open'),'false','Explicit dismissal reopened itself');
+  });
+  await check('review accessible action name includes its visible wording in both languages',async()=>{
+    await fresh();await pointer('#map-markers [data-object-id="'+level.room.objects.find(o=>o.actions.length).id+'"]');
+    for(const locale of ['en','zh-CN']){await select('#language',locale);await frames();const visible=await evaluate('document.querySelector("#inspection-action").textContent.trim()');const {root}=await command('DOM.getDocument');const {nodeId}=await command('DOM.querySelector',{nodeId:root.nodeId,selector:'#inspection-action'});const {nodes}=await command('Accessibility.getPartialAXTree',{nodeId});assert(nodes.find(n=>n.role?.value==='button')?.name?.value.includes(visible),'Accessible name omits visible action wording');}
   });
   for(const [width,height,name]of [[1366,768,'desktop'],[1024,576,'short-desktop'],[390,844,'phone']]){await command('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:width<=800});await select('#language','zh-CN');await select('#theme','graphite');await evaluate('scrollTo(0,0)');await click('#map-markers [data-object-id="'+level.room.objects.find(o=>o.actions.length).id+'"]');await frames();await capture(join(output,name+'.png'));}
   const cleanRun={...run,room:cleanLevel.room,current:makeState(cleanLevel.room,fact),assetLibrary:cleanLevel.room.assets,verification:cleanLevel};await evaluate(`localStorage.setItem('one-sentence-world/run/1',${JSON.stringify(JSON.stringify(cleanRun))})`);await command('Emulation.setDeviceMetricsOverride',{width:1366,height:768,deviceScaleFactor:1,mobile:false});await command('Page.reload');await ready();

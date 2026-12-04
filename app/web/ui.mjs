@@ -300,11 +300,12 @@ function renderInspector(inspection) {
   inspectionAction = inspection.action;
   actionButton(inspectionButton, inspectionAction);
   if(inspectionAction){
-    inspectionButton.setAttribute('aria-label',translated(inspectionAction.label));
     if(run.room.technique!=='greenhouse'){
       if(inspectionAction.type==='walk')setText(inspectionButton,inspection.name==='出口'?'走到出口':'走到设备旁');
       else if(inspectionAction.type==='operate')setText(inspectionButton,'操作设备');
     }
+    const visible=inspectionButton.textContent.trim(),detail=translated(inspectionAction.label);
+    inspectionButton.setAttribute('aria-label',visible===detail?visible:visible+' · '+detail);
   }else inspectionButton.removeAttribute('aria-label');
 }
 
@@ -1033,7 +1034,6 @@ missionButton.addEventListener('click', () => {
   performAction(missionAction);
 });
 inspectionButton.addEventListener('click', () => {
-  if(inspectionAction?.type==='walk'&&document.documentElement.dataset.playLayout==='narrow')playPanels.close();
   const advancingTutorial = inspectionAction?.type === 'operate' && run.room.technique === 'greenhouse';
   const before = advancingTutorial ? missionFor(run.room, run.current).step : null;
   performAction(inspectionAction);
@@ -1110,7 +1110,7 @@ window.addEventListener('keydown', event => {
   if(event.key==='Escape'&&!awaitingInput()&&playPanels.escape()){event.preventDefault();return;}
   if (awaitingInput() ||
       event.altKey || event.ctrlKey || event.metaKey ||
-      (event.target instanceof Element && event.target.matches('input, textarea, select, [contenteditable]'))) return;
+      (event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable], .mission-scroll, .inspector-body, #feedback-content, .catalogue-panel, .sidebar>details'))) return;
   const key = event.key.toLowerCase();
   if (arrows[key]) {
     event.preventDefault();

@@ -614,7 +614,7 @@ dialog h2 { font-size: 23px; }
 :root:not([data-play-layout="narrow"]) .inspector {height:100%;overflow:hidden;padding:10px;gap:7px;}
 :root:not([data-play-layout="narrow"]) .sidebar {position:relative;display:flex;gap:8px;height:30px;min-height:0;}
 :root:not([data-play-layout="narrow"]) .sidebar>details {flex:1;padding:3px 9px;min-width:0;font-size:11px;border-radius:7px;}
-:root:not([data-play-layout="narrow"]) .sidebar>details[open] {position:absolute;z-index:15;bottom:0;right:0;width:100%;max-height:55dvh;overflow:auto;padding:9px 12px;box-shadow:0 5px 25px #0005;}
+:root:not([data-play-layout="narrow"]) .sidebar>details[open] {position:fixed;z-index:15;left:var(--map-slot-left,16px);top:var(--map-slot-top,130px);width:min(420px,var(--map-slot-width,40vw));max-height:var(--map-slot-height,30dvh);overflow:auto;padding:9px 12px;box-shadow:0 5px 25px #0005;}
 :root:not([data-play-layout="narrow"]) .sidebar>details[open]>summary {position:sticky;top:-9px;background:var(--panel);padding-block:6px;z-index:1;}
 :root:not([data-play-layout="narrow"]) .license-footer {flex:0 0 auto;padding:0;font-size:10px;line-height:14px;}
 :root:not([data-play-layout="narrow"]) #generation-banner,:root:not([data-play-layout="narrow"]) #save-warning {flex:0 0 auto;max-height:18dvh;overflow:auto;margin:0;}
