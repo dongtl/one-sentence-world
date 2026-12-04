@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (c) 2026 Dong.
-import {makeState,isBeside,testConditions,replay,findSolution} from './engine.mjs';
+import {makeState,isBeside,testConditions,replay} from './engine.mjs';
 import {analyzeOrdering} from './puzzle-ordering.mjs';
 import {buildPuzzleGraph} from './puzzle-graph.mjs';
 
@@ -291,15 +291,17 @@ export function analyzePuzzle(room,fact,solution,{maxStates=16000}={}) {
     positiveWindow(room.exit.when,id)||(terrainUsed&&positiveWindow(room.water??[],id))).length;
   tags.sort();
   const interactions=selectedOperations.length,tier=Math.min(4,1+Number(interactions>=4)+Number(decisions.length>=2)+Number(usedTimers.length>0));
-  const ordinary=findSolution(room,fact,{maxStates});
+  // The exhaustive graph already proves reachability with reset edges removed.
+  // A second tile BFS has a different budget and can lose this exact proof.
+  const resetRequired=!Number.isFinite(graph.distanceWithoutReset[0]);
   const modeUses=selectedOperations.filter(({object})=>Object.keys(room.fields).some(id=>
     !['water','power',fact.definition.field].includes(id)&&!room.timers.includes(id)&&
     new Set(object.actions.filter(action=>Object.hasOwn(action.set,id)).map(action=>action.set[id])).size>1)).length;
   return {version:1,exhaustive:true,states:graph.nodes.length,interactions,decisions:decisions.length,
     choiceWitness:decisions[0]??null,choiceSamples:decisions.slice(0,8),tags,mechanics:exact.signature,strategy:hash(selected.join('|')),tier,
     minInteractions:graph.distance[0],timers:usedTimers.length,reversibleRoutes,raceWindows,dependencyDepth,
-    resets,resetRequired:ordinary.status==='unsolved',resetAnalysis:ordinary.status,
-    family:ordinary.status==='unsolved'?'reset':terrainUsed?'crossing':
+    resets,resetRequired,resetAnalysis:resetRequired?'unsolved':'solved',
+    family:resetRequired?'reset':terrainUsed?'crossing':
       modeUses>=2?'routing':'sequence'};
 }
 

@@ -9,6 +9,9 @@ export function languageFor(preference) {
 }
 
 const english = new Map(Object.entries({
+  '正在根据当前状态分析…':'Analyzing the current state…',
+  '提示分析未能完成，可以稍后重试。':'Hint analysis could not finish. Try again later.',
+  '离线模式无法识别这句话，请选择已列出的真实事实。':'Offline mode cannot recognize this wording. Choose one of the listed true facts.',
   'AI 已配置':'AI configured','完整设备目录':'Device catalogue','停止行走':'Stop walking','行走已停止。':'Walking stopped.',
   '下一关的生成方式':'Generate the next room','AI 设计':'AI design','快速内置生成':'Quick offline generation',
   '保留与重启':'Memory reset','地形通路':'Terrain crossing',

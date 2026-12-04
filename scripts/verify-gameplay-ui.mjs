@@ -5,8 +5,10 @@ import {mkdir,writeFile,readFile} from 'node:fs/promises';
 import {join,resolve} from 'node:path';
 import {createGameServer} from '../server.mjs';
 import {generateRoom} from '../app/game/harness.mjs';
-import {makeState,replay} from '../app/game/engine.mjs';
-import {puzzleFact} from '../test/helpers/puzzle-fixtures.mjs';
+import {makeState,replay,findPlayableSolution} from '../app/game/engine.mjs';
+import {greenhouse} from '../app/game/rooms.mjs';
+import {captureFact} from '../app/game/facts.mjs';
+import {puzzleFact,choiceRoom} from '../test/helpers/puzzle-fixtures.mjs';
 import {ownedBrowser,poll} from './helpers/owned-browser.mjs';
 const out=resolve('work/gameplay-ui-v012');await mkdir(out,{recursive:true});
 const fact=puzzleFact(),level=await generateRoom({protocolVersion:2,qualityVersion:1,index:1,seed:781045,remembered:fact,generationMode:'offline',director:{version:1,mode:'reset'}});
@@ -66,6 +68,24 @@ try{
   });
   await check('required-reset and terrain-crossing rules are playable through the actual UI',async()=>{
     await playScene();scene=await generateRoom({protocolVersion:2,qualityVersion:1,index:1,seed:781045,remembered:fact,generationMode:'offline',director:{version:1,mode:'spatial'}});assert(scene.quality.tags.includes('spatial'));await playScene();
+  });
+  await check('offline free-text interpretation cannot call memory, generation or localization models',async()=>{
+    const won=replay(greenhouse,findPlayableSolution(greenhouse).actions).state,bloom=captureFact(greenhouse,won,'greenhouse_bloom');
+    const injected=await command('Page.addScriptToEvaluateOnNewDocument',{source:'globalThis.modelRequests=[];const nativeFetch=fetch;globalThis.fetch=(url,...args)=>{if(String(url)==="/api/health")return Promise.resolve(new Response(JSON.stringify({mode:"model"})));if(/^\\/api\\/(memory|next|localize)$/.test(String(url))){modelRequests.push(String(url));return Promise.resolve(new Response(JSON.stringify({fact:'+JSON.stringify(bloom)+'}),{headers:{"Content-Type":"application/json"}}))}return nativeFetch(url,...args)}'});
+    try{scene={room:greenhouse};remembered=null;await load(won);await poll(()=>evaluate('!document.querySelector("#next-generation-mode option[value=ai]").disabled'),'Configured UI absent');await click('#open-memory');await select('#next-generation-mode','offline');await evaluate('document.querySelector("#memory-phrase").value="The little plant is flowering.";document.querySelector("#memory-form").requestSubmit()');
+      assert.deepEqual(await evaluate('modelRequests'),[]);await poll(()=>evaluate('!document.querySelector("#memory-error").hidden'),'Offline unsupported phrase needs local guidance');assert.equal(await evaluate('document.querySelector("#memory-dialog").open'),false);
+      await click('#memory-choices [data-fact=greenhouse_bloom]');await poll(()=>evaluate('document.querySelector("#memory-dialog").open'),'Canonical fact unavailable offline');assert.deepEqual(await evaluate('modelRequests'),[]);
+    }finally{await command('Page.removeScriptToEvaluateOnNewDocument',{identifier:injected.identifier});scene=level;remembered=fact;await load()}
+  });
+  await check('pending background hints cannot stall walking saves or publish a stale result',async()=>{
+    try{scene={room:choiceRoom()};remembered=fact;const right={type:'move',dx:1,dy:0},up={type:'move',dx:0,dy:-1};
+      const state=replay(scene.room,[right,right,right,up,{type:'interact',id:'selector'},{type:'interact',id:'converter'},up,up,up,right,{type:'interact',id:'workshop'}],fact).state;await load(state);
+      await evaluate('globalThis.hintWorkers=[];const NativeWorker=Worker;globalThis.Worker=class{constructor(url,options){if(!String(url).endsWith("/hint-worker.mjs"))return new NativeWorker(url,options);const w={listeners:{},addEventListener(k,fn){this.listeners[k]=fn},postMessage(data){this.input=data},terminate(){this.stopped=true}};hintWorkers.push(w);return w}}');
+      await click('#request-hint');assert.equal(await evaluate('hintWorkers.length'),1,'Search must yield to a background worker');
+      await command('Input.dispatchKeyEvent',{type:'keyDown',key:'ArrowLeft'});await command('Input.dispatchKeyEvent',{type:'keyUp',key:'ArrowLeft'});assert.equal((await saved()).current.turn,state.turn+1);
+      await evaluate('hintWorkers[0].listeners.message({data:{hint:{text:"obsolete result"}}})');assert.notEqual(await evaluate('document.querySelector("#hint-text").textContent'),'obsolete result');assert.equal(await evaluate('hintWorkers[0].stopped'),true);
+      await route();await command('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape'});await command('Input.dispatchKeyEvent',{type:'keyUp',key:'Escape'});const stopped=(await saved()).current;await evaluate('new Promise(resolve=>setTimeout(resolve,250))');assert.deepEqual((await saved()).current,stopped);
+    }finally{scene=level;remembered=fact;await load()}
   });
   const artifact=process.argv.find(a=>a.startsWith('--replay-model='))?.slice('--replay-model='.length);
   if(artifact)await check('previously accepted real-model rules and drawings replay without new model calls',async()=>{

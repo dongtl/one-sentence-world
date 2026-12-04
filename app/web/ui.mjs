@@ -14,7 +14,7 @@ import { BACKUP_KEY, SAVE_KEY, loadSavedRun, persistSavedRun } from './saves.mjs
 import { attachAudioControls } from './audio-ui.mjs';
 import {buildRunDiagnostic} from './diagnostics.mjs';
 import {renderAssistance} from './assistance-ui.mjs';
-import {hintFor} from '../game/assistance.mjs';
+import {hintInWorker} from './hints.mjs';
 import {normalizeDirector,directorLabel} from '../game/director.mjs';
 import {rememberCommand,undoCommand} from './undo.mjs';
 import {createThemeController} from './themes.mjs';
@@ -82,13 +82,26 @@ let translationTask;
 let refreshGenerationProgress = () => {};
 let generationController;
 let hintLevel=0;
+let hintController;
 let generationChoiceTouched=false;
-function clearHint(){hintLevel=0;element('hint-text').hidden=true;setText(element('request-hint'),'给我一点提示');}
+function clearHint(){hintController?.abort();hintController=null;hintLevel=0;element('hint-text').hidden=true;setText(element('request-hint'),'给我一点提示');}
 function refreshHint(){
+  hintController?.abort();hintController=null;
   if(run.current.won){clearHint();return;}
   if(!hintLevel)return;
-  element('hint-text').hidden=false;element('hint-text').textContent=hintFor(run.room,run.current,{locale:language,level:hintLevel}).text;
+  const text=element('hint-text');text.hidden=false;text.dataset.state='pending';
+  setText(text,'正在根据当前状态分析…');
   setText(element('request-hint'),hintLevel<3?'再具体一点':'查看这一步提示');
+  if(walking.active())return;
+  const controller=new AbortController();hintController=controller;
+  const room=run.room,state=run.current,locale=language,level=hintLevel;
+  hintInWorker(room,state,{locale,level,signal:AbortSignal.any([controller.signal,AbortSignal.timeout(8000)])}).then(hint=>{
+    if(hintController!==controller||run.room!==room||run.current!==state||language!==locale||hintLevel!==level)return;
+    text.dataset.state='ready';text.textContent=hint.text;
+    if(hint.target){selected=hint.target;render();}
+  }).catch(()=>{
+    if(hintController===controller&&!controller.signal.aborted){text.dataset.state='failed';setText(text,'提示分析未能完成，可以稍后重试。');}
+  });
 }
 
 memoryPanel.open = run.index > 0 || run.current.won;
@@ -143,7 +156,7 @@ function invalidateLanguage() {
 }
 
 async function translateSavedRoom() {
-  if (language !== 'en' || stateOfModel !== 'model' || translationTask || !missingEnglish(run.room).length) return;
+  if (language !== 'en' || stateOfModel !== 'model' || (generationChoiceTouched&&element('next-generation-mode').value==='offline') || translationTask || !missingEnglish(run.room).length) return;
   const original = run.room;
   const task = {};
   translationTask = task;
@@ -159,6 +172,7 @@ async function translateSavedRoom() {
     if (missingEnglish(updated).length) throw new Error('翻译缺少房间文本');
     run.room = updated;
     invalidateLanguage();
+    refreshHint();
     // Translation is a view update. The next explicit game command may save
     // it with the new state; opening a valid old save never rewrites its bytes.
     render();
@@ -630,7 +644,7 @@ function act(action) {
   const result = advance(run.room, run.current, action);
   run.current = result.state;
   note = result.note;
-  if (result.changed){rememberCommand(run,before);refreshHint();persist();}
+  if (result.changed){rememberCommand(run,before);persist();refreshHint();}
   audio.feedback(run.room, before, action, result);
   if(result.changed&&action.type==='interact')flashBoard(currentFeedback(result));
   render();
@@ -679,13 +693,13 @@ function shortestWalk(target, adjacent) {
 let walkCommand;
 const walking=createWalkController({
   delay:()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches?0:110,
-  onState:()=>render(),onError:()=>{note='行走已停止。';render()},
+  onState:()=>{refreshHint();render()},onError:()=>{note='行走已停止。';render()},
   step(action){
     const before=run.current,result=advance(run.room,before,action);
     if(!result.changed)return false;
     run.current=result.state;
     if(walkCommand.first){rememberCommand(run,walkCommand.before);walkCommand.first=false;}
-    note=result.note||'';refreshHint();persist();audio.feedback(run.room,before,action,result);render();
+    note=result.note||'';persist();audio.feedback(run.room,before,action,result);render();
     if(run.current.won){flashBoard('won');missionButton.focus();return false;}
     return true;
   }
@@ -783,6 +797,7 @@ async function readPhrase(phrase) {
     return readRoomMemory(phrase, run.room, run.current);
   } catch (localError) {
     if (stateOfModel !== 'model' || localError.code !== 'FACT_UNSUPPORTED') throw localError;
+    if(element('next-generation-mode').value==='offline')throw new Error('离线模式无法识别这句话，请选择已列出的真实事实。');
     const result = await post('/api/memory', {protocolVersion:2,phrase,room:run.room,current:run.current});
     const fact = validateCarriedFact(result.fact);
     const bound = assertInheritance(run.room,fact);
@@ -996,10 +1011,7 @@ element('undo-turn').addEventListener('click',()=>{
 element('request-hint').addEventListener('click',()=>{
   walking.cancel();
   if(awaitingInput()||run.current.won)return;
-  hintLevel=Math.min(3,hintLevel+1);const hint=hintFor(run.room,run.current,{locale:language,level:hintLevel});
-  element('hint-text').hidden=false;element('hint-text').textContent=hint.text;
-  setText(element('request-hint'),hintLevel<3?'再具体一点':'查看这一步提示');
-  if(hint.target){selected=hint.target;render();}
+  hintLevel=Math.min(3,hintLevel+1);refreshHint();
 });
 element('generation-cancel').addEventListener('click',()=>generationController?.abort());
 missionButton.addEventListener('click', () => {
@@ -1104,7 +1116,8 @@ element('open-memory').addEventListener('click',focusMemory);
 element('memory-sheet-close').addEventListener('click',()=>memorySheet.close());
 memorySheet.addEventListener('cancel',event=>{if(busy)event.preventDefault()});
 document.addEventListener('click',event=>{if(!audioMenu.contains(event.target))audioMenu.open=false});
-window.addEventListener('pagehide',event=>{walking.cancel();if(!event.persisted){walking.dispose();viewportLayout.dispose()}});
+window.addEventListener('pagehide',event=>{walking.cancel();hintController?.abort();hintController=null;if(!event.persisted){walking.dispose();viewportLayout.dispose()}});
+window.addEventListener('pageshow',event=>{if(event.persisted)refreshHint()});
 element('stop-walk').addEventListener('click',()=>walking.cancel());
 element('next-generation-mode').addEventListener('change',()=>{generationChoiceTouched=true;render()});
 audioMenu.addEventListener('toggle',()=>{if(audioMenu.open)walking.cancel()});
@@ -1114,8 +1127,7 @@ languagePicker.addEventListener('change', () => {
   invalidateLanguage();
   staticLanguage();
   audio.setLanguage(language);
-  if(hintLevel){element('hint-text').textContent=hintFor(run.room,run.current,{locale:language,level:hintLevel}).text;
-    setText(element('request-hint'),hintLevel<3?'再具体一点':'查看这一步提示');}
+  refreshHint();
   element('translation-status').hidden = true;
   element('translation-retry').hidden = true;
   render();

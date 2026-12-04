@@ -17,7 +17,18 @@ export function readDirectorContract(input){
 export function directorTarget(context){
   const target=puzzleTarget(context),{mode}=normalizeDirector(context.director);
   if(mode==='auto')return target;
-  if(mode==='reset'||mode==='spatial')return {...target,tags:[mode,'resource']};
+  if(mode==='reset'||mode==='spatial'){
+    const packs=mode==='reset'?[['exchange'],['routing'],['timed'],['exchange','routing'],['exchange','timed'],['routing','timed']]:
+      [['exchange'],['routing'],['timed'],['exchange','routing'],['exchange','timed']];
+    const history=readPuzzleHistory(context.history).slice(-10),offset=((context.seed>>>0)+(context.index??1))%packs.length;
+    if(!history.length)return {...target,tags:[mode,'resource']};
+    const score=pack=>history.reduce((sum,h)=>sum+pack.filter(tag=>h.profile.split('+').includes(tag)).length+
+      (h.profile===[mode,'resource','ordering',...pack].sort().join('+')?20:0),0);
+    const secondaryPacks=[...packs].sort((a,b)=>score(a)-score(b)||
+      ((packs.indexOf(a)-offset+packs.length)%packs.length)-((packs.indexOf(b)-offset+packs.length)%packs.length));
+    // The preference stays binding; secondary candidates may change after rejection.
+    return {...target,tags:[mode,'resource'],secondaryPacks};
+  }
   const secondary=['resource','exchange','routing','ordering','timed'].filter(t=>t!==mode);
   const history=readPuzzleHistory(context.history).slice(-10),offset=((context.seed>>>0)+(context.index??1))%secondary.length;
   const predicted=tag=>{

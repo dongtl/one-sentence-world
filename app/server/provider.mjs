@@ -75,7 +75,7 @@ export function modelFromEnvironment(env, request = fetch) {
         details.task === 'translate' ? 4096 : 128;
     }
     if(deepSeekFlash&&details.task==='plan-puzzle'){
-      const thinking=puzzleThinking==='enabled'&&!details.previous;
+      const thinking=puzzleThinking==='enabled'&&!details.previous&&(details.attempt??0)===0;
       payload.thinking={type:thinking?'enabled':'disabled'};
       if(thinking)payload.reasoning_effort='low';
       payload.max_tokens=thinking?16384:8192;

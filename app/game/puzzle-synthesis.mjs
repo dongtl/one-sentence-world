@@ -12,6 +12,10 @@ function randomFor(seed,index,attempt){let state=(seed^Math.imul(index,265443576
   return maximum=>{state^=state<<13;state^=state>>>17;state^=state<<5;return (state>>>0)%maximum;};}
 
 export function synthesizePuzzle({index,seed,remembered,history=[],target=puzzleTarget({index,seed,history}),attempt=0}) {
+  if(target.secondaryPacks?.length){
+    const packs=target.secondaryPacks;target={...target,tags:[...new Set([...target.tags,...packs[attempt%packs.length]])]};
+    attempt=Math.floor(attempt/packs.length);
+  }
   if(target.tags.includes('reset'))return synthesizeResetPuzzle({index,seed,remembered,target,attempt});
   if(target.tags.includes('spatial'))return synthesizeCrossingPuzzle({index,seed,remembered,target,attempt});
   if(target.tags.includes('routing')&&attempt%2===0)return synthesizeRoutingPuzzle({index,seed,remembered,target,attempt});

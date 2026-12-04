@@ -59,6 +59,7 @@ try{
   assert(!JSON.stringify(first).includes('An original lunar greenhouse'));assert.equal(await evaluate('document.querySelector("#director-inspiration").value'),'');
   assert.equal(await evaluate('document.querySelectorAll("#live-state [data-timer=true]").length'),first.room.timers.length);
   const beforeHint=first.current;for(let n=0;n<3;n++)await click('#request-hint');assert.deepEqual((await saved()).current,beforeHint);
+  await poll(()=>evaluate('document.querySelector("#hint-text").dataset.state==="ready"'),'Background hint did not finish');
   assert(await evaluate('!document.querySelector("#hint-text").hidden&&document.querySelector("#hint-text").textContent.length>3'));
   await key('ArrowUp');assert.equal(await evaluate('document.querySelector("#hint-text").hidden'),false,'Detailed guidance survives a move');
   assert.equal(await evaluate('document.querySelector("#request-hint").textContent'),'查看这一步提示');
