@@ -1138,6 +1138,7 @@ const playPanels=attachPlayPanels({inspector:element('inspector'),catalogue:elem
 const feedbackViewport=attachFeedbackViewport(element('feedback-content'));
 const catalogueViewport=attachCatalogueViewport({catalogue:element('catalogue-panel'),list:element('device-catalog'),body:element('catalogue-body'),nav:element('catalogue-navigation'),previous:element('catalogue-previous'),next:element('catalogue-next'),range:element('catalogue-range'),count:element('catalogue-count')});
 element('inspection-close').addEventListener('click',()=>playPanels.close());
+element('room-details-close').addEventListener('click',()=>{roomDetails.open=false;roomDetails.querySelector('summary').focus({preventScroll:true});});
 element('open-memory').addEventListener('click',focusMemory);
 element('memory-sheet-close').addEventListener('click',()=>memorySheet.close());
 memorySheet.addEventListener('cancel',event=>{if(busy)event.preventDefault()});

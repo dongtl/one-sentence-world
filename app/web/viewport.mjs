@@ -17,6 +17,7 @@ export function keepMarkerInView(viewport,marker){
 }
 export function attachViewportLayout({getRoom,boardWrap,panel,mapViewport,header,host=window}){
   let queued=false,disposed=false;
+  const roomDetails=host.document.getElementById('room-details');
   function update(){
     queued=false;if(disposed)return;
     const room=getRoom();if(!room)return;
@@ -35,6 +36,15 @@ export function attachViewportLayout({getRoom,boardWrap,panel,mapViewport,header
     host.document.documentElement.style.setProperty('--viewport-bottom-gap',Math.max(0,host.innerHeight-viewportHeight-offset)+'px');
     const slot=mapViewport.getBoundingClientRect();
     for(const [key,value]of [['left',slot.left],['top',slot.top],['width',mapViewport.clientWidth],['height',mapViewport.clientHeight]])host.document.documentElement.style.setProperty('--map-slot-'+key,value+'px');
+    if(roomDetails?.open&&host.document.documentElement.dataset.playLayout==='narrow'){
+      const trigger=roomDetails.querySelector('summary').getBoundingClientRect();
+      const floor=Math.max(offset,header.getBoundingClientRect().bottom)+8;
+      const feedback=parseFloat(host.getComputedStyle(host.document.documentElement).getPropertyValue('--feedback-height'))||96;
+      const ceiling=offset+viewportHeight-feedback-12,belowTop=trigger.bottom+6,below=ceiling-belowTop,above=trigger.top-6-floor;
+      const placedBelow=below>=above&&below>=100,placedAbove=above>below&&above>=100;
+      roomDetails.style.setProperty('--room-info-top',(placedBelow?belowTop:floor)+'px');
+      roomDetails.style.setProperty('--room-info-height',Math.max(48,placedBelow?below:placedAbove?above:ceiling-floor)+'px');
+    }
   }
   function refresh(){if(!queued&&!disposed){queued=true;host.requestAnimationFrame(update)}}
   const observer=new host.ResizeObserver(refresh);
@@ -44,6 +54,7 @@ export function attachViewportLayout({getRoom,boardWrap,panel,mapViewport,header
   const roomObserver=new host.MutationObserver(()=>{const next=boardWrap.style.aspectRatio;if(next!==aspect){aspect=next;refresh()}});
   roomObserver.observe(boardWrap,{attributes:true,attributeFilter:['style']});
   host.addEventListener('resize',refresh);host.visualViewport?.addEventListener('resize',refresh);host.visualViewport?.addEventListener('scroll',refresh);
+  roomDetails?.addEventListener('toggle',refresh);
   host.document.fonts?.ready.then(refresh);refresh();
-  return {refresh,dispose(){disposed=true;observer.disconnect();roomObserver.disconnect();host.removeEventListener('resize',refresh);host.visualViewport?.removeEventListener('resize',refresh);host.visualViewport?.removeEventListener('scroll',refresh)}};
+  return {refresh,dispose(){disposed=true;observer.disconnect();roomObserver.disconnect();roomDetails?.removeEventListener('toggle',refresh);host.removeEventListener('resize',refresh);host.visualViewport?.removeEventListener('resize',refresh);host.visualViewport?.removeEventListener('scroll',refresh)}};
 }
