@@ -21,6 +21,7 @@ import {createThemeController} from './themes.mjs';
 import {attachViewportLayout,keepMarkerInView} from './viewport.mjs';
 import {createWalkController} from './walking.mjs';
 import {attachPlayPanels,attachFeedbackViewport} from './play-panels.mjs';
+import {attachCatalogueViewport} from './catalogue.mjs';
 
 const element = id => document.getElementById(id);
 const canvas = element('board');
@@ -35,6 +36,7 @@ const phraseField = element('memory-phrase');
 const previewDialog = element('memory-dialog');
 const memorySheet=element('memory-sheet');
 const audioMenu=element('audio-menu');
+const roomDetails=element('room-details');
 const restartDialog = element('restart-dialog');
 const branchDialog = element('branch-dialog');
 const submit = element('memory-submit');
@@ -216,7 +218,7 @@ function placeMarker(node, room, x, y) {
 function selectDevice(id,trigger){
   walking.cancel();
   if(awaitingInput())return;
-  selected=id;render();playPanels.open(trigger);
+  roomDetails.open=false;selected=id;render();playPanels.open(trigger);catalogueViewport.refresh(true);
 }
 
 function makeMarker(room, { id, at, label, kind },ordinal) {
@@ -746,6 +748,7 @@ function routeClick(event) {
 }
 
 function focusMemory() {
+  roomDetails.open=false;
   playPanels.close({restoreFocus:false});
   walking.cancel();
   if(busy)return;
@@ -1107,10 +1110,11 @@ window.addEventListener('keydown', event => {
   if(event.key==='Escape'&&walking.active()){event.preventDefault();walking.cancel();return;}
   if(audioMenu.open&&event.key==='Escape'){audioMenu.open=false;return;}
   if(memorySheet.open||audioMenu.open)return;
+  if(event.key==='Escape'&&roomDetails.open){roomDetails.open=false;roomDetails.querySelector('summary').focus({preventScroll:true});event.preventDefault();return;}
   if(event.key==='Escape'&&!awaitingInput()&&playPanels.escape()){event.preventDefault();return;}
   if (awaitingInput() ||
       event.altKey || event.ctrlKey || event.metaKey ||
-      (event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable], .mission-scroll, .inspector-body, #feedback-content, .catalogue-panel, .sidebar>details'))) return;
+      (event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable], .mission-scroll, .inspector-body, #feedback-content, .catalogue-panel, .sidebar>details, .room-intro'))) return;
   const key = event.key.toLowerCase();
   if (arrows[key]) {
     event.preventDefault();
@@ -1132,16 +1136,18 @@ new ResizeObserver(draw).observe(boardWrap);
 const viewportLayout=attachViewportLayout({getRoom:()=>run.room,boardWrap,panel:document.querySelector('.board-panel'),mapViewport:element('map-viewport'),header:document.querySelector('.site-header')});
 const playPanels=attachPlayPanels({inspector:element('inspector'),catalogue:element('catalogue-panel')});
 const feedbackViewport=attachFeedbackViewport(element('feedback-content'));
+const catalogueViewport=attachCatalogueViewport({catalogue:element('catalogue-panel'),list:element('device-catalog'),body:element('catalogue-body'),nav:element('catalogue-navigation'),previous:element('catalogue-previous'),next:element('catalogue-next'),range:element('catalogue-range'),count:element('catalogue-count')});
 element('inspection-close').addEventListener('click',()=>playPanels.close());
 element('open-memory').addEventListener('click',focusMemory);
 element('memory-sheet-close').addEventListener('click',()=>memorySheet.close());
 memorySheet.addEventListener('cancel',event=>{if(busy)event.preventDefault()});
-document.addEventListener('click',event=>{if(!audioMenu.contains(event.target))audioMenu.open=false});
-window.addEventListener('pagehide',event=>{walking.cancel();hintController?.abort();hintController=null;if(!event.persisted){walking.dispose();viewportLayout.dispose();playPanels.dispose();feedbackViewport.dispose()}});
+document.addEventListener('click',event=>{if(!audioMenu.contains(event.target))audioMenu.open=false;if(!roomDetails.contains(event.target))roomDetails.open=false});
+window.addEventListener('pagehide',event=>{walking.cancel();hintController?.abort();hintController=null;if(!event.persisted){walking.dispose();viewportLayout.dispose();playPanels.dispose();feedbackViewport.dispose();catalogueViewport.dispose()}});
 window.addEventListener('pageshow',event=>{if(event.persisted)refreshHint()});
 element('stop-walk').addEventListener('click',()=>walking.cancel());
 element('next-generation-mode').addEventListener('change',()=>{generationChoiceTouched=true;render()});
-audioMenu.addEventListener('toggle',()=>{if(audioMenu.open){walking.cancel();playPanels.close({restoreFocus:false});}});
+audioMenu.addEventListener('toggle',()=>{if(audioMenu.open){roomDetails.open=false;walking.cancel();playPanels.close({restoreFocus:false});}});
+roomDetails.addEventListener('toggle',()=>{if(roomDetails.open){audioMenu.open=false;walking.cancel();playPanels.close({restoreFocus:false});}});
 languagePicker.addEventListener('change', () => {
   language = languageFor(languagePicker.value);
   try { localStorage.setItem(LANGUAGE_KEY, language); } catch { /* Language remains active for this page. */ }

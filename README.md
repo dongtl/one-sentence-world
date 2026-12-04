@@ -4,9 +4,9 @@ English · [简体中文](README.zh-CN.md)
 
 A browser puzzle game where one true sentence survives a reset. Carry a fact into the next room and let AI agents turn it into a new puzzle, with device drawings and a verified solution.
 
-![Viewport-sized game with selected-device action and a persistent feedback strip](docs/images/ui-v013-graphite-en.png)
+![Compact room header, complete numbered catalogue and persistent feedback](docs/images/ui-v014-graphite-en.png)
 
-*Actual v0.13.0 offline-generated crossing room after opening the canal. Graphite theme; source, selected action and current feedback are visible.*
+*Actual v0.14.0 offline-generated crossing room after opening the canal. The compact header gives more space to the map and numbered devices; Room info contains source and diagnostics.*
 
 **Explore → keep one true fact → reset → enter a puzzle shaped by that fact.**
 
@@ -16,21 +16,23 @@ Choose **Forest**, **Graphite**, or **Warm paper** in the header. The page, terr
 
 The play surface follows the browser's **current usable viewport**, including resizing, fullscreen changes and the effective CSS dimensions after browser zoom. Desktop panels keep selected actions, current water/power and feedback visible. Long briefing, description and rule text scrolls inside its panel. Selecting a device keeps the page in place. Compact desktops put the catalogue in the control row; wide layouts show it beside the map.
 
+The compact top rows keep the room title and inherited fact visible. Open **Room info** for AI configuration status, room source and diagnostic export. The catalogue shows its total count, including the exit; longer catalogues have a real scroll area, visible range and up/down buttons. Selecting a map number locally reveals the matching catalogue entry. Ordinary rooms show all entries together when space permits.
+
 Narrow windows (width≤800px) and very short windows (usable height≤540px) use a stacked page and a closable edge panel for selected devices. Feedback stays at the visible viewport edge. **Esc** or **Close details** returns focus to the device. Audio and memory controls take precedence. The map preserves its grid ratio, may shrink to24px tiles, and keeps the player in view by local scrolling when a dense map cannot fit. Complete-name catalogue targets remain at least44px. No per-computer resolution setting is needed; unusually long text or constrained map content still requires internal/page scrolling, while current actions and feedback stay anchored.
 
 | Forest | Graphite | Warm paper |
 | --- | --- | --- |
-| ![Forest theme](docs/images/ui-v013-forest-en.png) | ![Graphite theme](docs/images/ui-v013-graphite-en.png) | ![Warm paper theme](docs/images/ui-v013-paper-en.png) |
+| ![Forest theme](docs/images/ui-v014-forest-en.png) | ![Graphite theme](docs/images/ui-v014-graphite-en.png) | ![Warm paper theme](docs/images/ui-v014-paper-en.png) |
 
 Swarm collaboration is a backend development reference. The separate construction experiment has been removed from normal game navigation and this play guide. Its code remains available in [developer experiment notes](docs/experiments/swarm-rebuilding.md); it is not another player mode to learn. Integrating its orchestration into the original generation pipeline is separate future work.
 
-[Viewport verification](docs/releases/0.13.0.md) · [Gameplay and model evaluation](docs/releases/0.12.0.md) · [Native pen.dev design](design/gameplay-v013.pen)
+[Catalogue and header fix](docs/releases/0.14.0.md) · [Viewport verification](docs/releases/0.13.0.md) · [Gameplay and model evaluation](docs/releases/0.12.0.md) · [Native pen.dev design](design/gameplay-v014.pen)
 
 ## Direct the AI, then test its world
 
 At a completed room, open **Direct the AI designer** in the memory panel:
 
-1. Choose **AI design** or **Quick offline generation**. AI design uses the configured model account, takes time, and may recover with an explicitly marked offline room after validation failures. Offline generation bypasses model requests. AI design is unavailable until a model is configured; “AI configured” reports configuration, not an API availability test.
+1. Choose **AI design** or **Quick offline generation**. AI design uses the configured model account, takes time, and may recover with an explicitly marked offline room after validation failures. Offline generation bypasses model requests. AI design is unavailable until a model is configured; “AI configured” in **Room info** reports configuration, not an API availability test.
 2. Choose **AI chooses**, **Resource tradeoffs**, **Reversible routes**, **Timed challenge**, **Memory reset**, or **Terrain crossing**. The mechanic is checked against reachable gameplay, including procedural recovery.
 3. Optionally give the next world up to160 characters of inspiration, then select one true fact to carry. Inspiration applies only to AI design; it does not create arbitrary new rules or guarantee a literal implementation.
 4. Confirm the fact, generation method and challenge together. The panel shows the current task and elapsed time. **Cancel and stay here** preserves the current room and save.
