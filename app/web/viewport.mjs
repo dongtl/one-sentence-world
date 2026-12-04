@@ -3,7 +3,7 @@ export function fitBoard({room,viewport,rects}){
   const columns=room.grid[0].length,rows=room.grid.length,desktop=viewport.width>800;
   const byWidth=Math.min(576,Math.max(0,rects.availableWidth))/columns;
   const byHeight=desktop?Math.max(0,rects.availableHeight)/rows:Infinity;
-  const cell=Math.max(24,Math.floor(Math.min(byWidth,byHeight)));
+  const cell=Math.max(desktop?44:24,Math.floor(Math.min(byWidth,byHeight)));
   const width=cell*columns,height=cell*rows;
   return {width,height,cell,needsScroll:width>rects.availableWidth||(desktop&&height>rects.availableHeight)};
 }
@@ -13,9 +13,8 @@ export function attachViewportLayout({getRoom,boardWrap,panel,mapViewport,header
     queued=false;if(disposed)return;
     const room=getRoom();if(!room)return;
     const p=panel.getBoundingClientRect(),area=mapViewport.getBoundingClientRect();
-    const styles=host.getComputedStyle(panel);
     const chrome=p.height-area.height;
-    const availableWidth=panel.clientWidth-parseFloat(styles.paddingLeft)-parseFloat(styles.paddingRight);
+    const availableWidth=mapViewport.clientWidth;
     const availableHeight=host.innerHeight-(p.top+host.scrollY)-chrome-24-18;
     const fit=fitBoard({room,viewport:{width:host.innerWidth,height:host.innerHeight},rects:{availableWidth,availableHeight}});
     for(const [key,value]of [['width',fit.width+'px'],['height',fit.height+'px']])if(boardWrap.style[key]!==value)boardWrap.style[key]=value;

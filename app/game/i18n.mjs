@@ -9,6 +9,11 @@ export function languageFor(preference) {
 }
 
 const english = new Map(Object.entries({
+  'AI 已配置':'AI configured','完整设备目录':'Device catalogue','停止行走':'Stop walking','行走已停止。':'Walking stopped.',
+  '下一关的生成方式':'Generate the next room','AI 设计':'AI design','快速内置生成':'Quick offline generation',
+  '保留与重启':'Memory reset','地形通路':'Terrain crossing',
+  'AI 将设计规则和素材，需要等待，并使用你配置的模型账户计费。未通过验关时会明确切换为内置生成。':'AI designs rules and art. This takes time and uses your configured model account for billing. Failed validation is explicitly replaced by offline generation.',
+  '立即按内置规则组合关卡，不调用模型；下方灵感仅用于 AI 设计。':'Combine built-in rules immediately without model calls. The inspiration below is used only for AI design.',
   '界面主题':'Visual theme','森林绿':'Forest','石墨蓝':'Graphite','暖纸白':'Warm paper',
   '声音':'Sound','返回游戏':'Back to game','只保留当前真实的一项，其余恢复起点。':'Keep one current true fact; everything else returns to the start.',
   '带一条真实事实进入下一关。':'Carry one true fact into the next room.',

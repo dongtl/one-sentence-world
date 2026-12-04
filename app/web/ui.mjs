@@ -19,6 +19,7 @@ import {normalizeDirector,directorLabel} from '../game/director.mjs';
 import {rememberCommand,undoCommand} from './undo.mjs';
 import {createThemeController} from './themes.mjs';
 import {attachViewportLayout} from './viewport.mjs';
+import {createWalkController} from './walking.mjs';
 
 const element = id => document.getElementById(id);
 const canvas = element('board');
@@ -81,6 +82,7 @@ let translationTask;
 let refreshGenerationProgress = () => {};
 let generationController;
 let hintLevel=0;
+let generationChoiceTouched=false;
 function clearHint(){hintLevel=0;element('hint-text').hidden=true;setText(element('request-hint'),'给我一点提示');}
 function refreshHint(){
   if(run.current.won){clearHint();return;}
@@ -195,7 +197,13 @@ function placeMarker(node, room, x, y) {
   node.style.height = 100 / rows + '%';
 }
 
-function makeMarker(room, { id, at, label, kind }) {
+function selectDevice(id){
+  walking.cancel();
+  if(awaitingInput())return;
+  selected=id;render();element('inspector').scrollIntoView({block:'nearest'});
+}
+
+function makeMarker(room, { id, at, label, kind },ordinal) {
   const button = document.createElement('button');
   button.type = 'button';
   button.className = 'map-marker';
@@ -207,44 +215,36 @@ function makeMarker(room, { id, at, label, kind }) {
   button.setAttribute('aria-controls', 'inspector');
   const caption = document.createElement('span');
   caption.className = 'map-caption';
-  setText(caption, label);
+  caption.textContent=String(ordinal+1);
   button.append(caption);
-  if ([...label].length > 2 || translated(label).length > 7) {
-    caption.className += ' caption-long';
-    const compact = document.createElement('span');
-    compact.className = 'map-caption caption-compact';
-    const shortNames = { lamp: 'Light', crank: 'Crank', source: 'Refill', switch: 'Switch', relay: 'Relay',
-      valve: 'Valve', frost: 'Freeze', lock: 'Latch', console: 'Panel' };
-    const number = label.match(/\d+$/u)?.[0];
-    compact.textContent = number ? (language === 'en' ? translated(label)[0] + number :
-      [...label.replace(/\s+/gu,'').replace(/\d+$/u,'')].slice(0,2).join('') + number) : language === 'en'
-      ? (room.assets[kind]?.role === 'bridge' ? 'Gate' : shortNames[kind] ?? translated(label).split(/\s+/)[0].slice(0, 8))
-      : room.assets[kind]?.role === 'bridge' ? '桥闸' : [...label].slice(0, 2).join('');
-    button.append(compact);
-  }
   placeMarker(button, room, ...at);
-  button.addEventListener('click', () => {
-    if (awaitingInput()) return;
-    selected = id;
-    render();
-    element('inspector').scrollIntoView({ block: 'nearest' });
-  });
-  return { id, button };
+  button.addEventListener('click',()=>selectDevice(id));
+  const entry=document.createElement('button');entry.type='button';entry.className='device-entry';
+  entry.dataset.objectId=id;entry.setAttribute('aria-controls','inspector');
+  const number=document.createElement('span');number.className='device-number';number.textContent=String(ordinal+1);
+  const copy=document.createElement('span'),name=document.createElement('span'),status=document.createElement('span');
+  name.className='device-name';setText(name,label);status.className='device-status';copy.append(name,status);entry.append(number,copy);
+  entry.addEventListener('click',()=>selectDevice(id));
+  return {id,button,entry,status};
 }
 
 function renderMarkers(room, current, target, inspectionId) {
   if (room !== markerRoom) {
     markerRoom = room;
     mapMarkers = [...room.objects, { id: EXIT_MARKER, at: room.exit.at, label: '出口', kind: 'exit' }]
-      .map(marker => makeMarker(room, marker));
+      .map((marker,index) => makeMarker(room, marker,index));
     markerLayer.replaceChildren(...mapMarkers.map(marker => marker.button));
+    element('device-catalog').replaceChildren(...mapMarkers.map(marker=>marker.entry));
     boardWrap.classList.toggle('dense-map', room.grid[0].length > 10);
     boardWrap.style.aspectRatio = room.grid[0].length + ' / ' + room.grid.length;
   }
-  for (const { id, button } of mapMarkers) {
+  for (const { id, button,entry,status } of mapMarkers) {
     const highlighted = id === target;
     button.classList.toggle('map-target', highlighted);
     button.setAttribute('aria-pressed', String(id === inspectionId));
+    entry.setAttribute('aria-pressed',String(id===inspectionId));entry.disabled=busy;
+    const object=room.objects.find(o=>o.id===id),field=object?.stateField;
+    setText(status,field&&room.fields[field]?.max>1?current.values[field]+' / '+room.fields[field].max:inspectMarker(room,current,id).status??'可查看');
   }
   placeMarker(playerMarker, room, current.x, current.y);
   playerMarker.classList.toggle('player-at-exit', current.x === room.exit.at[0] && current.y === room.exit.at[1]);
@@ -391,7 +391,7 @@ function generationTrace() {
     const quality=document.createElement('p'),q=verification.quality;
     quality.textContent=language==='en'?'Engine verified: at least '+q.minInteractions+' interactions · '+q.decisions+
       ' consequential choice states · '+q.states+' reachable states.':'引擎验证：至少 '+q.minInteractions+' 次必要操作 · '+q.decisions+' 处有后果的选择状态 · '+q.states+' 个可达状态。';
-    const profiles={resource:['资源分配','Resource allocation'],exchange:['资源兑换','Conversion'],routing:['换向','Routing'],ordering:['操作顺序','Ordering'],timed:['计时','Timing']};
+    const profiles={resource:['资源分配','Resource allocation'],exchange:['资源兑换','Conversion'],routing:['换向','Routing'],ordering:['操作顺序','Ordering'],timed:['计时','Timing'],reset:['保留与重启','Memory reset'],spatial:['地形通路','Terrain crossing']};
     const tags=document.createElement('p');tags.textContent=(q.tags??[]).map(tag=>profiles[tag]?.[language==='en'?1:0]??tag).join(' · ');
     design.append(summary,challenge,quality,tags);
     if(q.choiceWitness?.options){
@@ -466,7 +466,12 @@ function render() {
   const type = ROOM_NAMES[room.technique];
   const open = testConditions(room.exit.when, current.values);
   const mission = missionFor(room, current);
-  const inspectionId = selected ?? mission.target;
+  const inspectionId = selected ?? mission.target ?? room.objects.find(o=>o.actions.some(a=>testConditions(a.when,current.values)))?.id;
+  const brief=run.verification?.brief;
+  const challenge=brief?.challenge?.[language==='en'?'en':'zh'];
+  element('mission-brief').hidden=!challenge||current.won;
+  element('mission-brief').textContent=challenge??'';
+  element('room-intro').hidden=Boolean(challenge);
   setText(element('room-tag'), '第 ' + String(index + 1).padStart(2, '0') + ' 关 / ' + type);
   setText(element('room-title'), room.title);
   setText(element('room-intro'), room.technique === 'greenhouse' ? '幼苗需要满水和电力。让它开花，再从出口离开。' : room.intro);
@@ -478,10 +483,12 @@ function render() {
   exitStatus.classList.toggle('open', open);
   const carried = element('inherited');
   carried.hidden = !run.entryPhrase && !run.latestPhrase;
-  setText(carried, run.latestPhrase ? '本轮保留「' + run.latestPhrase + '」' :
-    '继承上一关「' + run.entryPhrase + '」');
+  const carriedFact=run.latestPhrase?run.resetRecord?.fact:run.startFact;
+  const carriedText=carriedFact?factSentence(carriedFact,language,room):run.latestPhrase||run.entryPhrase;
+  setText(carried, run.latestPhrase ? '本轮保留「' + carriedText + '」' :
+    '继承上一关「' + carriedText + '」');
   const carryExplanation = element('carry-explanation');
-  carryExplanation.hidden = !run.startFact;
+  carryExplanation.hidden = !run.startFact||Boolean(challenge);
   if (!carryExplanation.hidden) {
     setText(carryExplanation, '你带来的「' + factSentence(run.startFact, language, room) +
       '」已经生效。查看设备条件，找出这条记忆能帮上哪一步。');
@@ -529,6 +536,8 @@ function render() {
   submit.disabled = busy;
   element('restart-room').disabled = busy;
   element('wait-turn').disabled = busy || current.won;
+  element('stop-walk').hidden=!walking.active();
+  boardWrap.dataset.walking=String(walking.active());
   element('new-game').disabled = busy;
   const rewind = element('greenhouse-replay');
   rewind.hidden = index !== 1 || !run.greenhouseExit;
@@ -540,10 +549,15 @@ function render() {
   renderAssistance({run,locale:language,selected:inspectionId,busy});
   if(room.technique==='generated'&&!open&&!current.won){
     setText(element('mission-title'),'完成这项挑战');
-    setText(element('mission-description'),'下方是出口真正需要的状态。查看设备的条件和后果，再决定操作顺序。');
+    if(brief?.goal?.[language==='en'?'en':'zh'])element('mission-description').textContent=brief.goal[language==='en'?'en':'zh'];
+    else setText(element('mission-description'),'下方是出口真正需要的状态。查看设备的条件和后果，再决定操作顺序。');
   }
   renderMarkers(room, current, mission.target, inspectionId);
-  setText(element('generation-mode'), stateOfModel === 'model' ? '模型可用' : '内置生成');
+  setText(element('generation-mode'), stateOfModel === 'model' ? 'AI 已配置' : '内置生成');
+  const chooser=element('next-generation-mode');
+  chooser.querySelector('[value=ai]').disabled=stateOfModel!=='model';chooser.disabled=busy;
+  if(stateOfModel!=='model')chooser.value='offline';
+  setText(element('next-generation-note'),chooser.value==='ai'?'AI 将设计规则和素材，需要等待，并使用你配置的模型账户计费。未通过验关时会明确切换为内置生成。':'立即按内置规则组合关卡，不调用模型；下方灵感仅用于 AI 设计。');
   if (errorMessage) setText(memoryError, errorMessage);
   generationTrace();
   draw();
@@ -610,6 +624,7 @@ function showError(message) {
 }
 
 function act(action) {
+  walking.cancel();
   if (awaitingInput() || run.current.won) return;
   const before = run.current;
   const result = advance(run.room, run.current, action);
@@ -617,6 +632,7 @@ function act(action) {
   note = result.note;
   if (result.changed){rememberCommand(run,before);refreshHint();persist();}
   audio.feedback(run.room, before, action, result);
+  if(result.changed&&action.type==='interact')flashBoard(currentFeedback(result));
   render();
   if (run.current.won) missionButton.focus();
 }
@@ -660,7 +676,27 @@ function shortestWalk(target, adjacent) {
   return null;
 }
 
+let walkCommand;
+const walking=createWalkController({
+  delay:()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches?0:110,
+  onState:()=>render(),onError:()=>{note='行走已停止。';render()},
+  step(action){
+    const before=run.current,result=advance(run.room,before,action);
+    if(!result.changed)return false;
+    run.current=result.state;
+    if(walkCommand.first){rememberCommand(run,walkCommand.before);walkCommand.first=false;}
+    note=result.note||'';refreshHint();persist();audio.feedback(run.room,before,action,result);render();
+    if(run.current.won){flashBoard('won');missionButton.focus();return false;}
+    return true;
+  }
+});
+function currentFeedback(result){return result.state.won?'won':'operated'}
+function flashBoard(kind){
+  boardWrap.dataset.feedback=kind;boardWrap.classList.remove('state-feedback');
+  void boardWrap.offsetWidth;boardWrap.classList.add('state-feedback');
+}
 function walkTo(at, adjacent = false) {
+  walking.cancel();
   if (awaitingInput() || run.current.won) return;
   const path = shortestWalk(at, adjacent);
   if (!path) {
@@ -668,20 +704,9 @@ function walkTo(at, adjacent = false) {
     render();
     return;
   }
-  const beforeWalk=run.current;
-  note = adjacent ? '已到设备旁。' : '';
-  let lastTransition;
-  for (const action of path) {
-    const before = run.current;
-    const result = advance(run.room, run.current, action);
-    run.current = result.state;
-    lastTransition = {before, action, result};
-    if (result.note) note = result.note;
-  }
-  if (path.length){rememberCommand(run,beforeWalk);refreshHint();persist();}
-  if (lastTransition) audio.feedback(run.room, lastTransition.before, lastTransition.action, lastTransition.result);
-  render();
-  if (run.current.won) missionButton.focus();
+  walkCommand={before:run.current,first:true};
+  if(!path.length){note=adjacent?'已到设备旁。':'';render();return;}
+  walking.play(path);
 }
 
 function routeClick(event) {
@@ -693,6 +718,7 @@ function routeClick(event) {
 }
 
 function focusMemory() {
+  walking.cancel();
   if(busy)return;
   audioMenu.open=false;
   memoryPanel.open = true;
@@ -802,7 +828,8 @@ function revealPreview(record) {
   element('preview-identity').hidden = !won;
   element('director-preview').hidden=!won;
   if(won)element('director-preview').textContent=(language==='en'?'Next challenge: ':'下一关挑战：')+
-    directorLabel(record.director?.mode??'auto',language)+(record.director?.inspiration?(language==='en'?' · Creative inspiration attached.':' · 已附上你的灵感。'):'');
+    directorLabel(record.director?.mode??'auto',language)+' · '+translated(record.generationMode==='offline'?'快速内置生成':'AI 设计')+
+    (record.director?.inspiration&&record.generationMode!=='offline'?(language==='en'?' · Creative inspiration attached.':' · 已附上你的灵感。'):'');
   element('preview-carry').hidden = !won;
   element('preview-reset').hidden = won;
   setText(element('preview-confirm'), branch ? '带这句去' + branch.label : won ? '确认并进入下一关' :
@@ -820,7 +847,7 @@ function revealPreview(record) {
 
 async function nextStage(record) {
   const request = {protocolVersion:2,qualityVersion:1,index: run.index + 1, seed: run.seed, remembered: record.fact,phrase:record.phrase,
-    director:normalizeDirector(record.director)};
+    director:normalizeDirector(record.director),generationMode:record.generationMode??'ai'};
   const controller=new AbortController();generationController=controller;
   const started=performance.now();element('generation-banner').hidden=false;
   element('generation-banner').scrollIntoView({block:'nearest'});
@@ -874,6 +901,7 @@ async function nextStage(record) {
 }
 
 async function prepareMemory(phrase, captured) {
+  walking.cancel();
   if (awaitingInput()) return;
   clearError();
   busy = true;
@@ -881,7 +909,7 @@ async function prepareMemory(phrase, captured) {
   let record;
   try {
     record = { phrase, fact: captured ?? await readPhrase(phrase),...(run.current.won?{director:normalizeDirector({version:1,
-      mode:element('director-mode').value,inspiration:element('director-inspiration').value})}:{}) };
+      mode:element('director-mode').value,inspiration:element('director-inspiration').value}),generationMode:element('next-generation-mode').value}:{}) };
   } catch (error) {
     memoryPanel.open = true;
     showError(error.message || '这句话还没有核对通过');
@@ -961,10 +989,12 @@ for (const button of document.querySelectorAll('[data-preview-fact]')) {
 canvas.addEventListener('click', routeClick);
 element('wait-turn').addEventListener('click',()=>act({type:'wait'}));
 element('undo-turn').addEventListener('click',()=>{
+  walking.cancel();
   if(awaitingInput()||!undoCommand(run))return;
   audio.cancelNarration();refreshHint();note='已撤销上一步，可以换一种尝试。';clearError();persist();render();
 });
 element('request-hint').addEventListener('click',()=>{
+  walking.cancel();
   if(awaitingInput()||run.current.won)return;
   hintLevel=Math.min(3,hintLevel+1);const hint=hintFor(run.room,run.current,{locale:language,level:hintLevel});
   element('hint-text').hidden=false;element('hint-text').textContent=hint.text;
@@ -988,6 +1018,7 @@ for (const button of document.querySelectorAll('[data-dx]')) {
   }));
 }
 element('restart-room').addEventListener('click', () => {
+  walking.cancel();
   audio.cancelNarration();
   run.current = makeState(run.room, run.startFact);
   run.undoHistory=[];clearHint();
@@ -1001,6 +1032,7 @@ element('restart-room').addEventListener('click', () => {
   render();
 });
 element('new-game').addEventListener('click', () => {
+  walking.cancel();
   restartDialog.returnValue = 'cancel';
   restartDialog.showModal();
 });
@@ -1019,6 +1051,7 @@ restartDialog.addEventListener('close', () => {
 });
 
 element('greenhouse-replay').addEventListener('click', () => {
+  walking.cancel();
   if (awaitingInput() || !run.greenhouseExit) return;
   branchDialog.returnValue = 'cancel';
   branchDialog.showModal();
@@ -1042,6 +1075,7 @@ branchDialog.addEventListener('close', () => {
 });
 
 window.addEventListener('keydown', event => {
+  if(event.key==='Escape'&&walking.active()){event.preventDefault();walking.cancel();return;}
   if(audioMenu.open&&event.key==='Escape'){audioMenu.open=false;return;}
   if(memorySheet.open||audioMenu.open)return;
   if (awaitingInput() ||
@@ -1070,7 +1104,10 @@ element('open-memory').addEventListener('click',focusMemory);
 element('memory-sheet-close').addEventListener('click',()=>memorySheet.close());
 memorySheet.addEventListener('cancel',event=>{if(busy)event.preventDefault()});
 document.addEventListener('click',event=>{if(!audioMenu.contains(event.target))audioMenu.open=false});
-window.addEventListener('pagehide',event=>{if(!event.persisted)viewportLayout.dispose()});
+window.addEventListener('pagehide',event=>{walking.cancel();if(!event.persisted){walking.dispose();viewportLayout.dispose()}});
+element('stop-walk').addEventListener('click',()=>walking.cancel());
+element('next-generation-mode').addEventListener('change',()=>{generationChoiceTouched=true;render()});
+audioMenu.addEventListener('toggle',()=>{if(audioMenu.open)walking.cancel()});
 languagePicker.addEventListener('change', () => {
   language = languageFor(languagePicker.value);
   try { localStorage.setItem(LANGUAGE_KEY, language); } catch { /* Language remains active for this page. */ }
@@ -1107,6 +1144,7 @@ staticLanguage();
 render();
 fetch('/api/health').then(response => response.json()).then(data => {
   stateOfModel = data.mode;
-  setText(element('generation-mode'), data.mode === 'model' ? '模型可用' : '内置生成');
+  if(!generationChoiceTouched)element('next-generation-mode').value=data.mode==='model'?'ai':'offline';
+  render();
   void translateSavedRoom();
 }).catch(() => {});

@@ -10,7 +10,7 @@ import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
 import {setTimeout as delay} from 'node:timers/promises';
 import {createGameServer} from '../server.mjs';
-import {findSolution,makeState} from '../app/game/engine.mjs';
+import {findSolution,findPlayableSolution,makeState} from '../app/game/engine.mjs';
 import {captureFact} from '../app/game/facts.mjs';
 import {validateRoom} from '../app/game/schema.mjs';
 import {factRoom,waitingRoom} from '../test/helpers/facts-fixtures.mjs';
@@ -60,11 +60,11 @@ try {
   const setLanguage=async locale=>{await evaluate('document.querySelector("#language").value='+JSON.stringify(locale)+';document.querySelector("#language").dispatchEvent(new Event("change"))')};
   const capture=async(name,clip)=>{const shot=await command('Page.captureScreenshot',{format:'png',captureBeyondViewport:Boolean(clip),...(clip?{clip}:{})});await writeFile(join(output,name),Buffer.from(shot.data,'base64'))};
   let waitCount=0;
-  const play=async(room,fact)=>{for(const action of findSolution(room,fact,{withRestore:room.technique==='greenhouse'}).actions){
+  const play=async(room,fact)=>{for(const action of findPlayableSolution(room,fact).actions){
     if(action.type==='move')await key(action.dx===1?'ArrowRight':action.dx===-1?'ArrowLeft':action.dy===1?'ArrowDown':'ArrowUp');
     else if(action.type==='interact'){await evaluate('document.querySelectorAll("#map-markers .map-marker")['+room.objects.findIndex(o=>o.id===action.id)+'].click()');await click('#inspection-action')}
     else if(action.type==='wait'){if(waitCount++===0)await key('.');else await click('#wait-turn')}
-    else {await evaluate('document.querySelector("#memory-phrase").value="水箱是满的";document.querySelector("#memory-form").requestSubmit()');
+    else {await choose(action.fact.definition?.id??'resource_'+action.fact.field);
       await poll(()=>evaluate('document.querySelector("#memory-dialog").open'),'Reset preview absent');await confirm()}
   }};
   await command('Runtime.enable');await command('Page.enable');await command('Page.navigate',{url:base});await ready();
@@ -122,7 +122,7 @@ try {
   assert.equal((await saved()).index,3,'After a reload the normal server path works again');
   const preserved=await saved();preserved.index=1000000;
   preserved.current=(await import('../app/game/engine.mjs')).replay(preserved.room,
-    findSolution(preserved.room,preserved.startFact).actions,preserved.startFact).state;
+    findPlayableSolution(preserved.room,preserved.startFact).actions,preserved.startFact).state;
   await evaluate('localStorage.setItem("one-sentence-world/run/1",'+JSON.stringify(JSON.stringify(preserved))+')');
   await command('Page.reload');await ready();
   const beforeFailure=await evaluate('localStorage.getItem("one-sentence-world/run/1")');

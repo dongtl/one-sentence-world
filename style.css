@@ -521,3 +521,32 @@ dialog h2 { font-size: 23px; }
   .audio-menu .audio-levels {grid-template-columns:1fr;}
   .audio-menu .audio-controls {left:12px;right:12px;}
 }
+
+/* Play layout: numbered map, complete names, and a visible design brief. */
+.layout {row-gap:10px;}
+.memory-launcher {padding-block:10px;}
+.mission-panel .memory-launcher {border:0;border-top:1px solid var(--line);border-radius:0;background:none;padding:10px 0 0;margin-top:10px;}
+.map-stage {display:grid;grid-template-columns:minmax(0,1fr) 168px;grid-template-areas:"map catalogue" "controls catalogue";gap:0 12px;align-items:start;}
+.map-viewport {grid-area:map;min-width:0;}
+.board-controls {grid-area:controls;justify-content:flex-start;}
+.board-controls .map-intention,.board-controls .key-hints {flex-basis:100%;margin-left:0;font-size:11px;}
+.device-catalog {grid-area:catalogue;display:grid;gap:6px;max-height:440px;overflow:auto;margin-top:14px;align-content:start;scrollbar-width:thin;padding:1px;}
+.device-entry {display:grid;grid-template-columns:23px minmax(0,1fr);gap:7px;text-align:left;align-items:start;min-height:44px;width:100%;padding:7px;border:1px solid var(--line);border-radius:7px;background:var(--field);color:var(--text);}
+.device-entry:hover,.device-entry[aria-pressed="true"] {border-color:var(--mint);background:var(--surface);}
+.device-number {font:700 11px/22px ui-monospace,Consolas,monospace;text-align:center;background:var(--surface);border-radius:5px;color:var(--mint);}
+.device-name {display:block;white-space:normal;overflow-wrap:anywhere;font-size:12px;line-height:1.4;font-weight:650;}
+.device-status {display:block;color:var(--muted);font-size:10px;margin-top:3px;line-height:1.3;}
+.map-marker .map-caption {position:absolute;left:3px;top:3px;bottom:auto;min-width:16px;max-width:none;padding:0 3px;font:700 11px/16px ui-monospace,Consolas,monospace;text-align:center;overflow:visible;text-overflow:clip;}
+.mission-brief {margin-top:10px;border-left:2px solid var(--water);padding-left:10px;font-size:12px;line-height:1.65;color:var(--water);overflow-wrap:anywhere;}
+.room-status {margin-top:7px;color:var(--muted);font-size:11px;}
+.room-status summary {cursor:pointer;}
+.room-status .live-state {margin-bottom:7px;}
+.board-wrap[data-walking="true"] .player-marker {filter:drop-shadow(0 0 4px var(--mint));}
+.board-wrap.state-feedback {animation:device-flash .4s ease-out;}
+@keyframes device-flash {from{box-shadow:0 0 0 2px var(--water),0 0 18px var(--target-wash)}to{box-shadow:none}}
+@media(max-width:1100px){
+  .map-stage {grid-template-columns:minmax(0,1fr);grid-template-areas:"map" "controls" "catalogue";}
+  .device-catalog {grid-template-columns:repeat(2,minmax(0,1fr));max-height:none;margin-top:12px;}
+}
+@media(max-width:800px){.device-entry{min-height:48px}.device-name{font-size:12px}}
+@media(prefers-reduced-motion:reduce){.board-wrap.state-feedback{animation:none}.board-wrap[data-walking="true"] .player-marker{filter:none}}

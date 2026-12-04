@@ -55,7 +55,7 @@ try {
     if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description ?? result.exceptionDetails.text);
     return result.result.value;
   };
-  const click = selector => evaluate('document.querySelector(' + JSON.stringify(selector) + ').click()');
+  const click = async selector => {await evaluate('document.querySelector(' + JSON.stringify(selector) + ').click()');await poll(()=>evaluate('document.querySelector("#stop-walk").hidden'),'Walking did not finish')};
   const ready = () => poll(() => evaluate('Boolean(document.querySelector("#room-title")?.textContent)'), 'Game not ready');
   const enabled = channel => evaluate('document.querySelector("#audio-' + channel + '").getAttribute("aria-pressed")==="true"');
   const volume = (channel, value) => evaluate('document.querySelector("#audio-volume-' + channel + '").value=' + value +

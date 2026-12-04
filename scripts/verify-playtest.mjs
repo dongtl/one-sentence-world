@@ -10,14 +10,14 @@ import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
 import {setTimeout as delay} from 'node:timers/promises';
 import {createGameServer} from '../server.mjs';
-import {findSolution} from '../app/game/engine.mjs';
+import {findPlayableSolution} from '../app/game/engine.mjs';
 const executable=[process.env.BROWSER_PATH,'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
   'C:/Program Files/Google/Chrome/Application/chrome.exe','/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
   '/usr/bin/chromium','/usr/bin/google-chrome'].filter(Boolean).find(existsSync);
 if(!executable)throw Error('Set BROWSER_PATH to Chromium.');
 const output=resolve('work/playtest-v090');await mkdir(output,{recursive:true});
 const profile=await mkdtemp(join(tmpdir(),'osw-v090-owned-'));
-const server=createGameServer().listen(0,'127.0.0.1');await once(server,'listening');
+const server=createGameServer({provider:{}}).listen(0,'127.0.0.1');await once(server,'listening');
 let browser,socket;
 async function poll(check,message){for(let i=0;i<180;i++){const r=await check();if(r)return r;await delay(100)}throw Error(message)}
 try{
@@ -30,7 +30,7 @@ try{
     const p=pending.get(m.id);if(!p)return;pending.delete(m.id);clearTimeout(p.timeout);m.error?p.reject(Error(m.error.message)):p.resolve(m.result)});
   const command=(method,params={})=>new Promise((resolve,reject)=>{const id=++seq,timeout=setTimeout(()=>reject(Error('CDP '+method)),15000);pending.set(id,{resolve,reject,timeout});socket.send(JSON.stringify({id,method,params}))});
   const evaluate=async expression=>{const r=await command('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.exception?.description??r.exceptionDetails.text);return r.result.value};
-  const click=s=>evaluate('document.querySelector('+JSON.stringify(s)+').click()');
+  const click=async s=>{await evaluate('document.querySelector('+JSON.stringify(s)+').click()');await poll(()=>evaluate('document.querySelector("#stop-walk").hidden'),'Walking did not finish')};
   const key=async key=>{await evaluate('document.querySelector("#board").focus({preventScroll:true})');
     await command('Input.dispatchKeyEvent',{type:'keyDown',key});await command('Input.dispatchKeyEvent',{type:'keyUp',key})};
   const saved=()=>evaluate('JSON.parse(localStorage.getItem("one-sentence-world/run/1"))');
@@ -40,11 +40,11 @@ try{
   const confirm=async index=>{const original=await evaluate('localStorage.getItem("one-sentence-world/run/1")');await click('#preview-confirm');
     await poll(()=>evaluate('!document.querySelector("#memory-dialog").open&&!document.querySelector("#memory-submit").disabled&&localStorage.getItem("one-sentence-world/run/1")!=='+JSON.stringify(original)),
       'Transition did not finish');assert.equal((await saved()).index,index)};
-  const play=async()=>{const run=await saved();for(const a of findSolution(run.room,run.startFact,{initialState:run.current,withRestore:run.index===0}).actions){
+  const play=async()=>{const run=await saved();for(const a of findPlayableSolution(run.room,run.startFact,{initialState:run.current}).actions){
     if(a.type==='move')await key(a.dx===1?'ArrowRight':a.dx===-1?'ArrowLeft':a.dy===1?'ArrowDown':'ArrowUp');
     else if(a.type==='interact'){await click('[data-object-id="'+a.id+'"]');await click('#inspection-action')}
     else if(a.type==='wait')await click('#wait-turn');
-    else {await choose('resource_'+a.fact.field);await confirm(run.index);assert.equal(await evaluate('document.querySelector("#undo-turn").disabled'),true,'No undo across a reset')}
+    else {await choose(a.fact.definition?.id??'resource_'+a.fact.field);await confirm(run.index);assert.equal(await evaluate('document.querySelector("#undo-turn").disabled'),true,'No undo across a reset')}
   }assert.equal((await saved()).current.won,true,JSON.stringify({active:await evaluate('document.activeElement.id'),note:await evaluate('document.querySelector("#game-note").textContent'),state:(await saved()).current}))};
   await command('Runtime.enable');await command('Page.navigate',{url:'http://127.0.0.1:'+server.address().port});await ready();
   assert.equal(await evaluate('Boolean(document.querySelector("#undo-turn"))'),true,'Need undo control');

@@ -89,6 +89,7 @@
         <div class="mission-copy" aria-live="polite">
           <h2 id="mission-title" data-i18n="本关目标">本关目标</h2>
           <p id="mission-description" class="muted"></p>
+          <p id="mission-brief" class="mission-brief" hidden></p>
         </div>
         <ul id="goal-conditions" class="goal-conditions" aria-label="出口条件" data-i18n-aria="出口条件" hidden></ul>
         <button id="mission-action" class="primary" type="button" hidden></button>
@@ -109,6 +110,7 @@
           <ul id="reset-result-states" class="reset-states" aria-label="最近一次重置前后状态" data-i18n-aria="最近一次重置前后状态"></ul>
           <p id="reset-result-message" class="reset-result-message" role="status"></p>
         </details>
+        <div class="memory-launcher"><button id="open-memory" type="button" class="primary" data-i18n="保留一句话">保留一句话</button><p id="memory-launch-note" class="muted" data-i18n="只保留当前真实的一项，其余恢复起点。">只保留当前真实的一项，其余恢复起点。</p></div>
       </section>
 
       <section class="panel board-panel" aria-labelledby="board-title">
@@ -119,7 +121,8 @@
             <span id="exit-status" class="exit-status" data-i18n="出口锁定">出口锁定</span>
           </div>
         </div>
-        <div id="live-state" class="live-state" aria-label="装置与倒计时" data-i18n-aria="装置与倒计时" hidden></div>
+        <details id="room-status" class="room-status" hidden><summary data-i18n="装置与倒计时">装置与倒计时</summary><div id="live-state" class="live-state" aria-label="装置与倒计时" data-i18n-aria="装置与倒计时" hidden></div></details>
+        <div class="map-stage">
         <div id="map-viewport" class="map-viewport">
         <div id="board-wrap" class="board-wrap">
           <canvas id="board" tabindex="0" aria-label="房间地图。用方向键移动，用 E 操作相邻设备。" data-i18n-aria="房间地图。用方向键移动，用 E 操作相邻设备。"></canvas>
@@ -127,7 +130,9 @@
           <span id="player-marker" class="player-marker" aria-hidden="true"><span class="map-caption" data-i18n="你">你</span></span>
         </div>
         </div>
+        <div id="device-catalog" class="device-catalog" role="group" aria-label="完整设备目录" data-i18n-aria="完整设备目录"></div>
         <div class="board-controls">
+          <button id="stop-walk" class="quiet" type="button" data-i18n="停止行走" hidden>停止行走</button>
           <button id="wait-turn" class="quiet" type="button" data-i18n="等待一回合">等待一回合</button>
           <button id="undo-turn" class="quiet" type="button" data-i18n="撤销上一步" disabled>撤销上一步</button>
           <button id="request-hint" class="quiet" type="button" data-i18n="给我一点提示">给我一点提示</button>
@@ -139,6 +144,7 @@
             <button class="quiet" type="button" data-dx="0" data-dy="1" aria-label="向下走" data-i18n-aria="向下走">↓</button>
             <button class="quiet" type="button" data-dx="1" data-dy="0" aria-label="向右走" data-i18n-aria="向右走">→</button>
           </div>
+        </div>
         </div>
         <p id="hint-text" class="hint-text" role="status" hidden></p>
         <div class="board-footer">
@@ -165,13 +171,15 @@
         </section>
 
       <aside class="sidebar" aria-label="存档和说明" data-i18n-aria="存档和说明">
-        <div class="memory-launcher"><button id="open-memory" type="button" class="primary" data-i18n="保留一句话">保留一句话</button><p id="memory-launch-note" class="muted" data-i18n="只保留当前真实的一项，其余恢复起点。">只保留当前真实的一项，其余恢复起点。</p></div>
         <dialog id="memory-sheet" aria-labelledby="memory-sheet-title"><div class="sheet-heading"><h2 id="memory-sheet-title" data-i18n="保留一句话">保留一句话</h2><button id="memory-sheet-close" type="button" class="quiet" data-i18n="返回游戏">返回游戏</button></div>
         <details id="memory-panel" class="panel memory-panel">
           <summary id="memory-title" data-i18n="保留一句话">保留一句话</summary>
           <p id="memory-description" class="muted" data-i18n="重置前写一句已经成立的话。只保留这一项，其他状态回到关卡起点。">重置前写一句已经成立的话。只保留这一项，其他状态回到关卡起点。</p>
           <p id="autosave-status" class="autosave-status"></p>
           <section id="director-panel" class="director-panel" hidden>
+            <label for="next-generation-mode" data-i18n="下一关的生成方式">下一关的生成方式</label>
+            <select id="next-generation-mode" aria-describedby="next-generation-note"><option value="ai" data-i18n="AI 设计">AI 设计</option><option value="offline" data-i18n="快速内置生成">快速内置生成</option></select>
+            <p id="next-generation-note" class="muted"></p>
             <h3 data-i18n="给 AI 导演出题">给 AI 导演出题</h3>
             <p class="muted" data-i18n="你选挑战，AI 围绕保留的事实设计真实规则。">你选挑战，AI 围绕保留的事实设计真实规则。</p>
             <label for="director-mode" data-i18n="下一关想怎么玩">下一关想怎么玩</label>
@@ -180,6 +188,8 @@
               <option value="exchange" data-i18n="资源博弈">资源博弈</option>
               <option value="routing" data-i18n="双路换向">双路换向</option>
               <option value="timed" data-i18n="回合竞速">回合竞速</option>
+              <option value="reset" data-i18n="保留与重启">保留与重启</option>
+              <option value="spatial" data-i18n="地形通路">地形通路</option>
             </select>
             <label for="director-inspiration" data-i18n="给下一关的灵感（可选）">给下一关的灵感（可选）</label>
             <textarea id="director-inspiration" rows="2" maxlength="160" aria-describedby="director-note"></textarea>

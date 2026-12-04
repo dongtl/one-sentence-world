@@ -10,7 +10,8 @@ import {ownedBrowser,poll} from './helpers/owned-browser.mjs';
 const output=resolve('work/game-ui-v011');await mkdir(output,{recursive:true});
 const server=createGameServer().listen(0,'127.0.0.1');await once(server,'listening');
 const base='http://127.0.0.1:'+server.address().port;const page=await ownedBrowser();
-const {command,evaluate,click,select,capture}=page;const results=[];
+const {command,evaluate,select,capture}=page;const results=[];
+const click=async selector=>{await page.click(selector);await poll(()=>evaluate('document.querySelector("#stop-walk").hidden'),'Walking did not finish')};
 const ready=()=>poll(()=>evaluate('Boolean(document.querySelector("#room-title")?.textContent&&document.querySelector("#board").width)'),'Game not ready');
 const metrics=()=>evaluate(`(()=>{const rect=id=>{const r=document.querySelector(id)?.getBoundingClientRect();return r?{top:r.top,bottom:r.bottom,width:r.width,height:r.height}:null};return{viewport:[innerWidth,innerHeight],pageHeight:document.documentElement.scrollHeight,header:rect('.site-header'),audio:rect('#audio-controls'),intro:rect('.room-intro'),map:rect('#board-wrap'),controls:rect('.board-controls'),inspector:rect('#inspector'),memory:rect('#open-memory'),action:rect('#inspection-action')}})()`);
 try{
@@ -48,7 +49,8 @@ try{
   assert.equal(await evaluate('localStorage.getItem("one-sentence-world/run/1")'),original);assert.equal(await evaluate('document.documentElement.scrollWidth<=innerWidth'),true);
   await click('#audio-menu summary');
   await command('Emulation.setDeviceMetricsOverride',{width:1366,height:768,deviceScaleFactor:1,mobile:false});
-  await click('#restart-room');await click('#restart-dialog button[value="confirm"]');
+  // Restart-room is immediate; the separate new-game dialog is not involved.
+  await click('#restart-room');
   await poll(()=>evaluate('!document.querySelector("#restart-dialog").open&&JSON.parse(localStorage.getItem("one-sentence-world/run/1")).current.turn===0'),'Restart not settled');
   await evaluate('document.querySelector("#board").focus()');
   for(const action of findSolution(greenhouse,null,{withRestore:true}).actions){
@@ -69,10 +71,10 @@ try{
     assert(box.controls.bottom<=height+1,'Later room controls below fold');assert(box.memory.bottom<=height+1,'Later room memory entry below fold');assert(box.action.bottom<=height+1,'Later room device action below fold');assert.equal(await evaluate('localStorage.getItem("one-sentence-world/run/1")'),laterRaw);
   }
   const dense=await evaluate(`(async()=>{const {attachViewportLayout}=await import('/app/web/viewport.mjs');const panel=document.createElement('section');panel.style.cssText='position:absolute;left:-10000px;top:0;width:280px;padding:12px';panel.className='panel';const area=document.createElement('div');area.className='map-viewport';const board=document.createElement('div');board.className='board-wrap';area.append(board);panel.append(area);document.body.append(panel);const layout=attachViewportLayout({getRoom:()=>({grid:Array(17).fill('.'.repeat(13))}),boardWrap:board,panel,mapViewport:area,header:document.querySelector('.site-header')});await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));const r=board.getBoundingClientRect(),result={width:r.width,height:r.height,scrollWidth:area.scrollWidth,clientWidth:area.clientWidth,scroll:area.dataset.scroll};layout.dispose();panel.remove();return result})()`);
-  assert.equal(dense.width,312);assert.equal(dense.height,408);assert(dense.scrollWidth>dense.clientWidth);assert.equal(dense.scroll,'true');
+  assert.equal(dense.width,572);assert.equal(dense.height,748);assert(dense.scrollWidth>dense.clientWidth);assert.equal(dense.scroll,'true');
   assert.equal(await evaluate('localStorage.getItem("one-sentence-world/run/1")'),laterRaw,'Dense view probe must preserve real game state');
   assert.deepEqual(page.errors,[]);
   console.log('PASS | original game: desktop height budget, three scene themes, zh/en, phone320/390, preserved save/reload, memory preview/edit/key guard, header sound controls; no model calls');
-}finally{await writeFile(join(output,'bounds.json'),JSON.stringify(results,null,2));await page.close();server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}
+}finally{await writeFile(join(output,'final-ui.json'),JSON.stringify(await evaluate('({run:JSON.parse(localStorage.getItem("one-sentence-world/run/1")),focus:document.activeElement.id,dialogs:[...document.querySelectorAll("dialog")].map(d=>({id:d.id,open:d.open})),error:document.querySelector("#memory-error").textContent,note:document.querySelector("#game-note").textContent})'),null,2));await writeFile(join(output,'bounds.json'),JSON.stringify(results,null,2));await page.close();server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}
 
 await import('./verify-ui-review.mjs');

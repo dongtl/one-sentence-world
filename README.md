@@ -4,9 +4,9 @@ English · [简体中文](README.zh-CN.md)
 
 A browser puzzle game where one true sentence survives a reset. Carry a fact into the next room and let AI agents turn it into a new puzzle, with device drawings and a verified solution.
 
-![v0.11 game UI](docs/images/ui-v011-graphite-en.png)
+![Generated memory-reset puzzle, with a readable numbered map and visible challenge](docs/images/ui-v012-generated-en.png)
 
-*Actual v0.11.0 authored tutorial, Graphite theme. The puzzle and device rules are shared by all themes.*
+*Actual v0.12.0 offline-generated puzzle, Graphite theme. The room requires keeping a different resource and resetting; the source is shown in the game.*
 
 **Explore → keep one true fact → reset → enter a puzzle shaped by that fact.**
 
@@ -14,28 +14,33 @@ A browser puzzle game where one true sentence survives a reset. Carry a fact int
 
 Choose **Forest**, **Graphite**, or **Warm paper** in the header. The page, terrain, built-in devices and generated device recipes change together; the geometry, rules, inherited fact and gameplay save stay the same. Graphite is the neutral default. The preference is saved independently and can be changed during a run. Sound settings are in the header **Sound** menu, with independent music/effects/local voice/mute.
 
-The desktop map uses the available height and width. Its controls, objective, device action and **Keep one sentence** entry fit tested ordinary desktop viewports including 1366×768 and 1528×732 (roughly a 1910×915 window at125% scaling). Click **Keep one sentence** or press R to open the existing fact form; preview and confirmation remain explicit. Phones stack naturally. Dense/tall maps retain a24px cell minimum and accessible local/page scrolling instead of hiding controls. Long help, generation logs, warnings and unusually constrained viewports can still scroll.
+The desktop map targets at least **44px per tile**, with numbered badges linked to a complete-name device catalogue. Phones retain a24px tile minimum and44px catalogue targets, placing walking controls before the list. The objective displays the actual challenge without opening a spoiler log. **Keep one sentence** is next to the objective; click it or press R for an explicit reset preview. Common desktop sizes including1366×768 and1528×732 are tested. Dense/tall maps, long generated text and constrained viewports can scroll rather than shrinking the game below its readable minimum.
 
 | Forest | Graphite | Warm paper |
 | --- | --- | --- |
-| ![Forest theme](docs/images/ui-v011-forest-en.png) | ![Graphite theme](docs/images/ui-v011-graphite-en.png) | ![Warm paper theme](docs/images/ui-v011-paper-en.png) |
+| ![Forest theme](docs/images/ui-v012-forest-en.png) | ![Graphite theme](docs/images/ui-v012-graphite-en.png) | ![Warm paper theme](docs/images/ui-v012-paper-en.png) |
 
 Swarm collaboration is a backend development reference. The separate construction experiment has been removed from normal game navigation and this play guide. Its code remains available in [developer experiment notes](docs/experiments/swarm-rebuilding.md); it is not another player mode to learn. Integrating its orchestration into the original generation pipeline is separate future work.
 
-[UI iteration evidence](docs/releases/0.11.0.md) · [Native pen.dev design](design/game-ui.pen)
+[Gameplay and model evaluation evidence](docs/releases/0.12.0.md) · [Native pen.dev design](design/gameplay-v012.pen)
 
 ## Direct the AI, then test its world
 
 At a completed room, open **Direct the AI designer** in the memory panel:
 
-1. Choose **AI chooses**, **Resource tradeoffs**, **Reversible routes**, or **Timed challenge**. The chosen mechanic is checked against reachable gameplay, including procedural recovery.
-2. Optionally give the next world up to 160 characters of inspiration, then select one true fact to carry. Inspiration is a creative brief; it does not create arbitrary new rules or guarantee a literal implementation.
-3. Confirm the fact and challenge together. The visible generation panel shows the current task and elapsed time. **Cancel and stay here** preserves the current room and save.
-4. Inspect the new room's actual source. A model room uses AI-written rules and, when needed, new device drawings. Procedural recovery fulfils the mechanic but does not use the inspiration.
+1. Choose **AI design** or **Quick offline generation**. AI design uses the configured model account, takes time, and may recover with an explicitly marked offline room after validation failures. Offline generation bypasses model requests. AI design is unavailable until a model is configured; “AI configured” reports configuration, not an API availability test.
+2. Choose **AI chooses**, **Resource tradeoffs**, **Reversible routes**, **Timed challenge**, **Memory reset**, or **Terrain crossing**. The mechanic is checked against reachable gameplay, including procedural recovery.
+3. Optionally give the next world up to160 characters of inspiration, then select one true fact to carry. Inspiration applies only to AI design; it does not create arbitrary new rules or guarantee a literal implementation.
+4. Confirm the fact, generation method and challenge together. The panel shows the current task and elapsed time. **Cancel and stay here** preserves the current room and save.
+5. Inspect the new room's actual source. A model room uses AI-written rules and, when needed, new device drawings. Procedural recovery fulfils the mechanic but does not use the inspiration.
 
-**Experiment without losing your work.** The map shows progress, modes, and active clocks with meaningful state names. Select a device for its current effects, resource caps, unmet requirements, and first-matching operation; expand **Exact rules** for all branches. Moving still costs turns, so a forecast made before approaching is based on the current values. **Undo last command** reverses one command, including an entire click-to-walk path; up to 40 commands survive reload. It cannot cross a fact reset, room transition, restart or checkpoint return. **A little hint** gradually reveals the current obstacle, a useful device, and one concrete step. It uses the actual current state and never moves the player.
+**Experiment without losing your work.** Expand **Devices and clocks** above the map for the full state; active clocks also appear beside the mission resources. Select a device for its current effects, resource caps, unmet requirements, and first-matching operation; expand **Exact rules** for all branches. Moving still costs turns, so a forecast made before approaching is based on the current values. **Undo last command** reverses one command, including an entire click-to-walk path; up to40 commands survive reload. It cannot cross a fact reset, room transition, restart or checkpoint return. **A little hint** gradually reveals the current obstacle, a useful device, and one concrete step. It uses the actual current state and never moves the player.
 
-The new **Prism return room** adds a distinct recovery grammar: charge on A, capture a beam on B, then return to A with the right resource balance. This is a measured return-path puzzle, rather than a collector/processor room with a different name. The remaining finite grammars can still repeat recognizable patterns. This is an actively developed prototype; it is not a claim of commercial readiness or reliable model delivery. See [0.9.0 playtest findings](docs/releases/0.9.0.md).
+Clicking a floor tile now plays **one real engine move at a time**. Each tile consumes its actual turn and clock ticks and saves the completed prefix. Press **Esc**, **Stop walking**, a manual movement key, or open the memory form to stop. Undo reverses the whole completed walking command, including after a reload. Reduced-motion mode removes decorative flashes and schedules steps without a visual delay.
+
+Generation now distinguishes resource sequences, reversible routing, necessary fact resets and terrain crossings. Reset puzzles are accepted only when a no-reset route is proven absent. Optional clearing loops no longer earn ordering difficulty. History penalizes repeated structural families as well as fingerprints. The20-room offline corpus delivered all four families, including4 reset-required rooms; finite rule grammars can still repeat. Semantic device drawings use original bounded code recipes.
+
+AI proposes bounded rule programs, the engine simulates and checks them, and revisions can patch the rejected program using actual counterexamples before artists draw accepted devices. **Current limitation:** the four-job real-model comparison initially fell back4/4. A bounded continuation accepted one retained real-model draft with real drawing; the reset-model sample still required procedural recovery. The6.2s successful continuation is not fresh end-to-end latency or a general success rate. Default design uses fast JSON and patch repair; optional initial thinking is configurable with `OSW_PUZZLE_THINKING`. This remains a prototype, with measured checks rather than a claim of commercial readiness or unlimited novel content.
 
 The direct inspiration input is not written to save/diagnostic fields. AI-created game text can reuse its words and is saved with the room.
 
@@ -46,9 +51,9 @@ The direct inspiration input is not written to save/diagnostic fields. AI-create
 
 ![Reset preview comparing water and battery choices, with before-and-after values](docs/images/memory-reset-en.png)
 
-**Agents design the room and draw its devices; the harness verifies the result.** This historical v0.7.0 screenshot replays an accepted DeepSeek Flash run. The bridge puzzle uses the carried water fact. v0.8.0 replaces this template-based design path in the shipped browser with free puzzle programs and additional gameplay checks, described below.
+**Agents design the room and draw its devices; the harness verifies the result.** This v0.12.0 screenshot replays the accepted DeepSeek Flash program “Bloom for Current” and its real device drawing. The carried bloom enables the resource tradeoff; the room's model source is explicit. This is one accepted delivery, with the failures reported above.
 
-![An accepted AI-generated bridge puzzle with its actual agent collaboration and harness validation record](docs/images/agent-generation-en.png)
+![Accepted real-model resource puzzle replayed in the v0.12 interface](docs/images/ui-v012-model-en.png)
 
 </details>
 

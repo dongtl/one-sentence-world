@@ -13,6 +13,7 @@ function effectText(effect,en){
 export function renderAssistance({run,locale,selected,busy}){
   const {room,current}=run,en=locale==='en',readout=roomReadout(room,current,locale);
   const live=element('live-state');live.hidden=room.technique==='greenhouse';
+  element('room-status').hidden=live.hidden;
   live.replaceChildren(...readout.filter(r=>!['water','power'].includes(r.field)).map(r=>{
     const chip=node('div',null,'state-chip');chip.dataset.timer=String(r.timer);chip.dataset.field=r.field;
     chip.classList.toggle('ticking',r.timer&&r.value>0);
@@ -46,7 +47,7 @@ export function renderAssistance({run,locale,selected,busy}){
   element('director-panel').hidden=!current.won;
   element('director-mode').disabled=busy;element('director-inspiration').disabled=busy;
   const fulfilled=element('director-fulfilled'),contract=run.verification?.director;
-  fulfilled.hidden=!contract;
+  fulfilled.hidden=!contract||contract.mode==='auto';
   if(contract)fulfilled.textContent=(en?'Verified challenge: ':'已兑现的挑战：')+directorLabel(contract.mode,locale)+
     (run.verification.source==='offline'?(en?' · Procedural recovery; inspiration was not used.':' · 本关由内置规则接手，未使用灵感。'):
       (en?' · AI wrote the playable rules.':' · AI 编写了本关的可玩规则。'));
