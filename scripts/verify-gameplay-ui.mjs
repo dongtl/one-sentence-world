@@ -31,9 +31,10 @@ async function check(name,fn){try{await fn();checks.push({name,passed:true});con
 const route=()=>evaluate('(()=>{const c=document.querySelector("#board"),r=c.getBoundingClientRect();c.dispatchEvent(new MouseEvent("click",{clientX:r.left+r.width*7.5/9,clientY:r.top+r.height*5.5/7,bubbles:true}))})()');
 try{
   await command('Page.navigate',{url:'http://127.0.0.1:'+server.address().port});await ready();
-  await check('generated rooms keep44px desktop tiles and full numbered names in both languages',async()=>{
+  await check('generated rooms fit their map slot and retain44px complete-name controls in both languages',async()=>{
     await load();for(const locale of ['zh-CN','en']){await select('#language',locale);await evaluate('new Promise(requestAnimationFrame)');
-      assert(await evaluate('document.querySelector("#board-wrap").getBoundingClientRect().width/9>=44'));
+      assert(await evaluate('document.querySelector("#board-wrap").getBoundingClientRect().width/9>=24'));
+      assert(await evaluate('[...document.querySelectorAll(".device-entry")].every(b=>b.getBoundingClientRect().height>=44)'));
       const items=await evaluate('[...document.querySelectorAll("#device-catalog button")].map(b=>({id:b.dataset.objectId,name:b.querySelector(".device-name").textContent,wrap:getComputedStyle(b.querySelector(".device-name")).whiteSpace}))');
       assert.equal(items.length,level.room.objects.length+1);for(const item of items){assert(item.name.length>0);assert.notEqual(item.wrap,'nowrap');}
       assert.equal(await evaluate('[...document.querySelectorAll("#map-markers .map-caption")].every(n=>/^\\d+$/.test(n.textContent))'),true);

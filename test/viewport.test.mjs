@@ -8,7 +8,12 @@ test('desktop map fits both available width and height without changing its grid
 });
 test('unusually tall/dense maps retain minimum target size and explicitly allow scrolling',()=>{
   const fit=fitBoard({room:room(13,17),viewport:{width:1280,height:720},rects:{availableWidth:600,availableHeight:280}});
-  assert.equal(fit.cell,44);assert.equal(fit.needsScroll,true);assert.equal(fit.width,572);assert.equal(fit.height,748);
+  assert.equal(fit.cell,24);assert.equal(fit.needsScroll,true);assert.equal(fit.width,312);assert.equal(fit.height,408);
+});
+
+test('a short or zoomed desktop uses the real map slot instead of imposing44px overflow',()=>{
+  const fit=fitBoard({room:room(9,7),viewport:{width:1024,height:576},rects:{availableWidth:380,availableHeight:230}});
+  assert.equal(fit.cell,32);assert.equal(fit.height,224);assert.equal(fit.needsScroll,false);
 });
 test('phone maps follow available width and retain aspect, with local scroll for dense cases',()=>{
   const fit=fitBoard({room:room(9,7),viewport:{width:320,height:740},rects:{availableWidth:272,availableHeight:100}});

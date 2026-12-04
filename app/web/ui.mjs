@@ -18,8 +18,9 @@ import {hintInWorker} from './hints.mjs';
 import {normalizeDirector,directorLabel} from '../game/director.mjs';
 import {rememberCommand,undoCommand} from './undo.mjs';
 import {createThemeController} from './themes.mjs';
-import {attachViewportLayout} from './viewport.mjs';
+import {attachViewportLayout,keepMarkerInView} from './viewport.mjs';
 import {createWalkController} from './walking.mjs';
+import {attachPlayPanels,attachFeedbackViewport} from './play-panels.mjs';
 
 const element = id => document.getElementById(id);
 const canvas = element('board');
@@ -74,6 +75,7 @@ let storageWasBlocked = Boolean(saveContext.warning);
 let displayedVerification;
 let displayedResetRecord;
 let markerRoom;
+let lastPlayerLocation;
 let mapMarkers = [];
 let missionAction;
 let inspectionAction;
@@ -211,10 +213,10 @@ function placeMarker(node, room, x, y) {
   node.style.height = 100 / rows + '%';
 }
 
-function selectDevice(id){
+function selectDevice(id,trigger){
   walking.cancel();
   if(awaitingInput())return;
-  selected=id;render();element('inspector').scrollIntoView({block:'nearest'});
+  selected=id;render();playPanels.open(trigger);
 }
 
 function makeMarker(room, { id, at, label, kind },ordinal) {
@@ -232,13 +234,13 @@ function makeMarker(room, { id, at, label, kind },ordinal) {
   caption.textContent=String(ordinal+1);
   button.append(caption);
   placeMarker(button, room, ...at);
-  button.addEventListener('click',()=>selectDevice(id));
+  button.addEventListener('click',event=>selectDevice(id,event.currentTarget));
   const entry=document.createElement('button');entry.type='button';entry.className='device-entry';
   entry.dataset.objectId=id;entry.setAttribute('aria-controls','inspector');
   const number=document.createElement('span');number.className='device-number';number.textContent=String(ordinal+1);
   const copy=document.createElement('span'),name=document.createElement('span'),status=document.createElement('span');
   name.className='device-name';setText(name,label);status.className='device-status';copy.append(name,status);entry.append(number,copy);
-  entry.addEventListener('click',()=>selectDevice(id));
+  entry.addEventListener('click',event=>selectDevice(id,event.currentTarget));
   return {id,button,entry,status};
 }
 
@@ -261,6 +263,8 @@ function renderMarkers(room, current, target, inspectionId) {
     setText(status,field&&room.fields[field]?.max>1?current.values[field]+' / '+room.fields[field].max:inspectMarker(room,current,id).status??'可查看');
   }
   placeMarker(playerMarker, room, current.x, current.y);
+  const location=room.id+'/'+current.x+'/'+current.y;
+  if(location!==lastPlayerLocation){lastPlayerLocation=location;requestAnimationFrame(()=>keepMarkerInView(element('map-viewport'),playerMarker));}
   playerMarker.classList.toggle('player-at-exit', current.x === room.exit.at[0] && current.y === room.exit.at[1]);
 }
 
@@ -295,6 +299,13 @@ function renderInspector(inspection) {
   setText(status, inspection.status ?? '');
   inspectionAction = inspection.action;
   actionButton(inspectionButton, inspectionAction);
+  if(inspectionAction){
+    inspectionButton.setAttribute('aria-label',translated(inspectionAction.label));
+    if(run.room.technique!=='greenhouse'){
+      if(inspectionAction.type==='walk')setText(inspectionButton,inspection.name==='出口'?'走到出口':'走到设备旁');
+      else if(inspectionAction.type==='operate')setText(inspectionButton,'操作设备');
+    }
+  }else inspectionButton.removeAttribute('aria-label');
 }
 
 function renderStateChanges(container, changes, compact = false) {
@@ -513,6 +524,8 @@ function render() {
 
   meter('water-meter', current.values.water);
   meter('power-meter', current.values.power);
+  element('resource-summary').textContent=language==='en'?'Water '+current.values.water+'/3 · Battery '+current.values.power+'/3':
+    '水 '+current.values.water+'/3 · 电 '+current.values.power+'/3';
   const indicators = [];
   if (Object.hasOwn(current.values, 'route')) {
     if (room.technique === 'switchyard') indicators.push(current.values.route ? '当前 B 线' : '当前 A 线');
@@ -732,6 +745,7 @@ function routeClick(event) {
 }
 
 function focusMemory() {
+  playPanels.close({restoreFocus:false});
   walking.cancel();
   if(busy)return;
   audioMenu.open=false;
@@ -1019,6 +1033,7 @@ missionButton.addEventListener('click', () => {
   performAction(missionAction);
 });
 inspectionButton.addEventListener('click', () => {
+  if(inspectionAction?.type==='walk'&&document.documentElement.dataset.playLayout==='narrow')playPanels.close();
   const advancingTutorial = inspectionAction?.type === 'operate' && run.room.technique === 'greenhouse';
   const before = advancingTutorial ? missionFor(run.room, run.current).step : null;
   performAction(inspectionAction);
@@ -1030,6 +1045,7 @@ for (const button of document.querySelectorAll('[data-dx]')) {
   }));
 }
 element('restart-room').addEventListener('click', () => {
+  playPanels.close({restoreFocus:false});
   walking.cancel();
   audio.cancelNarration();
   run.current = makeState(run.room, run.startFact);
@@ -1044,6 +1060,7 @@ element('restart-room').addEventListener('click', () => {
   render();
 });
 element('new-game').addEventListener('click', () => {
+  playPanels.close({restoreFocus:false});
   walking.cancel();
   restartDialog.returnValue = 'cancel';
   restartDialog.showModal();
@@ -1090,6 +1107,7 @@ window.addEventListener('keydown', event => {
   if(event.key==='Escape'&&walking.active()){event.preventDefault();walking.cancel();return;}
   if(audioMenu.open&&event.key==='Escape'){audioMenu.open=false;return;}
   if(memorySheet.open||audioMenu.open)return;
+  if(event.key==='Escape'&&!awaitingInput()&&playPanels.escape()){event.preventDefault();return;}
   if (awaitingInput() ||
       event.altKey || event.ctrlKey || event.metaKey ||
       (event.target instanceof Element && event.target.matches('input, textarea, select, [contenteditable]'))) return;
@@ -1112,15 +1130,18 @@ window.addEventListener('keydown', event => {
 
 new ResizeObserver(draw).observe(boardWrap);
 const viewportLayout=attachViewportLayout({getRoom:()=>run.room,boardWrap,panel:document.querySelector('.board-panel'),mapViewport:element('map-viewport'),header:document.querySelector('.site-header')});
+const playPanels=attachPlayPanels({inspector:element('inspector'),catalogue:element('catalogue-panel')});
+const feedbackViewport=attachFeedbackViewport(element('feedback-content'));
+element('inspection-close').addEventListener('click',()=>playPanels.close());
 element('open-memory').addEventListener('click',focusMemory);
 element('memory-sheet-close').addEventListener('click',()=>memorySheet.close());
 memorySheet.addEventListener('cancel',event=>{if(busy)event.preventDefault()});
 document.addEventListener('click',event=>{if(!audioMenu.contains(event.target))audioMenu.open=false});
-window.addEventListener('pagehide',event=>{walking.cancel();hintController?.abort();hintController=null;if(!event.persisted){walking.dispose();viewportLayout.dispose()}});
+window.addEventListener('pagehide',event=>{walking.cancel();hintController?.abort();hintController=null;if(!event.persisted){walking.dispose();viewportLayout.dispose();playPanels.dispose();feedbackViewport.dispose()}});
 window.addEventListener('pageshow',event=>{if(event.persisted)refreshHint()});
 element('stop-walk').addEventListener('click',()=>walking.cancel());
 element('next-generation-mode').addEventListener('change',()=>{generationChoiceTouched=true;render()});
-audioMenu.addEventListener('toggle',()=>{if(audioMenu.open)walking.cancel()});
+audioMenu.addEventListener('toggle',()=>{if(audioMenu.open){walking.cancel();playPanels.close({restoreFocus:false});}});
 languagePicker.addEventListener('change', () => {
   language = languageFor(languagePicker.value);
   try { localStorage.setItem(LANGUAGE_KEY, language); } catch { /* Language remains active for this page. */ }

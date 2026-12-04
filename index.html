@@ -56,10 +56,7 @@
     <section class="room-intro" aria-labelledby="room-title">
       <p id="room-tag" class="room-tag"></p>
       <h1 id="room-title"></h1>
-      <p id="room-intro" class="muted"></p>
-      <p id="world-rule" class="world-rule" hidden data-i18n="每次重置，可以保留一条已经成立的事实。其余状态回到本关起点。">每次重置，可以保留一条已经成立的事实。其余状态回到本关起点。</p>
       <p id="inherited" class="inherited" hidden></p>
-      <p id="carry-explanation" class="carry-explanation" hidden></p>
       <p id="generation-source" class="muted"></p>
       <p id="director-fulfilled" class="director-fulfilled" hidden></p>
       <button id="export-diagnostics" class="text-button" type="button" data-i18n="导出本关诊断">导出本关诊断</button>
@@ -80,6 +77,7 @@
 
     <div class="layout">
       <section class="panel mission-panel" aria-labelledby="mission-title">
+        <div class="mission-scroll" tabindex="0" aria-label="目标与关卡说明" data-i18n-aria="目标与关卡说明">
         <ol id="tutorial-steps" class="tutorial-steps" aria-label="温室进度" data-i18n-aria="温室进度" hidden>
           <li><span aria-hidden="true">1</span><span data-i18n="灌水">灌水</span></li>
           <li><span aria-hidden="true">2</span><span data-i18n="留水">留水</span></li>
@@ -91,8 +89,10 @@
           <p id="mission-description" class="muted"></p>
           <p id="mission-brief" class="mission-brief" hidden></p>
         </div>
+        <p id="room-intro" class="muted"></p>
+        <p id="world-rule" class="world-rule" hidden data-i18n="每次重置，可以保留一条已经成立的事实。其余状态回到本关起点。">每次重置，可以保留一条已经成立的事实。其余状态回到本关起点。</p>
+        <p id="carry-explanation" class="carry-explanation" hidden></p>
         <ul id="goal-conditions" class="goal-conditions" aria-label="出口条件" data-i18n-aria="出口条件" hidden></ul>
-        <button id="mission-action" class="primary" type="button" hidden></button>
         <div class="mission-meters" aria-label="房间状态" data-i18n-aria="房间状态">
           <div id="water-meter" class="meter water" role="meter" aria-label="水箱储量" data-i18n-aria="水箱储量" aria-valuemin="0" aria-valuemax="3" aria-valuenow="0">
             <div class="meter-heading"><span data-i18n="水箱储量">水箱储量</span><strong>0 / 3</strong></div>
@@ -110,6 +110,8 @@
           <ul id="reset-result-states" class="reset-states" aria-label="最近一次重置前后状态" data-i18n-aria="最近一次重置前后状态"></ul>
           <p id="reset-result-message" class="reset-result-message" role="status"></p>
         </details>
+        </div>
+        <button id="mission-action" class="primary" type="button" hidden></button>
         <div class="memory-launcher"><button id="open-memory" type="button" class="primary" data-i18n="保留一句话">保留一句话</button><p id="memory-launch-note" class="muted" data-i18n="只保留当前真实的一项，其余恢复起点。">只保留当前真实的一项，其余恢复起点。</p></div>
       </section>
 
@@ -117,6 +119,7 @@
         <div class="panel-heading">
           <h2 id="board-title"></h2>
           <div class="board-info">
+            <span id="resource-summary" class="resource-summary" aria-label="资源状态" data-i18n-aria="资源状态"></span>
             <span id="turn" class="round-count" data-i18n="回合 00">回合 00</span>
             <span id="exit-status" class="exit-status" data-i18n="出口锁定">出口锁定</span>
           </div>
@@ -130,7 +133,7 @@
           <span id="player-marker" class="player-marker" aria-hidden="true"><span class="map-caption" data-i18n="你">你</span></span>
         </div>
         </div>
-        <div id="device-catalog" class="device-catalog" role="group" aria-label="完整设备目录" data-i18n-aria="完整设备目录"></div>
+        <details id="catalogue-panel" class="catalogue-panel" open><summary data-i18n="完整设备目录">完整设备目录</summary><div id="device-catalog" class="device-catalog" role="group" aria-label="完整设备目录" data-i18n-aria="完整设备目录"></div></details>
         <div class="board-controls">
           <button id="stop-walk" class="quiet" type="button" data-i18n="停止行走" hidden>停止行走</button>
           <button id="wait-turn" class="quiet" type="button" data-i18n="等待一回合">等待一回合</button>
@@ -146,28 +149,28 @@
           </div>
         </div>
         </div>
-        <p id="hint-text" class="hint-text" role="status" hidden></p>
         <div class="board-footer">
-          <p id="game-note" class="game-note" role="status"></p>
           <div class="board-options">
             <button id="greenhouse-replay" class="text-button" type="button" hidden data-i18n="回温室换一句">回温室换一句</button>
             <button id="restart-room" class="text-button" type="button" data-i18n="重开本关">重开本关</button>
           </div>
         </div>
-        <p id="narration-caption" class="narration-caption" role="status" hidden></p>
         <p id="branch-return-hint" class="branch-return-hint" hidden data-i18n="想比较另一种选择？点「回温室换一句」，回到同一个出口重新选择。">想比较另一种选择？点「回温室换一句」，回到同一个出口重新选择。</p>
       </section>
-        <section id="inspector" class="panel inspector" aria-labelledby="inspection-name">
-          <div class="inspection-copy" aria-live="polite">
+        <section id="inspector" class="panel inspector" aria-labelledby="inspection-name" data-open="false">
             <div class="inspection-heading">
-              <h3 id="inspection-name" data-i18n="设备详情">设备详情</h3>
+              <h3 id="inspection-name" tabindex="-1" data-i18n="设备详情">设备详情</h3>
               <span id="inspection-status" class="inspection-status" hidden></span>
+              <button id="inspection-close" class="quiet" type="button" data-i18n="收起详情">收起详情</button>
             </div>
+          <button id="inspection-action" class="quiet" type="button" hidden></button>
+          <div class="inspector-body" tabindex="0" aria-label="设备说明与规则" data-i18n-aria="设备说明与规则">
+          <div class="inspection-copy" aria-live="polite">
             <p id="inspection-description" class="muted" data-i18n="选择地图上的设备，查看它的用途和操作条件。">选择地图上的设备，查看它的用途和操作条件。</p>
           </div>
-          <button id="inspection-action" class="quiet" type="button" hidden></button>
           <p id="operation-forecast" class="operation-forecast" hidden></p>
           <details id="device-rules" hidden><summary id="device-rules-title" data-i18n="真实规则">真实规则</summary><div id="rule-branches"></div></details>
+          </div>
         </section>
 
       <aside class="sidebar" aria-label="存档和说明" data-i18n-aria="存档和说明">
@@ -208,7 +211,7 @@
         </details>
         </dialog>
 
-        <details class="panel help-panel">
+        <details class="panel help-panel" name="game-support">
           <summary data-i18n="玩法说明">玩法说明</summary>
           <ul>
             <li data-i18n="靠近设备后可以操作。点设备查看，点地砖会沿可走的路线移动。移动一格或操作一次各消耗一回合。">靠近设备后可以操作。点设备查看，点地砖会沿可走的路线移动。移动一格或操作一次各消耗一回合。</li>
@@ -218,12 +221,21 @@
           </ul>
         </details>
 
-        <details id="trace" class="panel trace-panel" hidden>
+        <details id="trace" class="panel trace-panel" name="game-support" hidden>
           <summary data-i18n="关卡生成记录">关卡生成记录</summary>
           <div id="trace-content" class="trace-content"></div>
         </details>
       </aside>
     </div>
+    <section id="play-feedback" class="play-feedback" aria-label="操作反馈与提示" data-i18n-aria="操作反馈与提示">
+      <strong class="feedback-label" data-i18n="操作反馈与提示">操作反馈与提示</strong>
+      <div id="feedback-content" class="feedback-content" tabindex="0" aria-label="当前反馈" data-i18n-aria="当前反馈">
+        <p id="feedback-empty" class="muted" data-i18n="操作结果和提示会显示在这里。">操作结果和提示会显示在这里。</p>
+        <p id="game-note" class="game-note" role="status"></p>
+        <p id="hint-text" class="hint-text" role="status" hidden></p>
+        <p id="narration-caption" class="narration-caption" role="status" hidden></p>
+      </div>
+    </section>
     <footer class="license-footer">© 2026 Dong · <span data-i18n="限非商业使用">限非商业使用</span> ·
       <a href="/LICENSE" data-i18n="许可条款">许可条款</a>
     </footer>

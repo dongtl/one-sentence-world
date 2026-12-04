@@ -4,9 +4,9 @@ English · [简体中文](README.zh-CN.md)
 
 A browser puzzle game where one true sentence survives a reset. Carry a fact into the next room and let AI agents turn it into a new puzzle, with device drawings and a verified solution.
 
-![Generated memory-reset puzzle, with a readable numbered map and visible challenge](docs/images/ui-v012-generated-en.png)
+![Viewport-sized game with selected-device action and a persistent feedback strip](docs/images/ui-v013-graphite-en.png)
 
-*Actual v0.12.0 offline-generated puzzle, Graphite theme. The room requires keeping a different resource and resetting; the source is shown in the game.*
+*Actual v0.13.0 offline-generated crossing room after opening the canal. Graphite theme; source, selected action and current feedback are visible.*
 
 **Explore → keep one true fact → reset → enter a puzzle shaped by that fact.**
 
@@ -14,15 +14,17 @@ A browser puzzle game where one true sentence survives a reset. Carry a fact int
 
 Choose **Forest**, **Graphite**, or **Warm paper** in the header. The page, terrain, built-in devices and generated device recipes change together; the geometry, rules, inherited fact and gameplay save stay the same. Graphite is the neutral default. The preference is saved independently and can be changed during a run. Sound settings are in the header **Sound** menu, with independent music/effects/local voice/mute.
 
-The desktop map targets at least **44px per tile**, with numbered badges linked to a complete-name device catalogue. Phones retain a24px tile minimum and44px catalogue targets, placing walking controls before the list. The objective displays the actual challenge without opening a spoiler log. **Keep one sentence** is next to the objective; click it or press R for an explicit reset preview. Common desktop sizes including1366×768 and1528×732 are tested. Dense/tall maps, long generated text and constrained viewports can scroll rather than shrinking the game below its readable minimum.
+The play surface follows the browser's **current usable viewport**, including resizing, fullscreen changes and the effective CSS dimensions after browser zoom. Desktop panels keep selected actions, current water/power and feedback visible. Long briefing, description and rule text scrolls inside its panel. Selecting a device keeps the page in place. Compact desktops put the catalogue in the control row; wide layouts show it beside the map.
+
+Narrow windows (width≤800px) and very short windows (usable height≤540px) use a stacked page and a closable edge panel for selected devices. Feedback stays at the visible viewport edge. **Esc** or **Close details** returns focus to the device. Audio and memory controls take precedence. The map preserves its grid ratio, may shrink to24px tiles, and keeps the player in view by local scrolling when a dense map cannot fit. Complete-name catalogue targets remain at least44px. No per-computer resolution setting is needed; unusually long text or constrained map content still requires internal/page scrolling, while current actions and feedback stay anchored.
 
 | Forest | Graphite | Warm paper |
 | --- | --- | --- |
-| ![Forest theme](docs/images/ui-v012-forest-en.png) | ![Graphite theme](docs/images/ui-v012-graphite-en.png) | ![Warm paper theme](docs/images/ui-v012-paper-en.png) |
+| ![Forest theme](docs/images/ui-v013-forest-en.png) | ![Graphite theme](docs/images/ui-v013-graphite-en.png) | ![Warm paper theme](docs/images/ui-v013-paper-en.png) |
 
 Swarm collaboration is a backend development reference. The separate construction experiment has been removed from normal game navigation and this play guide. Its code remains available in [developer experiment notes](docs/experiments/swarm-rebuilding.md); it is not another player mode to learn. Integrating its orchestration into the original generation pipeline is separate future work.
 
-[Gameplay and model evaluation evidence](docs/releases/0.12.0.md) · [Native pen.dev design](design/gameplay-v012.pen)
+[Viewport verification](docs/releases/0.13.0.md) · [Gameplay and model evaluation](docs/releases/0.12.0.md) · [Native pen.dev design](design/gameplay-v013.pen)
 
 ## Direct the AI, then test its world
 
