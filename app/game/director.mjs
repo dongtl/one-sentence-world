@@ -39,9 +39,23 @@ export function resourceRoute(remembered,history){
   }
   return pair[index];
 }
+// A seed chooses the first use of a flower. Only a verified use consumes
+// that choice. Neither last round's reserves nor free text enter the draw.
+export function bloomRoute(remembered,history,seed){
+  const {definition,value,subject}=remembered??{};
+  if(definition?.type!=='boolean'||definition.property!=='bloom'||value!==1||!subject)return;
+  const rows=readPuzzleHistory(history);
+  if(!rows.at(-1)?.tradeChoice)return;
+  const order=seed%2?['reset','timed']:['timed','reset'];
+  const profiles={timed:'resource+routing+timed',reset:'ordering+reset+resource+routing'};
+  return order.find(route=>!rows.some(h=>h.bloomRoute===route)&&!crowdedProfile(rows,profiles[route]));
+}
 export function directorTarget(context){
   const target=puzzleTarget(context),{mode}=normalizeDirector(context.director);
   if(mode==='auto'){
+    const flower=bloomRoute(context.remembered,context.history,context.seed);
+    if(flower)return {...target,factRoute:flower,usesBloom:true,tags:[flower,'resource'],
+      ...(flower==='timed'?{requiresTimeWindow:true}:{})};
     const factRoute=resourceRoute(context.remembered,context.history);
     if(!factRoute)return target;
     const recent=readPuzzleHistory(context.history).slice(-5);

@@ -184,11 +184,47 @@ function renderTrades(run,rules,en){
   group('power',names[1],ends.power);
 }
 
+// The built-in beds and vault bind their own display fields. A model
+// may design different machines, so keep its own readout and brief.
+function renderBloom({room,current,verification,startFact},en){
+  const bar=element('bloom-guide'),route=verification?.quality?.bloomRoute;
+  bar.hidden=true;
+  bar.replaceChildren();
+  if(!route||verification.source!=='offline')return;
+  const stations=room.objects.filter(o=>o.actions.length);
+  if(stations.length!==5||stations[0].id!==startFact?.definition?.objectId)return;
+  const [flower,first,second,third,last]=stations.map(o=>current.values[o.stateField]);
+  const ready=testConditions(room.exit.when,current.values);
+  function show(label,done=false){
+    const item=node('span',(done?'✓ ':bar.children.length?'○ ':'')+label,'trade-pair');
+    if(!bar.children.length)item.dataset.pair='now';
+    item.dataset.matched=String(done);
+    bar.append(item);
+  }
+  if(route==='timed'){
+    const turns=current.values[room.timers[0]];
+    if(first&&second)show(ready?(en?'Sealed':'已封蜜'):(en?'Ready to seal':'可以封蜜'),ready);
+    else if(!flower)show(en?'Restart to recover the flower':'重开本关找回花');
+    else show(turns?(en?'Pollen · '+turns+' turns':'花粉 · 剩 '+turns+' 回合'):(en?'Gather pollen':'采粉'));
+    show(en?'Dew':'露花',first);show(en?'Sun':'日花',second);
+  }else{
+    // The vault is a new binary fact. Passing through winter clears the
+    // original bloom and leaves the vault as the only surviving state.
+    const spring=first&&!flower;
+    show(spring?(en?'Spring':'已开春'):!flower?(en?'Seeds lost · Restart':'种子丢失 · 重开本关'):
+      first?(en?'Winter · Keep one fact':'越冬 · 保留一句话'):(en?'Autumn · Collect seeds':'秋收 · 结籽装匣'),spring);
+    show(spring?(en?'Soaked':'浸种'):(en?'Harvest':'结籽'),spring?third:current.values.water===0&&flower);
+    show(spring?(en?'Seedlings':'育苗'):(en?'Stored':'装匣'),spring?last:first);
+  }
+  bar.hidden=false;
+}
+
 export function renderAssistance({run,locale,selected,busy,rules}){
   const {room,current}=run,en=locale==='en',readout=roomReadout(room,current,locale);
   renderCounter(room,readout,rules,en);
   renderLoom(room,current,rules,en);
   renderTrades(run,rules,en);
+  renderBloom(run,en);
   const live=element('live-state');live.hidden=room.technique==='greenhouse';
   element('room-status').hidden=live.hidden;
   live.replaceChildren(...readout.filter(r=>!['water','power'].includes(r.field)).map(r=>{

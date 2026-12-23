@@ -18,7 +18,7 @@ import {renderAssistance,renderOperationNote,turnCost} from './assistance-ui.mjs
 import {deviceRules} from '../game/assistance.mjs';
 import {deviceRoutes,planWalk} from '../game/navigation.mjs';
 import {hintInWorker} from './hints.mjs';
-import {normalizeDirector,directorLabel,resourceRoute} from '../game/director.mjs';
+import {normalizeDirector,directorLabel,resourceRoute,bloomRoute} from '../game/director.mjs';
 import {rememberCommand,undoCommand} from './undo.mjs';
 import {createThemeController} from './themes.mjs';
 import {attachViewportLayout,keepMarkerInView} from './viewport.mjs';
@@ -60,8 +60,8 @@ const arrows = {
 };
 
 const example = new URLSearchParams(location.search).get('demo');
-const demo = ['depot','balance','echo','loom','tide','garden'].includes(example)
-  ? (await import('./offline-demo.mjs'))[example+'Run']() : null;
+const demo = ['depot','balance','echo','loom','tide','garden','pollen','winter'].includes(example)
+  ? await (await import('./offline-demo.mjs'))[example+'Run']() : null;
 if (demo) {
   const back = document.createElement('a');
   back.id = 'return-to-game';
@@ -722,6 +722,13 @@ function challengePreview(fact,mode='auto') {
       {label:interactions+(interactions===1?' operation':' operations'),description:'One finish · '+water+' water · '+power+' charge'}:
       {label:interactions+' 次操作',description:'一种结局 · 水 '+water+' · 电 '+power};
   }
+  const flower=mode==='auto'&&bloomRoute(fact,run.puzzleHistory,run.seed);
+  if(flower){
+    const timed=flower==='timed',en=language==='en';
+    return {flower:true,label:en?(timed?'Pollination':'Overwintering'):(timed?'限时授粉':'霜夜留种'),
+      description:timed?(en?'Gather pollen from this flower and deliver it before it fades.':'从这株花采粉，在花粉过期前完成授粉。'):
+        (en?'Harvest seeds from this flower. Keep one fact through winter.':'让这株花结出种子，靠一句话越冬。')};
+  }
   const route=mode==='auto'?resourceRoute(fact,run.puzzleHistory):mode;
   if (!route) return null;
   const consequences={
@@ -778,7 +785,7 @@ function renderMemoryChoices() {
     title.textContent = factSentence(fact,language,run.room);
     const detail = document.createElement('span');
     const branch=challengePreview(fact,element('director-mode').value);
-    if (branch && fact.definition.type==='resource') {
+    if (branch && (fact.definition.type==='resource'||branch.flower)) {
       const label=document.createElement('span');
       label.className='challenge-name';
       if(choices){
@@ -1016,17 +1023,25 @@ function revealPreview(record) {
   setText(element('preview-confirm'), won ? '确认并进入下一关' :
     '重置并保留这一句');
   const trade=run.verification?.factRoute==='exchange';
-  const blocked=!won&&!branch&&(trade||currentResetChoices()!==null)&&
+  const flower=run.verification?.quality?.bloomRoute;
+  const blocked=!won&&!branch&&(flower||trade||currentResetChoices()!==null)&&
     findPlayableSolution(run.room,fact,{maxStates:2400}).status==='unsolved';
   element('preview-consequence').classList.toggle('unwinnable',blocked);
   if(blocked){
-    const advice=trade
+    const advice=flower
+      ? ['返回继续操作，或重开本关找回带来的花。','Go back to continue, or restart the room to recover the flower.']
+      : trade
       ? ['返回继续兑换，或重开本关恢复起点。','Go back to keep trading, or restart this room to recover.']
       : ['可以返回改选水量或电量。','Go back and keep water or charge instead.'];
     element('preview-consequence').textContent=language==='en'
       ?'This fact is true, but you cannot win after this reset. '+advice[1]
       :'这句话是真的，但这样重置后无法通关。'+advice[0];
     element('preview-confirm').textContent=language==='en'?'Reset anyway':'仍然重置';
+  }else if(!won&&flower==='reset'&&run.verification.source==='offline'&&fact.value===1&&
+      fact.definition.id===run.verification.factProof?.next?.definitionId){
+    element('preview-consequence').textContent=language==='en'
+      ?'The seeds survive winter. In spring the tank will be full, and the original flower will lose its bloom.'
+      :'种子留在匣里。开春后水箱会满，原来的花会回到未开花的状态。';
   }else if(branch)element('preview-consequence').textContent=won?branch.description:branch.label+' · '+branch.description;
   else setText(element('preview-consequence'), won ? '新的房间会从这句记录的状态开始。' :
     resetConsequence(run.room, run.current, fact));

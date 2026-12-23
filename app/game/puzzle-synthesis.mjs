@@ -8,6 +8,7 @@ import {semanticRecipe} from './semantic-art.mjs';
 import {synthesizeResetPuzzle} from './puzzle-reset.mjs';
 import {tideLockPuzzle} from './puzzle-tide.mjs';
 import {gardenPuzzle} from './puzzle-garden.mjs';
+import {bloomPuzzle} from './puzzle-bloom.mjs';
 import {synthesizeCrossingPuzzle} from './puzzle-crossing.mjs';
 import {floorPlan} from './puzzle-layout.mjs';
 import {pressPuzzle} from './puzzle-press.mjs';
@@ -34,6 +35,7 @@ function alternateFamily(context){
 // to return to a switch. Charge leaves us free to vary the reset itself.
 export function synthesizeAlternative(context,visits,variant){
   const {target,history=[],remembered}=context;
+  if(target.usesBloom)return bloomPuzzle(context);
   if(target.factRoute==='exchange')return placePuzzle(gardenPuzzle(context),context);
   // The beacon offers a real deadline without a second large timed search.
   // Sending adds one charge, so its last-beat full battery needs at least two.
@@ -87,6 +89,7 @@ function placeLoom(context,beats){
   return loom;
 }
 export function synthesizePuzzle(context){
+  if(context.target?.usesBloom)return bloomPuzzle(context);
   if(context.target?.factRoute==='exchange')return placePuzzle(gardenPuzzle(context),context);
   if(context.target?.preferResetFork&&!context.attempt)return placePuzzle(tideLockPuzzle(context),context);
   const program=buildProgram(context);
@@ -99,7 +102,21 @@ export function synthesizePuzzle(context){
   if(attempt>=4&&attempt<8&&['routing','timed'].includes(context.target?.factRoute)&&
     (!recentAlternatives(history)||attempt>=6))
     return alternateFamily(context);
-  if(program.devices[0].key==='mirror_route')return chargeAlternative(context,program,variety);
+  if(program.devices[0].key==='mirror_route'){
+    // The garden and its follow-up still make routing look scarce. Share
+    // the first automatic proposal across distinct return trips. All must
+    // pass the original target, and the ordinary retry pool stays intact.
+    const bloom=history.at(-1)?.bloomRoute;
+    if(!attempt&&bloom&&context.director?.mode==='auto'&&!context.target.factRoute&&
+        context.remembered.definition.type==='boolean'){
+      const choice=(context.seed+context.index)%4;
+      const proposal=choice===0?placePuzzle(pressPuzzle(context),context):
+        choice===1?placePuzzle(balancePuzzle(context),context):
+        choice===2?(bloom==='timed'?placePuzzle(pressPuzzle(context),context):placeEcho(context)):null;
+      if(proposal&&!history.some(h=>h.title===proposal.title.en))return proposal;
+    }
+    return chargeAlternative(context,program,variety);
+  }
   if(program.devices[0].key==='collector'&&attempt<8&&variety.lastProductionChain){
     // The usual reset/crossing substitutions also describe the water choice.
     // For charge, try a prism instead. Its return trip can carry a real clock.

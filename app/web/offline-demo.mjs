@@ -3,7 +3,8 @@
 import {greenhouse} from '../game/rooms.mjs';
 import {findPlayableSolution,makeState,replay} from '../game/engine.mjs';
 import {captureFact,factSentence} from '../game/facts.mjs';
-import {checkDraft} from '../game/harness.mjs';
+import {checkDraft,generateRoom} from '../game/harness.mjs';
+import {advanceRun} from './progression.mjs';
 import {pressPuzzle} from '../game/puzzle-press.mjs';
 import {balancePuzzle} from '../game/puzzle-balance.mjs';
 import {loomPuzzle} from '../game/puzzle-loom.mjs';
@@ -23,12 +24,23 @@ export const echoRun=()=>demoRun(placeEcho,'echo-demo-v1',4);
 export const loomRun=()=>demoRun(placed(loomPuzzle),'loom-demo-v1',5,'resource_power');
 export const tideRun=()=>demoRun(placed(tideLockPuzzle),'tide-demo-v1',4,'resource_water',
   {tags:['reset','resource'],minDecisions:2});
-export const gardenRun=()=>demoRun(placed(gardenPuzzle),'garden-demo-v1',4,'resource_water',
-  {factRoute:'exchange',tags:['exchange','resource'],minDecisions:2});
-function demoRun(build,promptVersion,minInteractions,carry='greenhouse_bloom',challenge){
+export const gardenRun=seed=>demoRun(placed(gardenPuzzle),'garden-demo-v1',4,'resource_water',
+  {factRoute:'exchange',tags:['exchange','resource'],minDecisions:2},seed);
+export const pollenRun=()=>flowerRun(20261204);
+export const winterRun=()=>flowerRun(29011);
+async function flowerRun(seed){
+  const run=gardenRun(seed),{room,startFact,verification}=run;
+  run.current=replay(room,findPlayableSolution(room,startFact).actions,startFact).state;
+  const remembered=captureFact(room,run.current,verification.factProof.next.definitionId);
+  const {nextRun}=await advanceRun(run,{protocolVersion:2,qualityVersion:1,index:run.index+1,seed,
+    remembered,phrase:factSentence(remembered),director:{version:1,mode:'auto'},generationMode:'offline'},
+    {generateOffline:body=>generateRoom(body)});
+  return nextRun;
+}
+function demoRun(build,promptVersion,minInteractions,carry='greenhouse_bloom',challenge,seed=20261204){
   const won=replay(greenhouse,findPlayableSolution(greenhouse).actions).state;
   const remembered=captureFact(greenhouse,won,carry);
-  const index=1,seed=20261204,context={index,seed,remembered};
+  const index=1,context={index,seed,remembered};
   const plan=compilePuzzle(build(context),context);
   const assets=proceduralDrawings(plan.briefs,context);
   const checked=checkDraft({...plan.room,assets},remembered,[],{protocolVersion:2,

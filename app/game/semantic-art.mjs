@@ -5,12 +5,23 @@ export function semanticRecipe(id,brief,{index,seed,attempt=0}){
   const text=(id+' '+brief.description).toLowerCase();let hash=(seed^Math.imul(index,2654435761)^Math.imul(attempt+1,2246822519))>>>0;
   for(const char of text)hash=Math.imul(hash^char.charCodeAt(0),16777619)>>>0;
   const family=brief.role==='other'&&text.includes('开花植物')?'flower':
+    brief.role==='other'&&text.includes('蜂蜜罐')?'honey':
+    brief.role==='other'&&text.includes('种子匣')?'seeds':
     /prism|mirror|棱镜|折光|镜/.test(text)?'prism':/coil|energy|storage|线圈|储能|蓄能/.test(text)?'coil':
     /gate|seal|bridge|闸|封印|桥/.test(text)||brief.role==='bridge'?'gate':/chamber|cool|冷却|腔/.test(text)?'chamber':
     /valve|regulat|阀|稳压/.test(text)?'valve':/water|tank|reservoir|水|冷凝/.test(text)?'reservoir':'console';
   function parts(active){const body=active?'lime':'steel',light=active?'ivory':hash%2?'amber':'water';let out;
     if(family==='prism')out=[['rect',24,6,12,6,body],['rect',18,12,24,8,body],['rect',12,20,36,12,body],['rect',18,32,24,8,body],['rect',24,40,12,8,body],['rect',26,18,8,16,light],...(active?[['rect',4,28,52,4,'ivory']]:[])];
-    else if(family==='flower'){
+    else if(family==='honey'){
+      const level=active?20+(hash%5):44;
+      out=[['ellipse',9,12,42,39,body],['rect',15,10,30,12,body],['ellipse',13,16,34,31,'shadow'],
+        ['rect',16,level,28,47-level,'amber'],['ellipse',16,level-3,28,7,'amber'],
+        ['rect',14,7,32,6,active?'clay':'steel'],['rect',20,19,4,12,'ivory']];
+    }else if(family==='seeds'){
+      out=[['rect',6,20,48,28,'clay'],['rect',10,24,40,20,'shadow'],
+        ['rect',6,active?14:5,48,9,body],['rect',25,active?17:8,10,8,'amber']];
+      if(active)for(let i=0;i<3;i++)out.push(['ellipse',13+12*i,27+((hash>>>(i*3))%5),9,12,i===1?'lime':'amber']);
+    }else if(family==='flower'){
       const size=12+hash%4;
       out=[['rect',27,18,5,27,'lime'],['ellipse',12,28,17,10,'lime'],['ellipse',30,32,16,9,'lime'],['rect',16,41,27,12,'clay']];
       if(active)out.push(['ellipse',22,2,size,18,'water'],['ellipse',22,15,size,17,'water'],

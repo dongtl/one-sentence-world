@@ -87,9 +87,19 @@ export function compilePuzzle(input,{index,seed,remembered,library={}}) {
     deviceIds.set(device.key,allocate('o_'+namespace+'_'+deviceIds.size.toString(36)));
   }
   const outgoing=input.outgoing;
+  // The first device can supply actions for the carried object. It has
+  // no new identity, slot, state binding, name or drawing of its own.
+  const active=input.devices[0].kind==='memory';
+  if(active){
+    const first=input.devices[0];
+    requireValue(fact.subject&&first.at==null&&first.stateField==null&&first.label==null&&
+      outgoing?.device!==first.key,'memory 只能操作继承对象，不得指定位置、名称、状态绑定或作为新装置');
+    deviceIds.set(first.key,inherited.objectId);
+  }
+  requireValue(input.devices.slice(1).every(d=>d.kind!=='memory'),'memory 只能是第一台装置');
   requireValue(record(outgoing)&&deviceIds.has(outgoing.device)&&validId(outgoing.property)&&
     Object.hasOwn(input.fields,outgoing.field)&&input.fields[outgoing.field].max===1,'出关事实必须绑定新的二值装置字段');
-  const sites=plan?assignSites(plan,input.devices,outgoing.device):SLOTS;
+  const sites=plan?assignSites(plan,input.devices.slice(Number(active)),outgoing.device):SLOTS;
   const issues=[];
   for(const device of input.devices)if(Array.isArray(device.actions))for(const [i,action] of device.actions.entries()){
     if(record(action)&&Object.keys(action.set??{}).length===0&&Object.values(action.add??{}).every(value=>value===0))
@@ -111,7 +121,9 @@ export function compilePuzzle(input,{index,seed,remembered,library={}}) {
   // A flower keeps its recipe when carried into the next room. Do not
   // reuse a control drawing for it or reuse its drawing on a later switch.
   const bloom=outgoingDevice.kind==='plant'&&outgoing.property==='bloom';
-  const reuse=!bloom&&index%3!==1?Object.entries(effectiveLibrary).reverse().find(([kind,recipe])=>kind!==fact.subject?.kind&&recipe.role==='control'):null;
+  const art=bloom?'开花植物。':active&&outgoing.property==='honey'?'蜂蜜罐。':
+    active&&outgoing.property==='seeds'?'种子匣。':'';
+  const reuse=!art&&index%3!==1?Object.entries(effectiveLibrary).reverse().find(([kind,recipe])=>kind!==fact.subject?.kind&&recipe.role==='control'):null;
   const customKind=reuse?.[0]??allocate('a_'+namespace);
   const briefs={};
   const objects=[];
@@ -120,23 +132,27 @@ export function compilePuzzle(input,{index,seed,remembered,library={}}) {
     ['电池','Battery','查看当前电量。','Inspect the current battery charge.','battery',[2,5]]]){
     en[label]=english;en[hint]=hintEn;objects.push({id:allocate(kind+'_'+namespace),kind,label,hint,at,actions:[]});
   }
-  if(fact.subject){
+  if(fact.subject&&!active){
     const hint='这件对象保留了上一关的状态。';en[hint]='This object keeps the state carried from the last room.';
     objects.push({id:inherited.objectId,kind:fact.subject.kind,label:fact.subject.label,hint,at:[1,1],actions:[],stateField:inherited.field,
       ...(fact.subject.recipe?{visualWhen:[[inherited.field,'=',1]]}:{})});
   }
   for(const [position,device] of input.devices.entries()){
-    requireValue(OBJECT_KINDS.includes(device.kind),'程序装置需要内置功能种类');
+    const carried=device.kind==='memory';
+    requireValue(carried||OBJECT_KINDS.includes(device.kind),'程序装置需要内置功能种类');
     requireValue(Array.isArray(device.actions)&&device.actions.length>=1&&device.actions.length<=4,'程序装置需要一至四个动作');
-    const label=pair(device.label,28,100),hint=pair(device.hint,120,300);
-    const object={id:deviceIds.get(device.key),kind:device.key===outgoing.device?customKind:device.kind,
-      label,hint,at:device.at??sites[position],actions:device.actions.map(action=>{
+    const label=carried?fact.subject.label:pair(device.label,28,100),hint=pair(device.hint,120,300);
+    const object={id:deviceIds.get(device.key),kind:carried?fact.subject.kind:device.key===outgoing.device?customKind:device.kind,
+      label,hint,at:carried?[1,1]:device.at??sites[position-Number(active)],actions:device.actions.map(action=>{
         requireValue(record(action)&&Object.keys(action).every(key=>['when','set','add','text'].includes(key)),'程序动作包含不支持的字段');
         return {when:conditions(action.when),set:effects(action.set),add:effects(action.add),text:pair(action.text,90,240)};
       })};
-    if(device.stateField!=null)object.stateField=resolve(device.stateField);
+    if(carried){
+      object.stateField=inherited.field;
+      if(fact.subject.recipe)object.visualWhen=[[inherited.field,'=',1]];
+    }else if(device.stateField!=null)object.stateField=resolve(device.stateField);
     if(device.key===outgoing.device){object.stateField=outgoingField;object.visualWhen=[[outgoingField,'=',1]];
-      if(!reuse)briefs[customKind]={role:bloom?'other':'control',description:((bloom?'开花植物。':'')+label+'。'+hint).slice(0,180)};
+      if(!reuse)briefs[customKind]={role:art?'other':'control',description:(art+label+'。'+hint).slice(0,180)};
     }
     objects.push(object);
   }

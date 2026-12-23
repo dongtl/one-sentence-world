@@ -10,6 +10,7 @@ const FAMILIES=['sequence','routing','reset','crossing'];
 const familyFor=tags=>tags.includes('reset')?'reset':tags.includes('spatial')?'crossing':tags.includes('routing')?'routing':'sequence';
 export const historyFamily=item=>item?.family??familyFor((item?.profile??'').split('+'));
 export const crowdedProfile=(rows,profile)=>rows.length>=8&&rows.slice(-10).filter(row=>row.profile===profile).length>=6;
+const bloomEntry=bloomRoute=>['timed','reset'].includes(bloomRoute)?{bloomRoute}:{};
 // Older saves have the English title, but no evidence about the devices used.
 const productionTitles=new Set(['Cooling chamber','Pressure regulator','Storage plate'].map(name=>name+' control room'));
 const chainEntry=value=>typeof value==='boolean'?{productionChain:value}:{};
@@ -78,7 +79,7 @@ export function readPuzzleHistory(input) {
     Number.isInteger(item.interactions)&&item.interactions>=0&&item.interactions<=200&&
     Number.isInteger(item.decisions)&&item.decisions>=0&&item.decisions<=10000&&
     Number.isInteger(item.tier)&&item.tier>=1&&item.tier<=4&&typeof item.title==='string'&&item.title.length<=100)
-    .map(({v,mechanics,strategy,profile,interactions,decisions,tier,title,family,pattern,productionChain,tradeChoice})=>({v,mechanics,strategy,profile,interactions,decisions,tier,title,...patternEntry(pattern),...chainEntry(productionChain),
+    .map(({v,mechanics,strategy,profile,interactions,decisions,tier,title,family,pattern,productionChain,tradeChoice,bloomRoute})=>({v,mechanics,strategy,profile,interactions,decisions,tier,title,...patternEntry(pattern),...chainEntry(productionChain),...bloomEntry(bloomRoute),
       ...(tradeChoice===true?{tradeChoice:true}:{}),
       ...(FAMILIES.includes(family)?{family}:{} )}));
 }
@@ -99,6 +100,7 @@ export function puzzleTarget({index=1,seed=0,history=[]}={}) {
 export function puzzleHistoryEntry(proof,brief={}) {
   return {v:1,mechanics:proof.mechanics,strategy:proof.strategy,profile:proof.tags.join('+'),...patternEntry(proof.pattern),...chainEntry(proof.productionChain),
     ...(proof.tradeFinishes?{tradeChoice:true}:{}),
+    ...bloomEntry(proof.bloomRoute),
     interactions:Math.min(200,proof.interactions),decisions:Math.min(10000,proof.decisions),tier:proof.tier??1,
     title:String(brief.title?.en??brief.title??brief.goal?.en??'Puzzle').slice(0,100),family:proof.family??familyFor(proof.tags)};
 }
@@ -249,7 +251,43 @@ function verifyTrades(room,graph){
   return ends.water&&ends.power?ends:null;
 }
 
-export function analyzePuzzle(room,fact,solution,{maxStates=16000,checkTrades=false}={}) {
+// Explore the entire winning graph with one class of edges removed. A
+// single shortest replay would miss a longer win using a different device.
+function needsEdge(graph,required){
+  const reachable=new Set([0]);
+  for(const index of reachable){
+    const node=graph.nodes[index];
+    if(node.state.won)return false;
+    for(const e of node.edges)if(Number.isFinite(graph.distance[e.to])&&!required(e))reachable.add(e.to);
+  }
+  return true;
+}
+
+function verifiedBloom(room,fact,graph,route,windows){
+  const flower=room.objects.find(o=>o.id===fact.definition.objectId);
+  if(!flower?.actions.length||!needsEdge(graph,e=>{
+    if(e.action.type!=='interact'||e.action.id!==flower.id)return false;
+    const from=graph.nodes[e.from].state.values,to=graph.nodes[e.to].state.values;
+    if(from[fact.definition.field]!==1)return false;
+    return route==='timed'?windows.some(id=>from[id]===0&&to[id]>0):
+      Object.keys(room.fields).some(id=>from[id]!==to[id]&&!room.timers.includes(id));
+  }))return false;
+  if(route==='timed'){
+    // A missed deadline must allow another try without a memory reset.
+    if(!Number.isFinite(graph.distanceWithoutReset[0]))return false;
+    for(const [index,node] of graph.nodes.entries()){
+      if(!Number.isFinite(graph.distanceWithoutReset[index]))continue;
+      if(node.edges.some(e=>['wait','move'].includes(e.action.type)&&
+        !Number.isFinite(graph.distanceWithoutReset[e.to])))return false;
+    }
+    return true;
+  }
+  const seed=room.memoryFacts.find(f=>f.type==='boolean'&&f.id!==fact.definition.id);
+  return seed&&needsEdge(graph,e=>e.action.type==='restore'&&e.action.fact.definition?.id===seed.id&&
+    e.action.fact.value!==room.fields[seed.field].start);
+}
+
+export function analyzePuzzle(room,fact,solution,{maxStates=16000,checkTrades=false,bloomRoute}={}) {
   if(!Number.isInteger(maxStates)||maxStates<1||maxStates>16000)fail('玩法分析预算无效');
   let terrainUsed=false;
   const witness=replay(room,solution,fact,result=>{if(room.grid[result.state.y][result.state.x]==='~')terrainUsed=true;});
@@ -383,7 +421,8 @@ export function analyzePuzzle(room,fact,solution,{maxStates=16000,checkTrades=fa
   const usedTimers=room.timers.filter(id=>everPositive.has(id)&&
     windows(id).some(([low,high])=>low>0||high<room.fields[id].max));
   if(usedTimers.length)tags.push('timed');
-  const raceWindows=usedTimers.filter(id=>windows(id).some(([low])=>low>0)).length;
+  const positiveTimers=usedTimers.filter(id=>windows(id).some(([low])=>low>0));
+  const raceWindows=positiveTimers.length;
   tags.sort();
   const interactions=selectedOperations.length,tier=Math.min(4,1+Number(interactions>=4)+Number(decisions.length>=2)+Number(usedTimers.length>0));
   // The exhaustive graph already proves reachability with reset edges removed.
@@ -399,6 +438,7 @@ export function analyzePuzzle(room,fact,solution,{maxStates=16000,checkTrades=fa
     selectedOperations.some(({object,delta})=>object.kind==='console'&&(delta.water<0||delta.power<0));
   return {version:1,exhaustive:true,states:graph.nodes.length,interactions,decisions:decisions.length,productionChain,
     ...(checkTrades?{tradeFinishes:verifyTrades(room,graph)}:{}),
+    ...(bloomRoute&&verifiedBloom(room,fact,graph,bloomRoute,positiveTimers)?{bloomRoute}:{}),
     choiceWitness:decisions[0]??null,choiceSamples:decisions.slice(0,8),tags,mechanics:exact.signature,strategy:hash(selected.join('|')),tier,
     ...patternEntry(interactionPattern(solution)),
     minInteractions:graph.distance[0],timers:usedTimers.length,reversibleRoutes,raceWindows,dependencyDepth,
@@ -409,9 +449,12 @@ export function analyzePuzzle(room,fact,solution,{maxStates=16000,checkTrades=fa
 
 export function reviewPuzzle(room,fact,solution,{history=[],target,maxStates}={}) {
   const checkTrades=target?.factRoute==='exchange';
-  const proof=analyzePuzzle(room,fact,solution,{maxStates,checkTrades});
+  const proof=analyzePuzzle(room,fact,solution,{maxStates,checkTrades,bloomRoute:target?.usesBloom?target.factRoute:undefined});
   const fail=message=>{throw Object.assign(new Error(message),{quality:proof});};
   if(!proof.exhaustive)fail('玩法状态搜索超出预算，尚不能证明选择与难度');
+  if(target?.usesBloom&&!proof.bloomRoute)fail(target.factRoute==='timed'?
+    '必须从继承的花启动授粉倒计时，不能绕开这株花或要求重置。':
+    '必须操作继承的花，并保留新装置的变化过冬，不能用资源重置绕过留种。');
   if(checkTrades&&(!proof.tradeFinishes||proof.resets))
     fail('资源博弈需要两种余量。无需重置，在无水道、无计时的房间完成真实兑换，开门时能留高水低电或低水高电，之后停止操作。');
   const minimum=target?.minInteractions??3;

@@ -10,6 +10,19 @@ A browser puzzle game where one true sentence survives a reset. Carry a fact int
 
 **Explore → keep one true fact → reset → enter a puzzle shaped by that fact.**
 
+## Bring your flower into the next puzzle
+
+Run `npm start` and open either link. Each demo has its own save and runs without model requests.
+
+- [Windborne pollen](http://127.0.0.1:4173/?demo=pollen) — Gather pollen from **station 3**. Dew first can finish in one trip. Sun first saves water but requires a second pickup. Every step and action costs a turn. If the pollen expires, gather more for free. Pollinated beds stay in bloom.
+- [Seeds through winter](http://127.0.0.1:4173/?demo=winter) — Harvest at **station 3** and store seeds at **station 4**. Your tank is empty. The spring nursery needs both seeds and a full tank. Which sentence will you keep through winter?
+
+![In spring the vault holds seeds and the tank is full. Warming the bed saves water.](docs/images/ui-v026-winter-en.png)
+
+You can also start in the garden below. At the exit, keep the bloom and leave the challenge on automatic. Its card previews what the flower will do. After both challenges appear within the last 20 rooms, ordinary selection resumes. The seeds or the honey jar can travel onward. Only one fact survives each time.
+
+In v0.26 we replayed 16 offline garden saves. Previously 15 led to the same prism room. Now six lead to pollination and ten to winter. The verifier checks that every win requires the original flower. Run `npm run verify:bloom` to check both languages, three themes, pollen expiry and winter saves.
+
 ## Try Rainlight garden
 
 Run `npm start` and open [Rainlight garden](http://127.0.0.1:4173/?demo=garden). The demo has its own save and makes no model requests.
