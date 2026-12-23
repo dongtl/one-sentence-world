@@ -91,10 +91,11 @@ let refreshGenerationProgress = () => {};
 let generationController;
 let hintLevel=0;
 let hintController;
+let hintTarget;
 let generationChoiceTouched=false;
-function clearHint(){hintController?.abort();hintController=null;hintLevel=0;element('hint-text').hidden=true;setText(element('request-hint'),'给我一点提示');}
+function clearHint(){hintController?.abort();hintController=null;hintTarget=null;hintLevel=0;element('hint-text').hidden=true;setText(element('request-hint'),'给我一点提示');}
 function refreshHint(){
-  hintController?.abort();hintController=null;
+  hintController?.abort();hintController=null;hintTarget=null;
   if(run.current.won){clearHint();return;}
   if(!hintLevel)return;
   const text=element('hint-text');text.hidden=false;text.dataset.state='pending';
@@ -106,7 +107,9 @@ function refreshHint(){
   hintInWorker(room,state,{locale,level,signal:AbortSignal.any([controller.signal,AbortSignal.timeout(8000)])}).then(hint=>{
     if(hintController!==controller||run.room!==room||run.current!==state||language!==locale||hintLevel!==level)return;
     text.dataset.state='ready';text.textContent=hint.text;
-    if(hint.target){selected=hint.target;render();}
+    // A hint can highlight a different tile, but must never retarget Operate.
+    hintTarget=hint.target;
+    render();
   }).catch(()=>{
     if(hintController===controller&&!controller.signal.aborted){text.dataset.state='failed';setText(text,'提示分析未能完成，可以稍后重试。');}
   });
@@ -629,7 +632,7 @@ function render() {
     if(brief?.goal?.[language==='en'?'en':'zh'])element('mission-description').textContent=brief.goal[language==='en'?'en':'zh'];
     else setText(element('mission-description'),'下方是出口真正需要的状态。查看设备的条件和后果，再决定操作顺序。');
   }
-  renderMarkers(room, current, mission.target, inspectionId,routes);
+  renderMarkers(room, current, hintTarget??mission.target, inspectionId,routes);
   setText(element('generation-mode'), stateOfModel === 'model' ? 'AI 已配置' : '内置生成');
   const chooser=element('next-generation-mode');
   chooser.querySelector('[value=ai]').disabled=stateOfModel!=='model';chooser.disabled=busy;

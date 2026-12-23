@@ -95,6 +95,40 @@ try{
   const forecast=()=>evaluate('document.querySelector("#operation-forecast").innerText');
   const rawSave=()=>evaluate('localStorage.getItem("one-sentence-world/run/1")');
   const settled=()=>poll(()=>evaluate('document.querySelector("#stop-walk").hidden'),'Walk did not finish');
+  await check('a hint arriving after a manual choice highlights its suggestion without changing the selected device',async()=>{
+    scene={room:choiceRoom()};remembered=fact;await load();
+    await evaluate(`globalThis.hintWorkers=[];const NativeWorker=Worker;globalThis.Worker=class{
+      constructor(url,options){
+        if(!String(url).endsWith('/hint-worker.mjs'))return new NativeWorker(url,options);
+        const worker={listeners:{},addEventListener(k,fn){this.listeners[k]=fn},postMessage(){},terminate(){}};
+        hintWorkers.push(worker);return worker;
+      }
+    }`);
+    await click('#request-hint');await click('#request-hint');
+    await click('#map-markers [data-object-id=selector]');
+    await evaluate('hintWorkers.at(-1).listeners.message({data:{hint:{text:"Check the converter",target:"converter"}}})');
+    await poll(()=>evaluate('document.querySelector("#hint-text").dataset.state==="ready"'),'Late hint missing');
+    assert.equal(await evaluate('document.querySelector("#inspection-name").innerText'),'换向开关');
+    assert.equal(await evaluate('document.querySelector(".map-target")?.dataset.objectId'),'converter');
+    await click('#inspection-action');
+    await click('#map-markers [data-object-id=workshop]');
+    assert(await evaluate('document.querySelector("#stop-walk").hidden'));
+    await evaluate('hintWorkers.at(-1).listeners.message({data:{hint:{text:"After interruption",target:"converter"}}})');
+    await poll(()=>evaluate('document.querySelector("#hint-text").innerText==="After interruption"'),'Interrupted hint missing');
+    assert.equal(await evaluate('document.querySelector("#inspection-name").innerText'),'制造台');
+  });
+  await check('refreshing a real hint on arrival cannot spend water instead of switching the selected relay',async()=>{
+    scene={room:choiceRoom()};remembered=fact;await load();
+    await click('#request-hint');await click('#request-hint');
+    const hintReady=()=>poll(()=>evaluate('document.querySelector("#hint-text").dataset.state==="ready"'),'Hint did not finish');
+    await hintReady();await click('#map-markers [data-object-id=selector]');
+    await click('#inspection-action');await settled();await hintReady();
+    const arrival=(await saved()).current;assert.deepEqual([arrival.x,arrival.y],[4,4]);
+    await click('#inspection-action');
+    const actual=(await saved()).current.values;
+    assert.deepEqual([actual.mode,actual.water,actual.power],[1,1,2]);
+    assert.equal(await evaluate('document.querySelector("#inspection-name").innerText'),'换向开关');
+  });
   await check('the catalogue accounts for travel before selection and changes status when a route becomes viable',async()=>{
     scene=timed;remembered=timed.fact;
     const late=replay(scene.room,[...clockStart,up],remembered).state;
