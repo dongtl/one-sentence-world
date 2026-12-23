@@ -140,6 +140,23 @@ try{
     const active=await evaluate(`routeStrokes.length=0;document.querySelector('#inspection-action').click();routeStrokes.at(-1)`);
     await settled();assert.equal(active,before);
   });
+  await check('a currently open exit keeps the warning on a walk that arrives too late',async()=>{
+    const room=structuredClone(timed.room);
+    room.exit.when=[[room.timers[0],'>=',1]];
+    scene={room};remembered=timed.fact;
+    const left={type:'move',dx:-1,dy:0};
+    const late=replay(room,[...clockStart,left,left],remembered);
+    assert(late.valid&&!late.state.won&&late.state.values[room.timers[0]]>0);
+    await load(late.state);
+    await evaluate(`globalThis.routeStrokes=[];const c=document.querySelector('#board').getContext('2d');
+      const original=c.setLineDash.bind(c);
+      c.setLineDash=dashes=>{if(dashes.join(',')==='3,9')routeStrokes.push(c.strokeStyle);return original(dashes)}`);
+    await click('#map-markers [data-kind=exit]');
+    assert.match(await forecast(),/抵达时出口已锁定/);
+    const before=await evaluate('routeStrokes.at(-1)');assert(before);
+    const active=await evaluate(`routeStrokes.length=0;document.querySelector('#inspection-action').click();routeStrokes.at(-1)`);
+    await settled();assert.equal((await saved()).current.won,false);assert.equal(active,before);
+  });
   await check('the catalogue accounts for travel before selection and changes status when a route becomes viable',async()=>{
     scene=timed;remembered=timed.fact;
     const late=replay(scene.room,[...clockStart,up],remembered).state;

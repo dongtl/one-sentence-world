@@ -74,13 +74,23 @@ export function floorPlan(layout,context){
 
 // Reserve explicit coordinates before assigning defaults. A model may
 // change one device in a patch, leaving the others on automatic placement.
-export function assignSites(plan,devices){
+export function assignSites(plan,devices,outgoingKey){
   const available=[...plan.deviceSlots];
   for(const {at} of devices){
     if(at==null)continue;
     const index=available.findIndex(([x,y])=>Array.isArray(at)&&at.length===2&&x===at[0]&&y===at[1]);
     if(index<0)throw new Error('装置位置已占用或不在可用位置中。Use distinct floorPlan.deviceSlots.');
     available.splice(index,1);
+  }
+  if(plan.layout==='ford'){
+    const goal=devices.find(d=>d.key===outgoingKey);
+    const automatic=devices.filter(d=>d.at==null);
+    const index=automatic.indexOf(goal);
+    const far=available.findIndex(([x])=>x>4);
+    if(goal.at!=null?goal.at[0]<4:far<0)
+      throw new Error('渡口的交付装置必须在彼岸。Put outgoing.device on the far bank, x > 4.');
+    if(index>=0&&available[index][0]<4)
+      [available[index],available[far]]=[available[far],available[index]];
   }
   return devices.map(d=>d.at??available.shift());
 }

@@ -18,7 +18,7 @@ function six(layout){
   const input=choiceProgram();
   input.layout=layout;
   if(layout==='ford')input.terrainWhen=[['primed','=',1]];
-  input.devices.push({...structuredClone(input.devices[0]),key:'extra'});
+  input.devices.splice(4,0,{...structuredClone(input.devices[0]),key:'extra'});
   return input;
 }
 const neighbors=([x,y])=>[[x-1,y],[x,y+1],[x+1,y],[x,y-1]];
@@ -120,6 +120,53 @@ test('simulated designer and repair prompts agree with compiled grids, including
     edited.devices[1].at=edited.devices[0].at;
     assert.throws(()=>compilePuzzle(edited,request),/重叠|占用/);
   }
+});
+
+test('a ford cannot finish all work on the near shore, and automatic placement can reserve a far slot',async()=>{
+  const request={protocolVersion:2,qualityVersion:1,seed:781045,index:1,remembered:fact,director:{version:1,mode:'spatial'}};
+  const feedback=[];
+  const provider={async planPuzzle(options){
+    const p=synthesizePuzzle(options);
+    feedback.push(options.feedback);
+    if(feedback.length===1){
+      const move=(key,at)=>{p.devices.find(d=>d.key===key).at=at};
+      move('sluice',[1,3]);move('far_station',[3,5]);move('balancer',[6,2]);move('seal',[2,3]);
+    }
+    return p;
+  },async draw(){return deviceRecipe}};
+  const level=await generateRoom(request,{provider});
+  assert.equal(level.source,'model');
+  assert.equal(feedback.length,2,'The all-near winning route must be returned for repair');
+  assert.match(feedback[1],/far bank|彼岸/i);
+  const p=six('ford');p.devices=p.devices.filter(d=>d.key!=='extra');
+  const compiled=compilePuzzle(p,ctx);
+  assert(working(compiled.room).find(d=>d.label==='出口锁').at[0]>4);
+  const delivery=level.room.objects.find(d=>d.id===level.factProof.next.objectId);
+  assert(delivery.at[0]>4&&level.solution.some(a=>a.type==='interact'&&a.id===delivery.id));
+});
+
+test('a near-side duplicate writer cannot bypass the far-bank objective',()=>{
+  const program=six('ford');
+  program.devices[0].actions[0].set.ready=1;
+  assert.throws(()=>compilePuzzle(program,ctx),/far bank|彼岸/i);
+  delete program.devices[0].actions[0].set.ready;
+  program.exit=[['built','=',1]];
+  assert.throws(()=>compilePuzzle(program,ctx),/far bank|彼岸/i);
+  program.layout='canal';
+  assert.doesNotThrow(()=>compilePuzzle(program,ctx));
+});
+
+test('repairing a dry draft for a spatial contract supplies the real ford grid',async()=>{
+  let guide;
+  const provider=modelFromEnvironment({OSW_MODEL_URL:'https://model.example/v1/chat/completions',OSW_MODEL_NAME:'fixture'},async(_,init)=>{
+    guide=JSON.parse(JSON.parse(init.body).messages[1].content).programGuide.floorPlan;
+    return new Response(JSON.stringify({choices:[{message:{content:JSON.stringify({patch:{layout:'ford',terrainWhen:[['primed','=',1]]}})}}]}));
+  });
+  const previous=six('gallery');
+  const patch=await provider.planPuzzle({...ctx,previous,target:{tags:['spatial','resource']},attempt:1});
+  const {room}=compilePuzzle(expandProgramPatch(patch,previous),ctx);
+  assert.equal(guide.layout,'ford');assert.deepEqual(guide.grid,room.grid);
+  assert.deepEqual(guide.deviceSlots,working(room).map(o=>o.at));
 });
 
 test('an offline model double delivers a reviewed and playable ford with the exact proposed coordinates',async()=>{

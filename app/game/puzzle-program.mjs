@@ -3,6 +3,7 @@
 import {validateCarriedFact,validateRoomPlan,OBJECT_KINDS,mergeAssetLibrary} from './schema.mjs';
 import {sentenceKey} from './facts.mjs';
 import {floorPlan,assignSites} from './puzzle-layout.mjs';
+import {testConditions} from './engine.mjs';
 
 const IDENTIFIER=/^[a-z][a-z0-9_]{0,23}$/i;
 const validId=value=>typeof value==='string'&&IDENTIFIER.test(value)&&!['constructor','prototype'].includes(value.toLowerCase());
@@ -85,10 +86,10 @@ export function compilePuzzle(input,{index,seed,remembered,library={}}) {
     requireValue(Object.keys(device).every(key=>['key','kind','label','hint','stateField','actions','at'].includes(key)),'程序装置包含不支持的字段');
     deviceIds.set(device.key,allocate('o_'+namespace+'_'+deviceIds.size.toString(36)));
   }
-  const sites=plan?assignSites(plan,input.devices):SLOTS;
   const outgoing=input.outgoing;
   requireValue(record(outgoing)&&deviceIds.has(outgoing.device)&&validId(outgoing.property)&&
     Object.hasOwn(input.fields,outgoing.field)&&input.fields[outgoing.field].max===1,'出关事实必须绑定新的二值装置字段');
+  const sites=plan?assignSites(plan,input.devices,outgoing.device):SLOTS;
   const issues=[];
   for(const device of input.devices)if(Array.isArray(device.actions))for(const [i,action] of device.actions.entries()){
     if(record(action)&&Object.keys(action.set??{}).length===0&&Object.values(action.add??{}).every(value=>value===0))
@@ -154,5 +155,16 @@ export function compilePuzzle(input,{index,seed,remembered,library={}}) {
     memoryFacts:[...(fact.subject?[inherited]:[]),definition],timers:(input.timers??[]).map(resolve),translations:{en},
     ...(input.terrainWhen?{water:conditions(input.terrainWhen)}:{})};
   const checked=validateRoomPlan({room:raw,briefs},effectiveLibrary);
+  if(layout==='ford'){
+    // The exit itself is on the far side. Crossing to leave is insufficient
+    // if a near-bank action or an expiring timer can finish all the work.
+    const {room}=checked;
+    const required=room.exit.when.filter(([field])=>field===outgoingField);
+    const bypass=room.objects.some(o=>o.at[0]<4&&o.actions.some(a=>
+      Object.hasOwn(a.set,outgoingField)||Object.hasOwn(a.add,outgoingField)));
+    requireValue(!bypass&&!room.timers.includes(outgoingField)&&
+      !testConditions(required,{[outgoingField]:room.fields[outgoingField].start}),
+      '渡口需要在彼岸完成交付。Require a changed outgoing.field at exit. Only far bank devices may write it. Do not use a timer for this field.');
+  }
   return {...checked,brief,program:structuredClone(input),library:effectiveLibrary,aliases:Object.fromEntries(aliases)};
 }

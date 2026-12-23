@@ -761,7 +761,9 @@ function walkTo(at, adjacent = false) {
   }
   if(!path.actions.length){note=adjacent?'已到设备旁。':'';render();return;}
   const device=adjacent&&run.room.objects.find(o=>o.at[0]===at[0]&&o.at[1]===at[1]);
-  const blocked=Boolean(device&&!device.actions.some(a=>testConditions(a.when,path.arrival.values)));
+  const [exitX,exitY]=run.room.exit.at;
+  const blocked=device?!device.actions.some(a=>testConditions(a.when,path.arrival.values))
+    :at[0]===exitX&&at[1]===exitY&&!path.arrival.won;
   walkCommand={before:run.current,cursor:0,tiles:path.tiles,blocked};
   walking.play(path.actions);
 }
