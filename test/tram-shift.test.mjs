@@ -18,10 +18,10 @@ import {deviceRecipe} from './helpers/facts-fixtures.mjs';
 
 const reload=run=>loadSavedRun({getItem:()=>JSON.stringify(run)},{greenhouse:seedlingRun().room,
   freshRun:()=>assert.fail('lost tram save')}).run;
-function scenario(power){
+function scenario(power,index=97){
   const run=depotRun();
   run.current=replay(run.room,findPlayableSolution(run.room,run.startFact).actions,run.startFact).state;
-  run.index=96;
+  run.index=index-1;
   run.current.values.power=power;
   run.puzzleHistory=Array(20).fill({...run.puzzleHistory[0],family:'crossing',profile:power<2?'resource+spatial':'resource+spatial+timed'});
   const remembered=captureFact(run.room,run.current,'resource_power');
@@ -107,7 +107,7 @@ test('the simulated designer can repair a duplicate coil but cannot insert a tra
     prompt=JSON.parse(init.body).messages[0].content;
     return new Response(JSON.stringify({choices:[{message:{content:'{}'}}]}));
   });
-  for(const c of [ctx,{...ctx,target:{...ctx.target,useBells:true}},{...ctx,target:{...ctx.target,tier:2}},
+  for(const c of [ctx,{...ctx,target:{...ctx.target,useBells:true}},{...ctx,index:7,target:{...ctx.target,tier:2}},
     {...ctx,director:{version:1,mode:'timed'}},{...ctx,target:{...ctx.target,reserve:'mix'}}]){
     await p.planPuzzle(c);
     assert.equal(prompt.includes('tramShift'),c===ctx);
@@ -116,6 +116,42 @@ test('the simulated designer can repair a duplicate coil but cannot insert a tra
   const fake=structuredClone(nextRun);
   fake.room.objects[3].actions[0].set[chart.coils[0]]=1;
   assert.equal(shiftChart(fake),undefined);
+});
+
+test('room 9 is the first automatic shift offer in synthesis and the simulated model prompt',async()=>{
+  const {synthesizePuzzle}=await import('../app/game/puzzle-synthesis.mjs');
+  const {expandShift}=await import('../app/game/puzzle-shift.mjs');
+  let prompt;
+  const p=modelFromEnvironment({OSW_MODEL_NAME:'mock',OSW_MODEL_URL:'https://fixture.invalid/mock'},async(_,init)=>{
+    prompt=JSON.parse(init.body).messages[0].content;
+    return new Response(JSON.stringify({choices:[{message:{content:'{}'}}]}));
+  });
+  const spec={tramShift:{order:'321',goal:10,stop:1}};
+  for(const index of [7,8,9]){
+    const {ctx}=scenario(0,index);
+    assert.equal(ctx.target.reserve,'sprint');
+    await p.planPuzzle(ctx);
+    const shifted=index>=8;
+    assert.deepEqual([synthesizePuzzle(ctx).title.zh,prompt.includes('tramShift')],
+      [shifted?'变压电车':'末班电车',shifted],'visible room '+(index+1));
+    if(shifted)assert.equal(expandShift(spec,ctx).title.zh,'变压电车');
+    else assert.throws(()=>expandShift(spec,ctx),/tramShift/);
+  }
+});
+
+test('the standalone recipe is allowed without contradictory JSON instructions on both attempts',async()=>{
+  const {ctx}=scenario(1);
+  let prompt;
+  const p=modelFromEnvironment({OSW_MODEL_NAME:'mock',OSW_MODEL_URL:'https://fixture.invalid/mock'},async(_,init)=>{
+    prompt=JSON.parse(init.body).messages[0].content;
+    return new Response(JSON.stringify({choices:[{message:{content:'{}'}}]}));
+  });
+  for(const previous of [null,{programVersion:1}]){
+    await p.planPuzzle({...ctx,previous});
+    assert.equal(/FIRST SUBMISSION: return the complete program, not a patch|Return only the JSON program or the repair patch envelope/.test(prompt),false);
+    assert(/tramShift.*standalone|standalone.*tramShift/i.test(prompt));
+    if(previous)assert.match(prompt,/REPAIR FORMAT/);
+  }
 });
 
 test('reload repairs a stale label or impossible load without promoting a classic tram',async()=>{

@@ -99,6 +99,7 @@ try{
       }
       await reload();
       assert.match(await total(),/6\s*\/\s*11/);
+      assert.match(await total(),en?/Carry 3/:/继承 3/);
       assert.match(await read(choice(4)),/✓.*3/);
       if(w===1366){
         assert.match(await read('#device-catalog .device-entry:nth-child(4) .device-status'),en?/Latched.*3/:/已接.*3/);
@@ -146,7 +147,18 @@ try{
       assert.match(await read('#counter-meter'),en?/Ticket countdown/:/验票余拍/);
       const sent=await values();
       if(w===1366){
-        for(let i=0;i<sent[clock];i++)await click('#wait-turn');
+        const walk=6;
+        for(let i=sent[clock];i>walk+1;i--)await click('#wait-turn');
+        assert(await shown(choice(6)));
+        const arrival=await read('#shift-status');
+        await click('#wait-turn');
+        assert(!await shown(choice(6)),'The stamp button must disappear when the walk consumes the entire clock');
+        assert.match(arrival,en?/arrival.*1|1.*arrival/i:/抵达.*1/);
+        assert.match(await read('#shift-status'),en?/too late/i:/赶不上/);
+        for(let i=walk;i>1;i--)await click('#wait-turn');
+        assert(!await shown(choice(6)),'One beat left at the platform cannot earn full charge');
+        assert.match(await read('#shift-status'),en?/too late/i:/赶不上/);
+        await click('#wait-turn');
         await reload();
         assert.match(await read('#shift-status'),en?/retry/i:/重发/);
         await operate(3);
@@ -158,6 +170,8 @@ try{
       assert(beats>=2);
       if(!early){
         for(let i=1;i<beats;i++)await page.click('#wait-turn');
+        await frame();
+        assert.match(await read('#shift-status'),en?/Last beat/i:/最后一拍/);
       }
       await operate(6);
       const v=await values();

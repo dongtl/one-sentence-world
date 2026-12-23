@@ -4,7 +4,7 @@ import {shiftChart} from '../game/puzzle-shift.mjs';
 import {testConditions} from '../game/engine.mjs';
 
 const el=id=>document.getElementById(id);
-export function renderShift(run,en,selected,busy){
+export function renderShift(run,en,selected,busy,routes){
   const bar=el('shift-tools'),chart=shiftChart(run);
   bar.hidden=!chart;
   if(!chart)return;
@@ -12,20 +12,24 @@ export function renderShift(run,en,selected,busy){
   const v=run.current.values,done=!!v[arrived],sent=v[phase]===2,active=v[phase]===1;
   const lost=!done&&!v[phase]&&(v.power!==charge||v.water!==3);
   const high=v.water===1,clock=v[timers[0]];
+  // Only the arrival beat can pay out, even when one beat remains here.
+  const desk=routes.get(objects[5].id),beat=desk?.arrival.values[timers[0]]??0;
   const total=coils.reduce((sum,k)=>sum+v[k],charge),gap=spec.goal-total;
   const count=coils.filter(k=>v[k]).length;
   const ready=active&&objects[2].actions.some(a=>testConditions(a.when,v));
   const title=en?'Marks':'发车格数';
   const score=el('shift-total');
   score.hidden=sent||done||lost;
-  score.textContent=title+' '+total+' / '+spec.goal;
+  score.textContent=(en?'Carry ':'继承 ')+charge+' · '+total+' / '+spec.goal;
   const pressure=high?(en?'High':'高压'):(en?'Low':'低压');
   const message=done?(en?'Stamped · Exit #9':'已验票，去 9 号出口'):
     lost?(en?'Starting charge lost · Restart room':'起始电量已丢失，请重开本关'):
     sent?!clock?(en?'Expired · Retry free':'已超时，免费重发'):
-      clock===1?(en?'Last beat · Full charge':'最后一拍，补满电'):
+      !beat?(en?'Too late · Retry at #3 after expiry':'赶不上，超时后回 3 号重发'):
+      beat===1&&desk.actions.length?(en?'Arrival 1 · Full charge':'抵达剩 1 拍，补满电'):
+      beat===1?(en?'Last beat · Full charge':'最后一拍，补满电'):
       (en?'Early → water · 1 beat → charge':'早验补水，末拍充电'):
-    !active?(en?'Carry '+charge+' · Latch 3 coils':'继承 '+charge+' 格，接上三只线圈'):
+    !active?(en?'Latch all 3 coils':'接上三只线圈'):
     ready?(en?'All set · Dispatch':'已对准，可发车'):
     (en?'Latched '+count+'/3':'已接 '+count+'/3')+' · '+
       (gap<0?(en?'Over by '+(-gap):'超出 '+(-gap)+' 格'):
@@ -41,7 +45,8 @@ export function renderShift(run,en,selected,busy){
   let forecast;
   for(const b of bar.querySelectorAll('[data-stop]')){
     const n=Number(b.dataset.stop),obj=objects[n-1];
-    const op=obj.actions.find(a=>testConditions(a.when,v));
+    const at=n===6?desk?.arrival.values:v;
+    const op=at&&obj.actions.find(a=>testConditions(a.when,at));
     b.hidden=!op;
     if(!op){delete b.dataset.objectId;continue;}
     b.disabled=busy;b.dataset.objectId=obj.id;

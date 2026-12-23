@@ -414,7 +414,7 @@ export function renderAssistance({run,locale,selected,busy,rules,routes}){
   renderSky(run,en,selected,busy,routes);
   const plateStatus=renderPlate(run,en,selected,busy);
   const convoy=renderConvoy(run,en,selected,busy);
-  const instrument=renderShift(run,en,selected,busy)??convoy;
+  const instrument=renderShift(run,en,selected,busy,routes)??convoy;
   renderLoom(room,current,rules,en);
   renderTrades(run,rules,en);
   renderBloom(run,en);

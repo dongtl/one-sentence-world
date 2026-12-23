@@ -9,9 +9,10 @@ const field=(max,zh,en)=>({start:0,max,label:pair(zh,en)});
 const act=(when,set,zh,en)=>({when,set,add:{},text:pair(zh,en)});
 const slots=['a','b','c'],numbers=[4,7,8],sites=[[3,3],[5,2],[4,4]];
 const orders=['123','231','312','213','132','321'];
-export function shiftOffer({target,remembered,director}){
+export function shiftOffer({index,target,remembered,director}){
+  // The greenhouse is index zero. The ninth visible room is index eight.
   return director?.mode==='auto'&&target?.reserve==='sprint'&&!target.useBells&&
-    target.tier>=3&&remembered?.definition?.field==='power';
+    index>=8&&remembered?.definition?.field==='power';
 }
 function pick({index,seed,attempt=0}){
   // Mix the upper bits into the short order/goal cycle. Stepping by 13
