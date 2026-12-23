@@ -17,8 +17,8 @@ export function varietyEvidence(history){
   const recentPrisms=recent.slice(-6).filter(row=>row.title==='Prism return room').length;
   const singleVisitSequences=recent.filter(row=>historyFamily(row)==='sequence'&&row.pattern&&
     !row.pattern.includes('R')&&new Set(row.pattern).size===row.pattern.length).length;
-  const last=recent.at(-1);
-  return {sampleSize:recent.length,singleVisitSequences,recentPrisms,
+  const last=recent.at(-1),lastVisits=visitStructure(last?.pattern);
+  return {sampleSize:recent.length,singleVisitSequences,recentPrisms,...(lastVisits?{lastVisits}:{}),
     lastProductionChain:last?.productionChain??productionTitles.has(last?.title)};
 }
 const fail=message=>{throw new Error(message);};
@@ -38,6 +38,23 @@ export function readInteractionPattern(pattern){
   if(next>97)return pattern;
 }
 const patternEntry=pattern=>readInteractionPattern(pattern)?{pattern}:{};
+
+// A return means using a different station in between. Repeated presses
+// in place and starting over after a reset do not establish a return.
+export function visitStructure(pattern){
+  if(!readInteractionPattern(pattern))return;
+  const returnVisit=pattern.split('R').some(life=>{
+    const seen=new Set();
+    let previous;
+    for(const station of life){
+      if(station!==previous&&seen.has(station))return true;
+      seen.add(station);
+      previous=station;
+    }
+    return false;
+  });
+  return {reset:pattern.includes('R'),returnVisit};
+}
 
 // Repeated letters mean a return to the same station. No room IDs, names,
 // locations or player inputs are collected. This is a solver witness only.

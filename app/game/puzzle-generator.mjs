@@ -2,8 +2,8 @@
 // Copyright (c) 2026 Dong.
 import {generateWithTeam} from './generation-team.mjs';
 import {compilePuzzle} from './puzzle-program.mjs';
-import {synthesizePuzzle,proceduralDrawings} from './puzzle-synthesis.mjs';
-import {readPuzzleHistory,reviewPuzzle,puzzleFailureReport} from './puzzle-quality.mjs';
+import {synthesizePuzzle,synthesizeAlternative,proceduralDrawings} from './puzzle-synthesis.mjs';
+import {readPuzzleHistory,reviewPuzzle,puzzleFailureReport,visitStructure} from './puzzle-quality.mjs';
 import {validateRoom} from './schema.mjs';
 import {normalizeDirector,readDirectorContract,directorTarget} from './director.mjs';
 import {makeState} from './engine.mjs';
@@ -53,7 +53,7 @@ export async function generatePuzzleRoom(request,{provider,onProgress,signal,onD
     attempts.push({source,accepted:true,reason:source==='model'?'模型规则与玩法验收通过':'内置程序与玩法验收通过'});
     delivered={...level,source,protocolVersion:2,qualityVersion:1,attempts,collaboration,diagnosticId:diagnosticId??null,
       ...(request.director?{director:readDirectorContract(director)}:{}),
-      provenance:{source,model:source==='model'?String(provider?.modelName??'custom-provider'):null,promptVersion:'puzzle-director-v9'}};
+      provenance:{source,model:source==='model'?String(provider?.modelName??'custom-provider'):null,promptVersion:'puzzle-director-v10'}};
     return delivered;
   }
   try{
@@ -86,25 +86,57 @@ export async function generatePuzzleRoom(request,{provider,onProgress,signal,onD
       emit({stage:'fallback',status:'running',detail:'模型未能交付合格挑战，尝试内置规则合成',detailEn:'The model did not deliver an accepted challenge. Trying procedural rule synthesis.'});
     }
     emit({stage:'design',status:'running',detail:'内置合成器组合资源、顺序、换向和计时规则',detailEn:'Procedural synthesis composes resource, ordering, routing, and timing rules.'});
-    for(let attempt=0;attempt<128;attempt++){
+    const previous=history.at(-1);
+    const visits=target.factRoute&&visitStructure(previous?.pattern);
+    const limit=128;
+    let first,selected,alternatives=0;
+    for(let attempt=0;attempt<limit&&alternatives<2;attempt++){
       signal?.throwIfAborted();
+      let candidate;
       try{
-        const plan=compilePuzzle(synthesizePuzzle({...context,attempt}),context);
-        const assets=proceduralDrawings(plan.briefs,{...context,attempt});
+        const trial={...context,attempt};
+        if(first)alternatives++;
+        const program=first?synthesizeAlternative(trial,visits,alternatives):synthesizePuzzle(trial);
+        const plan=compilePuzzle(program,context);
+        const assets=proceduralDrawings(plan.briefs,trial);
         const room=validateRoom({...plan.room,assets},{library:plan.library});
         const level=inspect(room,plan,false);
         // Rejected rules are not published art. Check each candidate against the
         // accepted catalogue and its own drawings, not previous failed samples.
         const checkDrawing=checks.newDrawingCheck();
         for(const [kind,recipe] of Object.entries(assets))checkDrawing(kind,recipe);
-        current=plan;
-        emit({stage:'quality',status:'accepted',detail:'内置候选第 '+(attempt+1)+' 次通过规则、选择与去重验收',
-          detailEn:'Procedural candidate '+(attempt+1)+' passed rules, choices, and novelty checks.'});
-        emit({stage:'publish',status:'accepted',detail:'交付已验证的内置挑战',detailEn:'Deliver the verified procedural challenge.'});
-        return finish(level,'offline');
-      }catch(error){searchFailures.push({attempt:attempt+1,reason:String(error.message||error).slice(0,190)});}
+        candidate={plan,level,number:attempt+1};
+      }catch(error){
+        signal?.throwIfAborted();
+        searchFailures.push({attempt:attempt+1,reason:String(error.message||error).slice(0,190)});
+        continue;
+      }
+      const {quality,brief}=candidate.level;
+      const next=visits&&visitStructure(quality.pattern);
+      const sameTitle=brief.title.en===previous?.title;
+      const alike=next&&next.reset===visits.reset&&next.returnVisit===visits.returnVisit;
+      if(!first&&alike&&(quality.pattern===previous.pattern||sameTitle)&&candidate.number<limit){
+        first=candidate;
+        emit({stage:'quality',status:'running',
+          detail:sameTitle?'与上一关同名，解法也相似。正在比较其他方案。':'设备访问顺序与上一关相同。正在比较其他方案。',
+          detailEn:sameTitle?'The same room has a similar solution. Comparing alternatives.':
+            'The station visits repeat the previous solution. Comparing alternatives.'});
+        continue;
+      }
+      if(first&&(!next||sameTitle||alike))continue;
+      selected=candidate;
+      break;
     }
-    throw new Error('内置合成未找到满足玩法目标的候选：'+(searchFailures.at(-1)?.reason??'unknown'));
+    signal?.throwIfAborted();
+    const winner=selected??first;
+    if(!winner)throw new Error('内置合成未找到满足玩法目标的候选：'+(searchFailures.at(-1)?.reason??'unknown'));
+    current=winner.plan;
+    const detail=first?(selected?'解法与上一关不同。':'保留首个通过验收的方案。'):'';
+    const detailEn=first?(selected?' Chose a different route.':' After comparison, kept the first verified room.'):'';
+    emit({stage:'quality',status:'accepted',detail:detail+'内置候选 '+winner.number+' 通过规则、选择与去重验收。',
+      detailEn:'Procedural candidate '+winner.number+' passed rules, choices, and novelty checks.'+detailEn});
+    emit({stage:'publish',status:'accepted',detail:'交付已验证的内置挑战',detailEn:'Deliver the verified procedural challenge.'});
+    return finish(winner.level,'offline');
   }catch(error){failure=error;throw error;}
   finally{
     if(onDiagnostic){

@@ -27,6 +27,26 @@ function alternateFamily(context){
   return placePuzzle(build({...context,target:context.target??puzzleTarget(context)}),context);
 }
 
+// An accepted automatic resource room repeated the preceding visit pattern.
+// Keep its advertised challenge. Water fixes the family, so vary the need
+// to return to a switch. Charge leaves us free to vary the reset itself.
+export function synthesizeAlternative(context,visits,variant){
+  const {target,history=[],remembered}=context;
+  // The beacon offers a real deadline without a second large timed search.
+  // Sending adds one charge, so its last-beat full battery needs at least two.
+  if(variant===1&&target.factRoute==='timed'&&visits.reset&&remembered.value>=2&&
+      !history.slice(-10).some(h=>h.title===echoTitle.en||h.pattern==='abac')){
+    const echo=placeEcho(context);
+    if(echo)return echo;
+  }
+  const reset=target.factRoute==='reset'||(target.factRoute!=='spatial'&&!visits.reset);
+  const tags=new Set(target.tags);
+  if(reset===visits.reset&&!visits.returnVisit)tags.add('routing');
+  if(variant===2)tags.add('exchange');
+  const build=reset?synthesizeResetPuzzle:synthesizeCrossingPuzzle;
+  return placePuzzle(build({...context,target:{...target,tags:[...tags]}}),context);
+}
+
 function recentAlternatives(history){
   return history.length>=2&&history.slice(-2).every(item=>['reset','crossing'].includes(historyFamily(item)));
 }
