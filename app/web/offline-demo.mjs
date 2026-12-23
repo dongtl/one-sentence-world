@@ -6,6 +6,7 @@ import {captureFact,factSentence} from '../game/facts.mjs';
 import {checkDraft} from '../game/harness.mjs';
 import {pressPuzzle} from '../game/puzzle-press.mjs';
 import {balancePuzzle} from '../game/puzzle-balance.mjs';
+import {loomPuzzle} from '../game/puzzle-loom.mjs';
 import {placePuzzle,placeEcho,proceduralDrawings} from '../game/puzzle-synthesis.mjs';
 import {compilePuzzle} from '../game/puzzle-program.mjs';
 import {puzzleHistoryEntry,reviewPuzzle} from '../game/puzzle-quality.mjs';
@@ -17,16 +18,17 @@ const placed=build=>context=>placePuzzle(build(context),context);
 export const depotRun=()=>demoRun(placed(pressPuzzle),'depot-demo-v1',5);
 export const balanceRun=()=>demoRun(placed(balancePuzzle),'balance-demo-v1',7);
 export const echoRun=()=>demoRun(placeEcho,'echo-demo-v1',4);
-function demoRun(build,promptVersion,minInteractions){
+export const loomRun=()=>demoRun(placed(loomPuzzle),'loom-demo-v1',5,'resource_power');
+function demoRun(build,promptVersion,minInteractions,carry='greenhouse_bloom'){
   const won=replay(greenhouse,findPlayableSolution(greenhouse).actions).state;
-  const remembered=captureFact(greenhouse,won,'greenhouse_bloom');
+  const remembered=captureFact(greenhouse,won,carry);
   const index=1,seed=20261204,context={index,seed,remembered};
   const plan=compilePuzzle(build(context),context);
   const assets=proceduralDrawings(plan.briefs,context);
   const checked=checkDraft({...plan.room,assets},remembered,[],{protocolVersion:2,plan:{technique:'generated'}});
   const {room,solution,impact,factProof,assetProof,signature}=checked;
   const quality=reviewPuzzle(room,remembered,solution,{target:{
-    tags:['routing','exchange'],minInteractions,requiresReversibleRouting:true,requiresTimeWindow:build===placeEcho
+    tags:['routing',carry==='resource_power'?'resource':'exchange'],minInteractions,requiresReversibleRouting:true,requiresTimeWindow:build===placeEcho
   }});
   const verification=projectVerification({source:'offline',qualityVersion:1,quality,brief:plan.brief,
     provenance:{source:'offline',model:null,promptVersion},design:plan.program,

@@ -557,6 +557,22 @@ dialog h2 { font-size: 23px; }
 .room-status {margin-top:7px;color:var(--muted);font-size:11px;}
 .room-status summary {cursor:pointer;}
 .room-status .live-state {margin-bottom:7px;}
+.loom-guide {display:flex;flex-wrap:wrap;flex:0 0 auto;align-items:center;gap:5px 8px;margin-top:6px;font-size:12px;}
+.weave-pattern {display:inline-flex;gap:4px;align-items:center;padding:4px 7px;border-radius:7px;border:1px solid var(--line);background:var(--field);color:var(--text);}
+.weave-pattern strong {margin-right:3px;}
+.weave-pattern[data-pattern="now"],.weave-pattern[data-pattern="power"] {--lit:var(--gold);color:var(--lit);}
+.weave-pattern[data-pattern="next"] {color:var(--mint);border-style:dashed;border-color:currentColor;}
+.weave-pattern[data-pattern="water"] {--lit:var(--water);color:var(--lit);}
+.weave-pattern[data-ready="true"] {border-color:currentColor;}
+.weave-lamp {display:grid;place-content:center;width:21px;height:21px;line-height:1;font-weight:700;font-size:11px;border-radius:50%;background:var(--surface);border:1px dashed var(--muted);color:var(--muted);}
+.weave-lamp[data-on="1"] {background:var(--lit,var(--mint));border:1px solid var(--lit,var(--mint));color:var(--mint-ink);}
+.weave-clock {color:var(--gold);font-variant-numeric:tabular-nums;}
+.weave-clock[data-late="true"] {color:var(--error);}
+@media(max-width:480px){
+  .loom-guide {gap:4px;font-size:11px;}
+  .weave-pattern {padding:3px 5px;gap:3px;}
+  .weave-lamp {width:18px;height:18px;font-size:10px;}
+}
 .counter-meter {display:flex;flex:0 0 auto;align-items:center;gap:9px;margin-top:6px;font-size:12px;font-variant-numeric:tabular-nums;}
 .counter-meter strong {max-width:28%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .counter-reading {flex:none;min-width:40px;color:var(--mint);font-weight:700;}

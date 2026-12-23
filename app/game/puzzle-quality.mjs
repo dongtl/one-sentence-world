@@ -14,10 +14,11 @@ const productionTitles=new Set(['Cooling chamber','Pressure regulator','Storage 
 const chainEntry=value=>typeof value==='boolean'?{productionChain:value}:{};
 export function varietyEvidence(history){
   const recent=readPuzzleHistory(history).slice(-10);
+  const recentPrisms=recent.slice(-6).filter(row=>row.title==='Prism return room').length;
   const singleVisitSequences=recent.filter(row=>historyFamily(row)==='sequence'&&row.pattern&&
     !row.pattern.includes('R')&&new Set(row.pattern).size===row.pattern.length).length;
   const last=recent.at(-1);
-  return {sampleSize:recent.length,singleVisitSequences,
+  return {sampleSize:recent.length,singleVisitSequences,recentPrisms,
     lastProductionChain:last?.productionChain??productionTitles.has(last?.title)};
 }
 const fail=message=>{throw new Error(message);};

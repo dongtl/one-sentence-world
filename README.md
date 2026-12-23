@@ -10,9 +10,28 @@ A browser puzzle game where one true sentence survives a reset. Carry a fact int
 
 **Explore → keep one true fact → reset → enter a puzzle shaped by that fact.**
 
+## Try the Starlight loom
+
+Run `npm start` and open [Starlight loom](http://127.0.0.1:4173/?demo=loom). Select a shuttle and compare the three lights under **Now** and **After**. A shuttle flips two lights together. The needle flips only B. Match the base, record it at the loom, then decide whether to fill your tank or keep more charge at the star gate.
+
+![The BC shuttle preview lights all three letters. The charge finish needs A and C.](docs/images/ui-v021-loom-en.png)
+
+<details><summary>Reveal both solutions for this demo</summary>
+
+Use the AB shuttle and the B needle to leave only A lit. Record the base at the loom.
+
+- **Leave with 3 water and 1 charge.** Use AB again and light the star gate.
+- **Leave with 1 water and 3 charge.** From the recorded base, use BC and then the B needle. Light the star gate.
+
+At the exit you still carry just one fact into the next room. In regular play your inherited charge changes the starting lights. In timed rooms you can restart an expired clock at the loom for free and keep your pattern.
+
+</details>
+
+In v0.21, keeping charge on automatic selection can break a run of prism rooms. Across four offline seeds of 20 rooms each, prism rooms fell from 25 in v0.20 to 13, with 12 looms. Adjacent solutions with the same device visit pattern rose from zero pairs to three. These figures cover the built-in generator only. Run `npm run verify:loom` to check both demo endings.
+
 ## Try Echo lighthouse
 
-Run `npm start` and open [Echo lighthouse](http://127.0.0.1:4173/?demo=echo). On a custom port, add `?demo=echo` to the game URL. The three offline demos have separate saves and leave your main progress untouched. Language, sound and theme settings are shared.
+Run `npm start` and open [Echo lighthouse](http://127.0.0.1:4173/?demo=echo). On a custom port, add `?demo=echo` to the game URL. The four offline demos have separate saves and leave your main progress untouched. Language, sound and theme settings are shared.
 
 Send from the lighthouse, switch the antenna to receive, then select the lighthouse again. **6 → 2** means you have six beats left and will arrive with two. Each step, action or wait takes a beat. Catch now for two power or wait until **1** for a free catch. At zero, switch back to send and try again for free.
 

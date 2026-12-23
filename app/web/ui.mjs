@@ -59,7 +59,7 @@ const arrows = {
 };
 
 const example = new URLSearchParams(location.search).get('demo');
-const demo = ['depot','balance','echo'].includes(example)
+const demo = ['depot','balance','echo','loom'].includes(example)
   ? (await import('./offline-demo.mjs'))[example+'Run']() : null;
 if (demo) {
   const back = document.createElement('a');

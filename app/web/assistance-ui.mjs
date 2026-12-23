@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (c) 2026 Dong.
 import {roomReadout,conditionView,fieldLabel} from '../game/assistance.mjs';
+import {loomGuide} from '../game/loom-guide.mjs';
 import {directorLabel,readFactRoute} from '../game/director.mjs';
 import {translate} from '../game/i18n.mjs';
 const element=id=>document.getElementById(id);
@@ -106,9 +107,48 @@ function renderCounter(room,readout,rules,en){
   meter.replaceChildren(node('strong',label),node('span',reading,'counter-reading'),track);
 }
 
+function renderLoom(room,state,rules,en){
+  const strip=element('loom-guide'),view=loomGuide(room,state,rules);
+  strip.hidden=!view;
+  strip.replaceChildren();
+  if(!view)return;
+  const labels=en?{now:'Now',next:'After',base:'Base',water:'Water',power:'Charge'}:
+    {now:'现在',next:'操作后',base:'底纹',water:'水纹',power:'电纹'};
+  function addPattern(id,bits,ready=false){
+    const group=node('span',null,'weave-pattern');
+    group.dataset.pattern=id;
+    group.dataset.bits=bits.join('');
+    group.dataset.ready=String(ready);
+    group.append(node('strong',(ready?'✓ ':'')+labels[id]));
+    const summary=[];
+    for(const [index,value] of bits.entries()){
+      const name='ABC'[index],lamp=node('span',name,'weave-lamp');
+      lamp.dataset.on=String(value);
+      group.append(lamp);
+      summary.push(name+(en?(value?' on':' off'):(value?' 亮':' 灭')));
+    }
+    group.setAttribute('role','img');
+    group.setAttribute('aria-label',labels[id]+' · '+summary.join(', ')+(ready?(en?' · Ready':' · 已匹配'):''));
+    strip.append(group);
+  }
+  addPattern('now',view.now);
+  if(view.next)addPattern('next',view.next);
+  for(const goal of view.goals)addPattern(goal.id,goal.bits,goal.ready);
+  if(view.blocked)strip.append(node('strong',en?'Restart this room to recover the charge.':'重开本关可恢复继承的电量。','weave-clock'));
+  if(view.beats!==undefined){
+    const travel=view.arrival!==view.beats?' → '+view.arrival:'';
+    const text=view.beats===0?(en?'Expired · Recharge at loom':'已超时 · 回织机续时'):
+      (en?'Beats ':'余拍 ')+view.beats+travel+(view.arrival===0?(en?' · Expires on arrival':' · 抵达时已超时'):'');
+    const clock=node('strong',text,'weave-clock');
+    clock.dataset.late=String(view.arrival===0);
+    strip.append(clock);
+  }
+}
+
 export function renderAssistance({run,locale,selected,busy,rules}){
   const {room,current}=run,en=locale==='en',readout=roomReadout(room,current,locale);
   renderCounter(room,readout,rules,en);
+  renderLoom(room,current,rules,en);
   const live=element('live-state');live.hidden=room.technique==='greenhouse';
   element('room-status').hidden=live.hidden;
   live.replaceChildren(...readout.filter(r=>!['water','power'].includes(r.field)).map(r=>{

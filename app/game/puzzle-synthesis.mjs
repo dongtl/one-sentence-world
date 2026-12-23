@@ -11,6 +11,7 @@ import {floorPlan} from './puzzle-layout.mjs';
 import {pressPuzzle} from './puzzle-press.mjs';
 import {balancePuzzle,scaleTitle} from './puzzle-balance.mjs';
 import {echoPuzzle,echoTitle} from './puzzle-echo.mjs';
+import {loomPuzzle,loomTitle} from './puzzle-loom.mjs';
 import {compilePuzzle} from './puzzle-program.mjs';
 import {makeState,isBeside} from './engine.mjs';
 import {planWalk} from './navigation.mjs';
@@ -18,28 +19,57 @@ import {planWalk} from './navigation.mjs';
 function randomFor(seed,index,attempt){let state=(seed^Math.imul(index,2654435761)^Math.imul(attempt+1,2246822519))>>>0;
   return maximum=>{state^=state<<13;state^=state>>>17;state^=state<<5;return (state>>>0)%maximum;};}
 
-const recentPrisms=history=>history.slice(-6).filter(row=>row.title==='Prism return room').length;
+function alternateFamily(context){
+  const {history=[],attempt=0}=context;
+  const families=history.map(historyFamily);
+  const resetFirst=families.lastIndexOf('reset')<=families.lastIndexOf('crossing');
+  const build=(attempt%4<2)===resetFirst?synthesizeResetPuzzle:synthesizeCrossingPuzzle;
+  return placePuzzle(build({...context,target:context.target??puzzleTarget(context)}),context);
+}
+
+function recentAlternatives(history){
+  return history.length>=2&&history.slice(-2).every(item=>['reset','crossing'].includes(historyFamily(item)));
+}
+
+function chargeAlternative(context,program,variety){
+  const {target,history=[],attempt=0}=context;
+  if(attempt>=4||!['routing','timed'].includes(target?.factRoute)||!variety.recentPrisms)
+    return placePuzzle(program,context);
+  if(attempt!==0||history.slice(-5).some(row=>row.title===loomTitle.en))
+    return recentAlternatives(history)?placePuzzle(program,context):alternateFamily(context);
+  const loom=placePuzzle(loomPuzzle(context),context);
+  if(loom.timers){
+    // A free retry must leave enough time to reach the gate with both
+    // patterns. Put the rearm station on the same connected bank.
+    const station=loom.devices[0],other=loom.devices.find(d=>d.at[0]>4&&d.key!=='gate');
+    [station.at,other.at]=[other.at,station.at];
+  }
+  return loom;
+}
 export function synthesizePuzzle(context){
   const program=buildProgram(context);
   // Keep specialist proposals and the original fallback budget. Only interrupt
   // another production candidate after the same work in the previous room.
   const {attempt=0,history=[]}=context;
-  if(program.devices[0].key==='collector'&&attempt<8&&varietyEvidence(history).lastProductionChain){
+  const variety=varietyEvidence(history);
+  // Try another layout family after several failed charge designs. Preserve
+  // the later search for the original program, including its compact sites.
+  if(attempt>=4&&attempt<8&&['routing','timed'].includes(context.target?.factRoute)&&
+    (!recentAlternatives(history)||attempt>=6))
+    return alternateFamily(context);
+  if(program.devices[0].key==='mirror_route')return chargeAlternative(context,program,variety);
+  if(program.devices[0].key==='collector'&&attempt<8&&variety.lastProductionChain){
     // The usual reset/crossing substitutions also describe the water choice.
     // For charge, try a prism instead. Its return trip can carry a real clock.
-    if((context.target?.factRoute==='timed'||context.target?.factRoute==='routing')&&
-      (attempt>=4||recentPrisms(history)<2))
-      return placePuzzle(synthesizeRoutingPuzzle(context),context);
+    if(context.target?.factRoute==='timed'||context.target?.factRoute==='routing')
+      return chargeAlternative(context,synthesizeRoutingPuzzle(context),variety);
     if(context.remembered.definition.type==='boolean'&&!history.some(row=>row.title===echoTitle.en)){
       const echo=placeEcho(context);
       if(echo)return echo;
     }
     // An echo is already in recent memory or cannot fit this board. A crossing
     // or reset can also carry the requested clock, exchange or switch.
-    const families=history.map(historyFamily);
-    const resetFirst=families.lastIndexOf('reset')<=families.lastIndexOf('crossing');
-    const build=(attempt%4<2)===resetFirst?synthesizeResetPuzzle:synthesizeCrossingPuzzle;
-    return placePuzzle(build({...context,target:context.target??puzzleTarget(context)}),context);
+    return alternateFamily(context);
   }
   return placePuzzle(program,context);
 }
@@ -119,7 +149,7 @@ function buildProgram({index,seed,remembered,history=[],target=puzzleTarget({ind
     // If switchbacks are already common in this run, sample other
     // dependencies first. The original grammar stays in the retry budget.
     const repeatPrism=target.factRoute==='routing'&&
-      (history.at(-1)?.title==='Prism return room'||recentPrisms(history)>=2);
+      (history.at(-1)?.title==='Prism return room'||varietyEvidence(history).recentPrisms>=2);
     if(!offerScale&&(attempt>=8||(!repeatPrism&&routing.filter(switchback).length<2)))
       return synthesizeRoutingPuzzle({index,seed,remembered,target,attempt});
   }
