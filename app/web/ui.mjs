@@ -78,7 +78,7 @@ const arrows = {
 };
 
 const example = new URLSearchParams(location.search).get('demo');
-const demo = ['seedling','prism','depot','balance','echo','loom','tram','shift','bells','sky','plate','convoy','kiln','tide','garden','pollen','winter','ferry','harbor','rain','aurora'].includes(example)
+const demo = ['seedling','prism','depot','balance','echo','loom','tram','shift','bells','sky','plate','banks','convoy','kiln','tide','garden','pollen','winter','ferry','harbor','rain','aurora'].includes(example)
   ? await (await import('./offline-demo.mjs'))[example+'Run']() : null;
 if (demo) {
   const back = document.createElement('a');

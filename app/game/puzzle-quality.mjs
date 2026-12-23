@@ -9,7 +9,7 @@ import {verifyPulse} from './pulse-proof.mjs';
 import {verifyBeacon} from './beacon-proof.mjs';
 import {verifyPrism} from './prism-proof.mjs';
 import {verifiesReturn} from './device-return.mjs';
-import {verifiedJourney} from './journey-proof.mjs';
+import {bankOutcomes,forcedTradeStation,verifiedJourney} from './journey-proof.mjs';
 import {ceramicField,verifyKiln} from './kiln-proof.mjs';
 import {duetField,verifyBells} from './bells-proof.mjs';
 import {verifySprint} from './sprint-proof.mjs';
@@ -172,6 +172,28 @@ export function puzzleHistoryEntry(proof,brief={},room,startFact) {
 }
 
 function graphFor(room,fact,maxStates){return buildPuzzleGraph(room,fact,maxStates,floorAreas);}
+
+// Use actual arrival and first-match effects, never the saved brief or
+// solution. Only display a prediction at a fork that commits to one payout.
+// A slow or incomplete search should leave the usual immediate preview alone.
+const bankCache=new WeakMap();
+export function bankForecast(room,fact,arrival,id){
+  if(!arrival||arrival.won||!room.water?.length||room.timers.length||
+    !fact?.subject||room.objects[2]?.id!==fact.definition.objectId||
+    !room.objects[2].actions.length||!testConditions(room.water,arrival.values))return;
+  const step=advance(room,arrival,{type:'interact',id});
+  if(!step.changed)return;
+  let entry=bankCache.get(room);
+  if(!entry||entry.fact!==fact){
+    const graph=graphFor(room,fact,512);
+    entry=graph.exhaustive?{fact,graph,outcomes:bankOutcomes(graph)}:{fact};
+    bankCache.set(room,entry);
+  }
+  const {graph,outcomes}=entry;
+  if(!graph||outcomes[graph.indexOf(arrival)]!==-1)return;
+  const end=outcomes[graph.indexOf(step.state)];
+  if(end>0)return {water:Math.floor((end-1)/4),power:(end-1)%4};
+}
 
 // Validate the actual position even when a save has lost its guide. The
 // same graph also serves the optional concert display below.
@@ -441,6 +463,8 @@ export function analyzePuzzle(room,fact,solution,{maxStates=16000,checkTrades=fa
   const {used,relevant}=usedRules(room,graph,terrainUsed);
   const exact=canonical(room,fact,used,relevant,false,terrainUsed);
   const needed=futureNeeds(room,graph,used,terrainUsed);
+  const balances=journey==='spatial'?bankOutcomes(graph):null;
+  const payouts=new WeakMap();
   const groups=new Map(),areaCache=new Map();
   function offer(group,index,edge,travel=[]){
     const node=graph.nodes[index],after=graph.nodes[edge.to].state;
@@ -466,9 +490,12 @@ export function analyzePuzzle(room,fact,solution,{maxStates=16000,checkTrades=fa
         (['water','power'].includes(field)&&after.values[field]>node.state.values[field]&&condition[1]!== '<='))));
     if(!beneficial)return;
     const prior=group.options.get(id),remaining=canWin?graph.distance[edge.to]:null;
-    if(!prior||(!prior.canWin&&canWin)||(canWin&&prior.canWin&&remaining<prior.remainingInteractions))
-      group.options.set(id,{objectId:edge.action.id,operation:edge.operation,from:[node.state.x,node.state.y],before:node.state.values,
-        travel,canWin,remainingInteractions:remaining,after:after.values});
+    if(!prior||(!prior.canWin&&canWin)||(canWin&&prior.canWin&&remaining<prior.remainingInteractions)){
+      const option={objectId:edge.action.id,operation:edge.operation,from:[node.state.x,node.state.y],before:node.state.values,
+        travel,canWin,remainingInteractions:remaining,after:after.values};
+      group.options.set(id,option);
+      if(balances?.[edge.to]>0)payouts.set(option,balances[edge.to]);
+    }
   }
   for(const [index,node] of graph.nodes.entries()){
     if(!Number.isFinite(graph.distance[index])||node.state.won||room.timers.some(id=>node.state.values[id]>0))continue;
@@ -498,7 +525,8 @@ export function analyzePuzzle(room,fact,solution,{maxStates=16000,checkTrades=fa
   const decisions=[];
   for(const group of groups.values()){
     const options=[...group.options.values()],winning=options.filter(option=>option.canWin);
-    if(options.length>=2&&winning.length&&(winning.length<options.length||new Set(winning.map(option=>option.remainingInteractions)).size>1)){
+    const differentPayouts=balances&&new Set(winning.map(o=>payouts.get(o)).filter(Boolean)).size>1;
+    if(options.length>=2&&winning.length&&(differentPayouts||winning.length<options.length||new Set(winning.map(option=>option.remainingInteractions)).size>1)){
       decisions.push({values:group.values,area:group.area,options:options.slice(0,6)});
     }
   }
@@ -587,7 +615,9 @@ export function analyzePuzzle(room,fact,solution,{maxStates=16000,checkTrades=fa
   const prism=checkPrism&&!resets&&verifyPrism(room,fact,graph);
   const sprint=checkSprint&&verifySprint(room,graph);
   const tradeFinishes=checkTrades?verifyTrades(room,graph):undefined;
+  const repeated=balances&&forcedTradeStation(room,graph,selectedOperations);
   return {version:1,exhaustive:true,states:graph.nodes.length,interactions,decisions:decisions.length,productionChain,
+    ...(repeated?{repeatedTrade:repeated}:{}),
     ...(cargo?{cargo}:{}),
     ...(pulse?{pulse}:{}),
     ...(beacon?{beacon}:{}),
@@ -629,6 +659,8 @@ export function reviewPuzzle(room,fact,solution,{history=[],target,maxStates}={}
   if(target?.journey&&!proof.journey)fail('必须操作继承装置。Require #3 kind memory on every win. Keep memory read-only. '+
     (target.journey==='reset'?'At #3 raise a reserve and drain the other. Require a reset keeping that amount and restoring the other resource. No canal.':
       target.journey==='spatial'?'Keep the canal open from #3 until crossing. Require far-bank work without a reset.':'Require a reversible change on every win. Dry land, no reset needed.'));
+  if(proof.repeatedTrade)fail('同一装置必须反复兑换。Station #'+proof.repeatedTrade+
+    ' requires at least three water/charge exchanges on every win. Change its rates or let the other bank return resources.');
   if(target?.deviceRoute&&!proof.deviceRoute)fail('必须回访继承装置。Keep memory read-only. Use #3 kind memory, operate a separate station without a shared tile and return to #3 on every win. '+
     (target.deviceRoute==='echo'?'Allow free retries after expiry, including at a switch. Start the only timer at #3 and require it live on return.':'Use a reversible setting without timers.'));
   if(target?.usesPrism&&!proof.prism)fail('双面棱镜未通过。Check the rectangle, shared mirror field and both real orders. Require #3, charge top first for 1/3 or left first for 3/1. The second face is free. Bind outgoing.property prism to #7.');

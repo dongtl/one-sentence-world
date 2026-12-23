@@ -92,6 +92,17 @@ Try the [Pressure tram](http://127.0.0.1:4173/?demo=shift). You carried **3 char
 
 This offline example has a separate save. From room 9, automatic mode tries this rule first for ordinary tram jobs. A model can submit `tramShift` to choose the coil order, a target of 10 or 11 and the ticket stop. General model programs and fallback rooms must also pass delivery and retry checks. Run `npm run verify:shift` to check both languages, all three themes, touch controls and both rewards.
 
+### Two banks, one bonus
+
+[Try the Prismatic exchange](http://127.0.0.1:4173/?demo=banks) in a separate offline save. Use the seedling at #3 to open the canal. Each bank spends one unit to supply the other resource. The first bank gives two units, the second gives one. Which fact do you want to carry out?
+
+![The shore balancer shows both the immediate exchange and the one charge left after delivery.](docs/images/ui-v045-banks-en.png)
+
+* Select #4 or #5 to compare the results without spending a turn. Going to #4 first leaves **1 water**. Start at #5 to keep **1 charge**. Undo the first operation to change your mind.
+* Use the other bank, pay one of each at #6 and leave through #7. The inspector only predicts an exit balance when the selected action settles it for every winning route without another reset.
+
+Across eight fresh offline runs of eight rooms after the greenhouse, four of twelve apparatus crossings used to require three or more exchanges at one station. None did on the same runs after the change. New apparatus crossings with compulsory triple exchanges go back to the designer for revision. Existing saved rooms retain their rules. Run `npm run verify:banks` to check both routes in both languages and all three themes.
+
 ### Canal convoy
 
 Once the game is running, [try the canal convoy](http://127.0.0.1:4173/?demo=convoy). Use the seedling you carried in at #3 to launch five boats. Berths A through E run from top to bottom. Droplets mark water, bolts mark batteries. The two water boats start at B and D.

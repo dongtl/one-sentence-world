@@ -2,25 +2,32 @@
 // Copyright (c) 2026 Dong.
 import {validateCarriedFact} from './schema.mjs';
 const pair=(zh,en)=>({zh,en});
-// In a repeat device crossing the lift leaves 1/1. Convert before
+// In an exchange crossing the lift leaves 1/1. Convert before
 // crossing to keep charge, or bring condensed water back for a smaller trade.
 // Each order has a single exchange, even if the player revisits the shore.
-export function recoveryCrossing(context){
-  const draft=synthesizeCrossingPuzzle(context);
+export function recoveryCrossing(context,allowRecall=true){
+  const draft=synthesizeCrossingPuzzle(context,{exchange:!allowRecall});
   const [lift,far,shore]=draft.devices;
   const route=draft.fields.route?[['route','=',1]]:[];
   const operation=(built,water,power,add,zh,en)=>({
     when:[['bridge','=',1],['built','=',built],['water','=',water],['power','=',power]],
     set:{},add,text:pair(zh,en)
   });
-  // While only one bank has acted the lift can recall the shipment.
-  // Recover exactly the post-opening reserves, with no extra income.
-  lift.hint=pair('开闸后，若只操作了兑换或校准其中一台，可回这里撤回这批货，重新选顺序。',
-    'Open the canal. After either exchange or calibration alone, recall the batch here to choose a different order.');
-  for(const [built,water,power] of [[0,0,3],[1,3,0]]){
-    const recall=operation(built,water,power,{},'已撤回，恢复到开闸后的 1 水 1 电。','Batch recalled. Restored 1 water and 1 charge.');
-    recall.set={built:0,inspected:0,water:1,power:1};
-    lift.actions.push(recall);
+  if(allowRecall){
+    // While only one bank has acted the lift can recall the shipment.
+    // Recover exactly the post-opening reserves, with no extra income.
+    lift.hint=pair('开闸后，若只操作了兑换或校准其中一台，可回这里撤回这批货，重新选顺序。',
+      'Open the canal. After either exchange or calibration alone, recall the batch here to choose a different order.');
+    for(const [built,water,power] of [[0,0,3],[1,3,0]]){
+      const recall=operation(built,water,power,{},'已撤回，恢复到开闸后的 1 水 1 电。','Batch recalled. Restored 1 water and 1 charge.');
+      recall.set={built:0,...(draft.fields.inspected?{inspected:0}:{}),water:1,power:1};
+      lift.actions.push(recall);
+    }
+  }else{
+    draft.intro=pair('两岸各操作一次，先做的那边多产一格。交付要花 1 水 1 电。',
+      'Use each bank once. The first supplies one extra unit. Delivery costs 1 water and 1 charge.');
+    lift.hint=pair('用带来的装置开闸，余下 1 水 1 电。可以先去任意一岸。',
+      'Open the canal with the carried device. You will have 1 water and 1 charge. Start on either bank.');
   }
   shore.hint=pair('只能兑换一次。校准前用 1 水换 2 电，校准后用 1 水换 1 电。',
     'Exchange once. Spend 1 water for 2 charge before calibration or for 1 charge afterwards.');
@@ -38,14 +45,16 @@ export function recoveryCrossing(context){
     action.when.push(...route);
     action.set.built=1;
   }
-  draft.challenge=pair('5 号在近岸，只换一次。先兑换再去 4 号校准，交付后留 1 电。先校准再回来兑换，交付后留 1 水。'+
-    '中途可回 3 号撤回这批货。'+(route.length?'6 号控制信号，校准用 B 档，开渡口用 A 档。':''),
-    'Use #5 once. Exchange before calibrating at #4 to finish with 1 charge. Calibrate first and return to exchange to keep 1 water.'+
-    ' Recall at #3 after the first job.'+(route.length?' Use #6 to select B for calibration and A for delivery.':''));
+  draft.challenge=pair('近岸 5 号用水换电，对岸 4 号用电换水。先操作的给 2 格，后操作的给 1 格。'+
+    (route.length?'6 号控制信号，校准用 B 档，开渡口用 A 档。':'')+
+    (draft.fields.inspected?'交付前在对岸验证信号。':'')+(allowRecall?'只完成一岸时，可回 3 号撤回。':'想改顺序，可撤销上一步。'),
+    '#5 trades water for charge. Across the canal, #4 trades charge for water. The first gives 2 units, the other gives 1.'+
+    (route.length?' Use #6 to select B for calibration and A for delivery.':'')+
+    (draft.fields.inspected?' Verify the signal before delivery.':'')+(allowRecall?' Recall at #3 after the first job.':' Undo to change your order.'));
   return draft;
 }
 
-export function synthesizeCrossingPuzzle({index,seed,remembered,target,attempt=0}){
+export function synthesizeCrossingPuzzle({index,seed,remembered,target,attempt=0},{exchange=false}={}){
   const fact=validateCarriedFact(remembered),other=fact.definition.type==='resource'?fact.definition.field:'water',fund=other==='water'?'power':'water';
   const gated=Boolean(target.factRoute);
   const connected=gated?[['bridge','=',1]]:[];
@@ -58,7 +67,8 @@ export function synthesizeCrossingPuzzle({index,seed,remembered,target,attempt=0
   if(timed)fields.window={start:0,max:12,label:pair('校验窗口','Verification window')};
   if(routing)fields.route={start:0,max:1,label:pair('近岸信号档位','Near-shore signal mode')};
   const act=(when,set,add,zh,en)=>({when,set,add,text:pair(zh,en)}),clock=timed?[['window','>=',1]]:[],mode=value=>routing?[['route','=',value]]:[];
-  const theme=[['潮汐','Tidal'],['镜湖','Mirror-lake'],['雾港','Mist-harbor'],['折光','Prismatic']][(seed+index+attempt)%4],label=theme[0]+'渡口 '+index,labelEn=theme[1]+' crossing '+index;
+  const theme=[['潮汐','Tidal'],['镜湖','Mirror-lake'],['雾港','Mist-harbor'],['折光','Prismatic']][(seed+index+attempt)%4];
+  const label=theme[0]+(exchange?'交付台':'渡口 '+index),labelEn=theme[1]+(exchange?' delivery station':' crossing '+index);
   const devices=[
     {key:'sluice',kind:'relay',label:pair('水道升降机','Canal lift'),hint:pair('凭继承事实消耗一格'+zh(fund)+'连通水道。','Use the carried fact and one '+en(fund)+' to connect the canal.'),at:[3,3],stateField:'bridge',
       actions:[act([['memory','=',fact.value],['bridge','=',0],[fund,'>=',1]],{bridge:1},{[fund]:-1},
@@ -78,7 +88,7 @@ export function synthesizeCrossingPuzzle({index,seed,remembered,target,attempt=0
     actions:[act([['built','=',1],['inspected','=',0],...clock],{inspected:1},{},'信号已验证。','The signal is verified.')]});
   devices.push({key:'seal',kind:'lock',label:pair(label,labelEn),hint:pair('彼岸工作完成后，各用一格水电打开渡口。','After the far-side work, spend one water and one power to open the crossing.'),at:[7,3],stateField:'complete',
     actions:[act([[staged?'inspected':'built','=',1],['complete','=',0],['water','>=',1],['power','>=',1],...mode(0),...clock],{complete:1},{water:-1,power:-1},'渡口已打开。','The crossing opens.')]});
-  return {programVersion:1,title:pair(theme[0]+'彼岸',theme[1]+' far shore'),
+  return {programVersion:1,title:exchange?pair(theme[0]+'互供站',theme[1]+' exchange'):pair(theme[0]+'彼岸',theme[1]+' far shore'),
     intro:pair('先让水道连通，带着合适的资源到彼岸完成任务。','Connect the canal, then bring the right resource balance to the far-side task.'),
     challenge:pair('继承事实控制水道。平衡器留在近岸，校准台和渡口在彼岸；计算资源后再跨越水面，必要时返回近岸交换。',
       'The carried fact controls the canal. The balancer stays on the near shore; calibration and the exit are across the water. Plan resources before crossing, or return to exchange them.'),

@@ -54,8 +54,11 @@ function reserves(context){
   // Use separate attempts for prices and secondary rules. Otherwise
   // parity locks the same material to the same switch on every retry.
   const trial={...context,target:{...target,tags},attempt:Math.floor(attempt/4)};
-  if(target.journey==='spatial'&&context.director?.mode==='auto'&&target.tier>=3&&last&&
-    attempt<16&&tags.includes('exchange')&&!tags.includes('timed')&&target.minInteractions>=4)return recoveryCrossing(trial);
+  if(target.journey==='spatial'&&context.director?.mode==='auto'&&
+    attempt<16&&tags.includes('exchange')&&!tags.includes('timed')){
+    const recall=Boolean(target.tier>=3&&last&&target.minInteractions>=4);
+    return recoveryCrossing(trial,recall);
+  }
   return target.journey==='reset'?synthesizeResetPuzzle(trial):synthesizeCrossingPuzzle(trial);
 }
 

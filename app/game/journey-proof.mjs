@@ -24,6 +24,45 @@ function requiredOnEveryWin(graph,step){
   return true;
 }
 
+// Work backwards from all wins, without discarding the current sentence.
+// Unknown -> one reserve pair -> mixed is monotonic even with reversible
+// controls. Each node enters the queue at most twice.
+export function bankOutcomes(graph){
+  const scores=new Int8Array(graph.nodes.length),queue=[];
+  if(graph.exhaustive)for(const [i,{state}] of graph.nodes.entries()){
+    if(!state.won)continue;
+    scores[i]=1+4*state.values.water+state.values.power;
+    queue.push(i);
+  }
+  for(const i of queue)for(const {from,action} of graph.nodes[i].back){
+    if(action.type==='restore'||scores[from]===-1||scores[from]===scores[i])continue;
+    scores[from]=scores[from]===0?scores[i]:-1;
+    queue.push(from);
+  }
+  return scores;
+}
+
+// A candidate replay only tells us where to look. Block a converter only
+// when no winning route avoids a third pure trade at that one station.
+export function forcedTradeStation(room,graph,steps){
+  const counts=new Map();
+  const fields=graph.fields.filter(id=>!['water','power'].includes(id)&&!room.timers.includes(id));
+  for(const {object,delta} of steps){
+    if(delta.water*delta.power>=0)continue;
+    const n=(counts.get(object)??0)+1;
+    counts.set(object,n);
+    if(n!==3)continue;
+    const forced=requiredOnEveryWin(graph,(count,{action,operation},{values:a},{values:b})=>{
+      if(action.type!=='interact'||action.id!==object.id||
+        (b.water-a.water)*(b.power-a.power)>=0||fields.some(k=>a[k]!==b[k]))return count;
+      const op=object.actions[operation];
+      if(room.timers.some(k=>Object.hasOwn(op.set,k)||Object.hasOwn(op.add,k)))return count;
+      return count===2?fulfilled:count+1;
+    });
+    if(forced)return room.objects.indexOf(object)+1;
+  }
+}
+
 function needsStoredReset(graph,operated){
   const resources=['water','power'];
   // Track exactly which reserves still hold an increase supplied by #3.

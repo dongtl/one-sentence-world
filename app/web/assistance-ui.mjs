@@ -12,6 +12,7 @@ import {renderPlate} from './plate-guide.mjs';
 import {renderShift} from './shift-guide.mjs';
 import {renderConvoy} from './convoy-guide.mjs';
 import {waterBerths} from '../game/puzzle-convoy.mjs';
+import {bankForecast} from '../game/puzzle-quality.mjs';
 import {renderSky} from './sky-guide.mjs';
 import {bellForecast,renderBells} from './bells-guide.mjs';
 import {prismGuide} from './prism-guide.mjs';
@@ -453,6 +454,11 @@ export function renderAssistance({run,locale,selected,busy,rules,routes}){
   const details=element('device-rules'),forecast=element('operation-forecast'),content=element('rule-branches');
   details.hidden=!rules.branches.length;
   renderForecast(forecast,rules,room,current,en,bellForecast(run,selected,en,rules.route),instrument);
+  if(!instrument&&run.verification?.quality?.journey==='spatial'&&rules.branches.some(b=>b.selected)){
+    const end=bankForecast(room,run.startFact,rules.route?.arrival,selected);
+    if(end)forecast.prepend(node('strong',en?'Exit (no reset) · Water '+end.water+' · Charge '+end.power:
+      '不重置通关 · 水 '+end.water+' · 电 '+end.power,'bank-outcome'));
+  }
   if(rules.branches.length){
     const arrival=Boolean(rules.route?.actions.length);
     const timing=arrival?(en?'on arrival ':'抵达时 '):(en?'now ':'当前 ');

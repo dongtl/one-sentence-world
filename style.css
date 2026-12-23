@@ -452,6 +452,7 @@ dialog h2 { font-size: 23px; }
 .operation-forecast strong, .operation-forecast span { display: block; }
 .operation-forecast .forecast-effect { color: var(--text); margin-top: 2px; }
 .operation-forecast .forecast-clock { font-weight: 600; }
+.operation-forecast .bank-outcome {margin-bottom:3px;padding-bottom:3px;border-bottom:1px solid var(--line);color:var(--mint);}
 .game-note .effect-summary { display: block; color: var(--text); font-variant-numeric: tabular-nums; }
 #device-rules { font-size: 12px; border-top: 1px solid var(--line); padding-top: 7px; }
 #device-rules summary { cursor: pointer; color: var(--muted); }
