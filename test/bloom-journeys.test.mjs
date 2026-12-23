@@ -209,3 +209,32 @@ test('the garden loop does not just postpone the same prism return by one room',
   }
   assert(visits.size>=3,JSON.stringify([...visits]));
 });
+
+test('a slower victory via expired pollen invalidates a genuine fast delivery',async()=>{
+  const req=request(20261204),target=directorTarget(req);
+  const draft=(await generateRoom(req)).design;
+  draft.fields.collected={start:0,max:1,label:{zh:'已采过粉',en:'Collected once'}};
+  for(const pick of draft.devices[0].actions)pick.set.collected=1;
+  for(const id of ['dew','sun'])draft.devices[3].actions.push({
+    when:[['collected','=',1],['pollen','=',0],[id,'=',0]],set:{[id]:1},add:{},text:{zh:'过期授粉',en:'Deliver expired pollen.'}
+  });
+  const {room}=compilePuzzle(draft,req);
+  const direct=findSolution(room,bloom);
+  assert.equal(direct.status,'solved');
+  assert.equal(direct.actions.filter(a=>a.type==='interact').length,4);
+  const fast=reviewPuzzle(room,bloom,direct.actions,{target:{...target,usesBloom:false}});
+  assert.equal(fast.raceWindows,1);
+  assert.throws(()=>reviewPuzzle(room,bloom,direct.actions,{target}),/倒计时/);
+});
+
+test('a preview that runs out of search budget warns without asserting a loss',async()=>{
+  const {resetWarning}=await import('../app/web/presentation.mjs');
+  assert.equal(typeof resetWarning,'function');
+  const {room}=await generateRoom(request(20261204));
+  const flower={quality:{bloomRoute:'timed'}};
+  assert.match(resetWarning(room,bloom,flower,'zh-CN',1),/无法确认/);
+  assert.match(resetWarning(room,bloom,flower,'en',1),/could not verify/);
+  assert.equal(resetWarning(room,bloom,flower,'en'),null);
+  const water=captureFact(room,replay(room,[],bloom).state,'resource_water');
+  assert.match(resetWarning(room,water,flower,'en'),/cannot win/);
+});

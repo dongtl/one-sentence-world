@@ -263,6 +263,21 @@ function needsEdge(graph,required){
   return true;
 }
 
+function requiresFreshDelivery(room,graph,flower,timer){
+  // Only the flower can replenish this batch. An operation at another
+  // station must depend on it on every win, even after taking a detour.
+  if(room.fields[timer].start!==0||room.objects.some(o=>o!==flower&&o.actions.some(a=>
+    a.set[timer]>0||a.add[timer]>0)))return false;
+  return needsEdge(graph,e=>{
+    if(e.action.type!=='interact'||e.action.id===flower.id)return false;
+    const state=graph.nodes[e.from].state;
+    if(!state.values[timer])return false;
+    const expired=advance(room,{...state,values:{...state.values,[timer]:0}},e.action);
+    const after=graph.nodes[e.to].state.values;
+    return Object.keys(after).some(id=>!room.timers.includes(id)&&expired.state.values[id]!==after[id]);
+  });
+}
+
 function verifiedBloom(room,fact,graph,route,windows){
   const flower=room.objects.find(o=>o.id===fact.definition.objectId);
   if(!flower?.actions.length||!needsEdge(graph,e=>{
@@ -273,6 +288,7 @@ function verifiedBloom(room,fact,graph,route,windows){
       Object.keys(room.fields).some(id=>from[id]!==to[id]&&!room.timers.includes(id));
   }))return false;
   if(route==='timed'){
+    if(!windows.some(id=>requiresFreshDelivery(room,graph,flower,id)))return false;
     // A missed deadline must allow another try without a memory reset.
     if(!Number.isFinite(graph.distanceWithoutReset[0]))return false;
     for(const [index,node] of graph.nodes.entries()){
@@ -453,7 +469,7 @@ export function reviewPuzzle(room,fact,solution,{history=[],target,maxStates}={}
   const fail=message=>{throw Object.assign(new Error(message),{quality:proof});};
   if(!proof.exhaustive)fail('玩法状态搜索超出预算，尚不能证明选择与难度');
   if(target?.usesBloom&&!proof.bloomRoute)fail(target.factRoute==='timed'?
-    '必须从继承的花启动授粉倒计时，不能绕开这株花或要求重置。':
+    '必须从继承的花启动授粉倒计时，所有通关路线都要在过期前给其他花授粉，过期能重采。':
     '必须操作继承的花，并保留新装置的变化过冬，不能用资源重置绕过留种。');
   if(checkTrades&&(!proof.tradeFinishes||proof.resets))
     fail('资源博弈需要两种余量。无需重置，在无水道、无计时的房间完成真实兑换，开门时能留高水低电或低水高电，之后停止操作。');

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (c) 2026 Dong.
 
-import { isBeside, makeState, restoreFact, testConditions } from '../game/engine.mjs';
+import { findPlayableSolution, isBeside, makeState, restoreFact, testConditions } from '../game/engine.mjs';
 import { CARRY_FIELDS, validateCarriedFact } from '../game/schema.mjs';
 import {bindFact,assertInheritance} from '../game/facts.mjs';
 import {translate} from '../game/i18n.mjs';
@@ -151,6 +151,21 @@ export function factImpactText(room, proof, locale = 'zh-CN') {
     (next ? ' Step ' + proof.next.step + ' creates the next fact: ' + t(sentence) : '') :
     '第 ' + proof.difference.step + ' 步：' + proof.difference.action + '。保留：' + proof.difference.kept +
     ' 取掉：' + proof.difference.removed + (next ? ' 第 ' + proof.next.step + ' 步产生下一条事实：' + sentence : '');
+}
+
+export function resetWarning(room,fact,verification,language,maxStates=2400) {
+  const {status}=findPlayableSolution(room,fact,{maxStates});
+  if(status==='solved')return null;
+  if(status==='budget')return language==='en'
+    ?'The preview could not verify a win after this reset. Go back if you want to keep playing from here.'
+    :'预览暂时无法确认重置后能否通关。可以返回继续当前进度。';
+  const advice=verification?.quality?.bloomRoute
+    ? ['返回继续操作，或重开本关找回带来的花。','Go back to continue, or restart the room to recover the flower.']
+    : verification?.factRoute==='exchange'
+      ? ['返回继续兑换，或重开本关恢复起点。','Go back to keep trading, or restart this room to recover.']
+      : ['可以返回改选水量或电量。','Go back and keep water or charge instead.'];
+  return language==='en'?'This fact is true, but you cannot win after this reset. '+advice[1]
+    :'这句话是真的，但这样重置后无法通关。'+advice[0];
 }
 
 export function resetConsequence(room, state, fact, completed = false) {

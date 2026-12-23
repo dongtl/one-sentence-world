@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (c) 2026 Dong.
 
-import { advance, findPlayableSolution, isBeside, makeState, restoreFact, testConditions } from '../game/engine.mjs';
+import { advance, isBeside, makeState, restoreFact, testConditions } from '../game/engine.mjs';
 import { readRoomMemory } from '../game/memory.mjs';
 import {resetOutcomes} from '../game/reset-outcomes.mjs';
 import { assertInheritance, captureFact, factSentence, listMemoryFacts, normalizeMemoryDefinitions } from '../game/facts.mjs';
 import { LANGUAGE_KEY, languageFor, memorySentence, missingEnglish, translate } from '../game/i18n.mjs';
 import { greenhouse, ROOM_NAMES } from '../game/rooms.mjs';
 import { factLabel, validateCarriedFact, validateRoom } from '../game/schema.mjs';
-import { EXIT_MARKER, factImpactText, inspectMarker, missionFor, previewFactChange, readResetRecord, resetConsequence } from './presentation.mjs';
+import { EXIT_MARKER, factImpactText, inspectMarker, missionFor, previewFactChange, readResetRecord, resetConsequence, resetWarning } from './presentation.mjs';
 import { paintBoard } from './visuals.mjs';
 import { advanceInWorker } from './generation-client.mjs';
 import { BACKUP_KEY, SAVE_KEY, loadSavedRun, persistSavedRun } from './saves.mjs';
@@ -1024,18 +1024,11 @@ function revealPreview(record) {
     '重置并保留这一句');
   const trade=run.verification?.factRoute==='exchange';
   const flower=run.verification?.quality?.bloomRoute;
-  const blocked=!won&&!branch&&(flower||trade||currentResetChoices()!==null)&&
-    findPlayableSolution(run.room,fact,{maxStates:2400}).status==='unsolved';
-  element('preview-consequence').classList.toggle('unwinnable',blocked);
-  if(blocked){
-    const advice=flower
-      ? ['返回继续操作，或重开本关找回带来的花。','Go back to continue, or restart the room to recover the flower.']
-      : trade
-      ? ['返回继续兑换，或重开本关恢复起点。','Go back to keep trading, or restart this room to recover.']
-      : ['可以返回改选水量或电量。','Go back and keep water or charge instead.'];
-    element('preview-consequence').textContent=language==='en'
-      ?'This fact is true, but you cannot win after this reset. '+advice[1]
-      :'这句话是真的，但这样重置后无法通关。'+advice[0];
+  const warning=!won&&!branch&&(flower||trade||currentResetChoices()!==null)&&
+    resetWarning(run.room,fact,run.verification,language);
+  element('preview-consequence').classList.toggle('unwinnable',Boolean(warning));
+  if(warning){
+    element('preview-consequence').textContent=warning;
     element('preview-confirm').textContent=language==='en'?'Reset anyway':'仍然重置';
   }else if(!won&&flower==='reset'&&run.verification.source==='offline'&&fact.value===1&&
       fact.definition.id===run.verification.factProof?.next?.definitionId){
