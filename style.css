@@ -579,6 +579,31 @@ dialog h2 { font-size: 23px; }
 :is(#ferry-guide,#cargo-guide) button[data-load="water"] {color:var(--water);}
 :is(#ferry-guide,#cargo-guide) button[data-load="power"] {color:var(--gold);}
 :is(#ferry-guide,#cargo-guide) button:is(:hover,[aria-pressed="true"]) {border-color:currentColor;background:var(--surface);}
+#ferry-guide #compare-ferry {background:var(--success-surface);border:1px solid var(--mint);color:var(--mint);padding:3px 7px;border-radius:7px;line-height:1.3;}
+#ferry-guide #compare-ferry:hover {background:var(--surface-hover);}
+.ferry-heading,.ferry-basis {display:flex;align-items:center;justify-content:space-between;gap:8px;}
+.ferry-heading h2 {font-size:clamp(17px,4vw,22px);line-height:1.3;}
+.ferry-heading button,.ferry-basis button {flex:none;font-size:12px;padding:6px 9px;}
+#ferry-estimate {margin-top:10px;font-size:13px;color:var(--muted);line-height:1.55;}
+#ferry-estimate table {width:100%;border-collapse:collapse;margin:14px 0;color:var(--text);font-variant-numeric:tabular-nums;}
+#ferry-estimate th {text-align:left;font-weight:650;}
+#ferry-estimate thead {color:var(--muted);font-size:12px;border-bottom:1px solid var(--line);}
+#ferry-estimate th:not(:first-child),#ferry-estimate td {text-align:right;}
+#ferry-estimate thead th {padding:0 0 5px;}
+#ferry-estimate thead :is(:nth-child(2),:nth-child(3))::before {content:"";display:inline-block;width:7px;height:7px;margin-right:4px;border-radius:2px;background:var(--water);}
+#ferry-estimate thead :nth-child(3)::before {background:var(--gold);}
+#ferry-estimate tbody tr {background:linear-gradient(to right,var(--water) var(--here),var(--gold) var(--here) var(--total),var(--surface) var(--total)) bottom / 100% 5px no-repeat;}
+#ferry-estimate tbody :is(th,td) {padding:10px 0 14px;}
+#ferry-estimate small {display:block;color:var(--muted);font-size:11px;font-weight:500;}
+#ferry-estimate td {font-size:16px;}
+#ferry-estimate td:last-child {font-size:20px;font-weight:750;}
+.ferry-delta {display:block;color:var(--mint);font-size:17px;}
+.ferry-note {margin-top:4px;}
+@media(max-width:380px){
+  #ferry-comparison {padding:12px;}
+  #ferry-estimate thead {font-size:11px;}
+  #ferry-estimate tbody th {font-size:12px;}
+}
 .trade-pair[data-matched="true"] {color:var(--mint);border-color:var(--mint);background:var(--success-surface);}
 .garden-petal {color:var(--water);width:4px;height:4px;margin:0 5px;background:var(--text);box-shadow:0 -4px,0 4px,4px 0,-4px 0;}
 .trade-pair[data-pair="power"] .garden-petal {color:var(--gold);transform:rotate(45deg);}

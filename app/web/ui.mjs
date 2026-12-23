@@ -11,6 +11,7 @@ import { factLabel, validateCarriedFact, validateRoom } from '../game/schema.mjs
 import { EXIT_MARKER, factImpactText, inspectMarker, missionFor, previewFactChange, readResetRecord, resetConsequence, resetWarning } from './presentation.mjs';
 import { paintBoard } from './visuals.mjs';
 import {cargoInstruments} from './cargo-guide.mjs';
+import {attachFerryComparison} from './ferry-comparison-ui.mjs';
 import { advanceInWorker } from './generation-client.mjs';
 import { BACKUP_KEY, SAVE_KEY, loadSavedRun, persistSavedRun } from './saves.mjs';
 import { attachAudioControls } from './audio-ui.mjs';
@@ -237,7 +238,7 @@ async function translateSavedRoom() {
 }
 
 function awaitingInput() {
-  return busy || preview !== null || previewDialog.open || restartDialog.open || branchDialog.open;
+  return busy || preview !== null || previewDialog.open || restartDialog.open || branchDialog.open || ferryComparison.open;
 }
 
 function meter(id, value) {
@@ -693,6 +694,7 @@ function render() {
   inspectHint.disabled=busy;
   renderInspector(inspection,rules,inspectionId);
   renderAssistance({run,locale:language,selected:inspectionId,busy,rules});
+  element('compare-ferry').disabled=busy||walking.active();
   if(previousInspection!==inspectionId||previousInspectionRoom!==room){
     document.querySelector('.inspector-body').scrollTop=0;
     document.querySelector('.inspection-heading').scrollTop=0;
@@ -1237,6 +1239,10 @@ element('request-hint').addEventListener('click',()=>{
 inspectHint.addEventListener('click',()=>{
   if(hintTarget&&!walking.active()&&!awaitingInput())selectDevice(hintTarget,inspectHint);
 });
+const ferryComparison=attachFerryComparison(()=>{
+  if(awaitingInput()||walking.active())return null;
+  return {run,language};
+});
 for(const id of ['ferry-guide','cargo-guide'])element(id).addEventListener('click',event=>{
   const button=event.target.closest('button[data-object-id]');
   if(button&&!button.hidden)selectDevice(button.dataset.objectId,button);
@@ -1317,6 +1323,7 @@ branchDialog.addEventListener('close', () => {
 });
 
 window.addEventListener('keydown', event => {
+  if(ferryComparison.open)return;
   if(event.key==='Escape'&&walking.active()){event.preventDefault();walking.cancel();return;}
   if(audioMenu.open&&event.key==='Escape'){audioMenu.open=false;return;}
   if(memorySheet.open||audioMenu.open)return;

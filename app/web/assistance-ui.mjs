@@ -2,7 +2,8 @@
 // Copyright (c) 2026 Dong.
 import {roomReadout,conditionView,fieldLabel,deviceNumber} from '../game/assistance.mjs';
 import {loomGuide} from '../game/loom-guide.mjs';
-import {cargoOffer,directorLabel,readFactRoute} from '../game/director.mjs';
+import {directorLabel,readFactRoute} from '../game/director.mjs';
+import {builtInFerry,ferryDecision} from './ferry-tradeoff.mjs';
 import {cargoGuide} from './cargo-guide.mjs';
 import {translate} from '../game/i18n.mjs';
 import {makeState,testConditions} from '../game/engine.mjs';
@@ -220,8 +221,11 @@ function renderBloom({room,current,verification,startFact},en){
   bar.hidden=false;
 }
 
-function renderFerry({room,current,verification,startFact,puzzleHistory},en,selected,busy){
+function renderFerry(run,en,selected,busy){
+  const {room,current,verification,startFact}=run;
   const bar=element('ferry-guide'),proof=verification?.quality?.ferry;
+  const compare=element('compare-ferry');
+  compare.hidden=true;
   bar.hidden=true;
   if(!proof||!room.water?.length)return;
   const boats=['water','power'].map(k=>room.objects.find(o=>o.id===proof[k]));
@@ -230,8 +234,7 @@ function renderFerry({room,current,verification,startFact,puzzleHistory},en,sele
   let phase='choose',status='';
   const add=(device,text,load='')=>items.push({device,text,load});
   const available=o=>o.actions.find(a=>testConditions(a.when,values));
-  const builtIn=verification.source==='offline'&&Array.isArray(verification.design?.devices)&&verification.design.devices.map(d=>d?.key).join('/')===
-    'waterBoat/powerBoat/signal/crane/tester/receipt';
+  const builtIn=builtInFerry(verification);
   if(!testConditions(room.water,values)){
     if(boats.every(available)){
       // A reset can keep both guards true but change the eventual cargo.
@@ -254,8 +257,10 @@ function renderFerry({room,current,verification,startFact,puzzleHistory},en,sele
       add(receipt,en?'Sign for cargo':'签收交货');
     }else{
       phase='jobs';
-      if((values[crane.stateField]||values[tester.stateField])&&cargoOffer(load,puzzleHistory)){
-        status=en?(home?'3 water':'3 charge')+' → shortcut next':(home?'留 3 水':'留 3 电')+' · 下关有捷径';
+      const decision=ferryDecision(run);
+      if(decision){
+        compare.textContent=decision.follow?(en?'Compare · Shortcut?':'比较回合 · 捷径划算吗？'):(en?'Compare turns':'比较本关回合');
+        compare.hidden=false;
       }
       add(signal,(en?'Signal ':'信号 ')+(values[signal.stateField]?'B':'A'));
       for(const [job,name] of [[crane,en?'Lift':'吊装'],[tester,en?'Test':'验货']]){
@@ -265,6 +270,7 @@ function renderFerry({room,current,verification,startFact,puzzleHistory},en,sele
       }
     }
   }else return; // Model-authored jobs can have entirely different controls.
+  element('ferry-status').hidden=!compare.hidden;
   renderChoices(bar,room,{phase,status,items},en,selected,busy);
 }
 
@@ -286,7 +292,7 @@ function renderChoices(bar,room,{phase,status,items},en,selected,busy){
   const title=bar.querySelector('strong');
   if(title.textContent!==status)title.textContent=status;
   bar.dataset.phase=phase;
-  bar.querySelectorAll('button').forEach((button,i)=>{
+  bar.querySelectorAll('button.trade-pair').forEach((button,i)=>{
     const item=items[i];button.hidden=!item;
     if(!item){delete button.dataset.objectId;return;}
     const {device,text,load}=item;

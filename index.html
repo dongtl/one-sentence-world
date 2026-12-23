@@ -134,6 +134,7 @@
         <div id="bloom-guide" class="trade-guide" aria-live="polite" aria-atomic="true" hidden></div>
         <div id="ferry-guide" class="trade-guide" hidden>
           <strong id="ferry-status" aria-live="polite"></strong>
+          <button id="compare-ferry" type="button" aria-haspopup="dialog" aria-controls="ferry-comparison" hidden></button>
           <button type="button" class="trade-pair" aria-controls="inspector" hidden></button>
           <button type="button" class="trade-pair" aria-controls="inspector" hidden></button>
           <button type="button" class="trade-pair" aria-controls="inspector" hidden></button>
@@ -299,6 +300,16 @@
         <button class="quiet" value="edit" autofocus data-i18n="修改句子">修改句子</button>
         <button id="preview-confirm" class="primary" value="confirm" data-i18n="重置并保留这一句">重置并保留这一句</button>
       </div>
+    </form>
+  </dialog>
+
+  <dialog id="ferry-comparison" aria-labelledby="ferry-comparison-title">
+    <form method="dialog">
+      <div class="ferry-heading">
+        <h2 id="ferry-comparison-title"></h2>
+        <button id="close-ferry-comparison" type="submit" class="quiet" autofocus data-i18n="返回游戏">返回游戏</button>
+      </div>
+      <div id="ferry-estimate" aria-live="polite" aria-atomic="true"></div>
     </form>
   </dialog>
 

@@ -18,6 +18,14 @@ Automatic selection occasionally proposes this fork for crossings. AI can design
 
 [See another river crossing](docs/images/ui-v016-route-en.png)
 
+### Does the shortcut pay off?
+
+When the second job costs one unit, select **Compare** above the map. Both rows start on your current tile and include walking, operations and the exit. The default follows the device buttons. If manual footwork can save turns, **Fewest turns** shows that comparison too. Trying either view costs no turns and keeps your save intact.
+
+![Charge ferry comparison. Spending one takes 15 turns here and 35 next. Switching the signal takes 28 here and 17 next.](docs/images/ui-v030-tradeoff-en.png)
+
+Here a 13-turn detour saves 18 turns later. From a different side of the tester, the detour can cost 21 turns. The game checks both continuations locally, keeping the cargo fact with **offline generation** and **automatic selection**. It shows only this room if it cannot verify both follow-ups. A different fact, custom challenge or AI design can change the result. Run `npm run verify:tradeoff` to reproduce the comparison.
+
 ### What is the third unit worth?
 
 At the ferry exit, keep a sentence about the cargo and leave the challenge on automatic. In these demos, two units require a manual round trip. With three units you can pay one to start immediately or take the trip to save it. From the same starting tile the shortest manual route takes 35 turns. Express takes 17.
