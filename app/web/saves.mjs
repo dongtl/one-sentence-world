@@ -6,7 +6,7 @@ import { assertInheritance } from '../game/facts.mjs';
 import { readState } from '../game/state.mjs';
 import { mergeAssetLibrary, validateAssetLibrary, validateCarriedFact, validateRoom } from '../game/schema.mjs';
 import { readResetRecord } from './presentation.mjs';
-import {lighthouseEntry,readPuzzleHistory,refreshDeliveryProof} from '../game/puzzle-quality.mjs';
+import {devicePairEntry,lighthouseEntry,readPuzzleHistory,refreshDeliveryProof} from '../game/puzzle-quality.mjs';
 import {readUndo} from './undo.mjs';
 import {prismOpening,readDirectorContract} from '../game/director.mjs';
 
@@ -60,7 +60,8 @@ function normalizeRun(data, greenhouse) {
   if(latest&&!verification?.quality?.ferry)delete latest.ferryChoice;
   if(latest){
     delete latest.beaconLight;
-    Object.assign(latest,lighthouseEntry(room,verification?.quality));
+    delete latest.devicePair;
+    Object.assign(latest,lighthouseEntry(room,verification?.quality),devicePairEntry(room,verification?.quality,startFact));
   }
   return {formatVersion: 2, seed: data.seed, index: data.index, room, current, startFact,
     entryPhrase: phrase(data.entryPhrase), latestPhrase: phrase(data.latestPhrase),

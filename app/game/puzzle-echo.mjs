@@ -6,13 +6,15 @@ const eq=(field,value)=>[field,'=',value];
 const action=(when,set,add,zh,en)=>({when,set,add,text:pair(zh,en)});
 export const echoTitle=pair('回声灯塔','Echo lighthouse');
 
-export function echoPuzzle({index,remembered},turns){
-  const name='引航灯 '+index,english='Harbor light '+index;
+export function echoPuzzle({index,remembered,target},turns){
+  const inherited=target?.deviceRoute==='echo';
+  const name=inherited?'引航灯':'引航灯 '+index,english=inherited?'Harbor light':'Harbor light '+index;
   const transmit=eq('receive',0),receive=eq('receive',1);
   const catching=[eq('sent',1),eq('caught',0),receive];
   const lighting=[eq('caught',1),eq('lit',0)];
-  return {programVersion:1,title:{...echoTitle},layout:'open',resources:{water:2,power:2},
-    intro:pair('在灯塔发信，切到接收档，再回灯塔收信。最后点亮引航灯。',
+  return {programVersion:1,title:inherited?pair('回声接力','Echo relay'):{...echoTitle},layout:'open',resources:{water:2,power:2},
+    intro:inherited?pair('用新带来的 3 号装置发信，在 4 号切到接收档，赶回 3 号收信，最后去 5 号点灯。','Send from your new device #3. Switch #4 to receive, hurry back to #3 to catch the echo, then light #5.'):
+      pair('在灯塔发信，切到接收档，再回灯塔收信。最后点亮引航灯。',
       'Send from the lighthouse, switch to receive, return to catch the echo and light the harbor.'),
     challenge:pair('共 '+turns+' 拍，每步和每次操作都耗一拍。提前收信花 2 电，剩 1 拍免费。错过就切回发射档免费重发。收信后可直接点灯，或切回发射档换满水。',
       'You have '+turns+' beats. Every step and action takes one. Catch early for 2 power or on beat 1 for free. If you miss, switch to send for a free retry. After catching, light directly or switch back to refill water.'),
@@ -25,7 +27,8 @@ export function echoPuzzle({index,remembered},turns){
           'Send using the carried fact, trading 1 water for 1 power. In receive mode, catch before expiry. Use Wait to reach 1 for a free catch. At 0, switch to send and retry.'),
         actions:[
           action([eq('memory',remembered.value),eq('sent',0),transmit,['water','>=',1]],{sent:1,pulse:turns},{water:-1,power:1},
-            '信号已发出。切到接收档，返回灯塔收信。','Signal sent. Switch to receive and return to the lighthouse.'),
+            inherited?'信号已发出。在 4 号切到接收档，赶回 3 号收信。':'信号已发出。切到接收档，返回灯塔收信。',
+            inherited?'Signal sent. Switch #4 to receive and return to #3.':'Signal sent. Switch to receive and return to the lighthouse.'),
           action([eq('sent',1),eq('caught',0),transmit,eq('pulse',0)],{pulse:turns},{},
             '已免费重发，切到接收档再回来。','Signal resent for free. Switch to receive and return.'),
           action([...catching,eq('pulse',1)],{caught:1,pulse:0},{},

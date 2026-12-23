@@ -41,6 +41,19 @@ At the lighthouse exit, keep **“The beacon is lit.”** with automatic selecti
 
 The demo has its own local save. **Restart room** restores the light if you lose it in a reset. It also lets you try the other order.
 
+### Keep the lighthouse or take the prism?
+
+At the [twin prism](http://127.0.0.1:4173/?demo=prism) exit, leave **Your next challenge** on automatic. Pick a card to preview the next puzzle. Only the fact you confirm travels with you.
+
+![Four facts at the same exit. The lighthouse offers gear calibration and the prism offers a timed echo.](docs/images/ui-v036-choice-en.png)
+
+* **Keep the lighthouse** for an untimed puzzle. In the offline room, #3 drives the tide gauge and #4 changes direction. Check the gear steps before you turn. Mark 1, then pay 2 charge to open the gate or reach 5 to keep a full battery.
+* **Take the prism** to race the echo. Send at #3, switch to receive at #4 and return to #3. Collect early for 2 charge or wait for the last beat to collect for free. If time runs out, switch back to send and try again.
+
+After early pollination or winter, the old plant and the new honey or seeds offer the same choice. Even a plant that lost its bloom can drive the gauge. Selecting a specific challenge overrides the automatic routes. An AI design can change the machinery. The verifier checks that winning requires using the chosen object, working elsewhere and returning to it.
+
+In v0.35 all 32 tested pairs after the fog crossing repeated the same station order. In v0.36, `npm run measure:prism` tests both crossings and both first faces across 16 starts. The two devices lead to distinct mechanics and station orders in all 64 pairs. The script also replays water and charge for 256 continuations in total. Run `npm run verify:choices` to check the cards and play both routes with isolated saves.
+
 ### One telegram before the storm
 
 Choose **“The battery is full”** and leave the challenge on automatic. At **Storm Post**, send from #3. The demo gives you 9 turns. Reading and thinking cost nothing. The two route buttons above the map count both walking and operating devices.

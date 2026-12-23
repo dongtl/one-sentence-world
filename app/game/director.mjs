@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (c) 2026 Dong.
-import {crowdedProfile,historyFamily,puzzleTarget,readPuzzleHistory} from './puzzle-quality.mjs';
+import {crowdedProfile,deviceKey,historyFamily,puzzleTarget,readPuzzleHistory} from './puzzle-quality.mjs';
 import {tideLockTitle} from './puzzle-tide.mjs';
 import {harborTarget} from './harbors.mjs';
 export const DIRECTOR_MODES=['auto','exchange','routing','timed','reset','spatial'];
@@ -86,6 +86,14 @@ export function prismOpening(fact,history,nextIndex){
   return Boolean(rows.length===1&&marker&&marker.sourceRoomId===fact.sourceRoomId&&
     marker.kind===fact.subject?.kind&&['id','objectId','subjectId','field','property'].every(key=>marker[key]===fact.definition[key]));
 }
+export function deviceRoute(fact,history,nextIndex){
+  if(![2,3].includes(nextIndex)||fact?.definition?.type!=='boolean'||!fact.subject)return;
+  const rows=readPuzzleHistory(history),pair=rows.at(-1)?.devicePair;
+  if(rows.length!==nextIndex-1||!pair)return;
+  const key=deviceKey(fact);
+  if(key===pair.older)return 'tune';
+  if(key===pair.earned)return 'echo';
+}
 export function directorTarget(context){
   const target=puzzleTarget(context),{mode}=normalizeDirector(context.director);
   if(mode==='auto'){
@@ -95,6 +103,10 @@ export function directorTarget(context){
     const flower=bloomRoute(context.remembered,context.history,context.seed,context.director?context.index:undefined);
     if(flower)return {...target,factRoute:flower,usesBloom:true,tags:[flower,'resource'],
       ...(flower==='timed'?{requiresTimeWindow:true}:{})};
+    const device=context.director&&deviceRoute(context.remembered,context.history,context.index);
+    if(device)return {...target,deviceRoute:device,...(device==='echo'?
+      {factRoute:'timed',tags:['resource','timed'],requiresTimeWindow:true,minInteractions:4}:
+      {factRoute:'routing',tags:['resource','routing'],requiresReversibleRouting:true,minInteractions:5})};
     const factRoute=resourceRoute(context.remembered,context.history);
     if(!factRoute)return target;
     if(context.director&&pulseOpening(context.remembered,context.history,context.index))

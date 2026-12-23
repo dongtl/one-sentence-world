@@ -8,6 +8,7 @@ import {verifyCargo} from './puzzle-cargo.mjs';
 import {verifyPulse} from './pulse-proof.mjs';
 import {verifyBeacon} from './beacon-proof.mjs';
 import {verifyPrism} from './prism-proof.mjs';
+import {verifiesReturn} from './device-return.mjs';
 
 const DIRECTIONS=[[0,-1],[1,0],[0,1],[-1,0]];
 const TAGS=['resource','exchange','routing','ordering','timed','reset','spatial'];
@@ -47,6 +48,27 @@ const hash=text=>{let a=2166136261,b=0x9e3779b9;for(let i=0;i<text.length;i++){
   a=Math.imul(a^text.charCodeAt(i),16777619);b=Math.imul(b^text.charCodeAt(i),2246822519);
 }return (a>>>0).toString(16).padStart(8,'0')+(b>>>0).toString(16).padStart(8,'0');};
 const shortHash=value=>typeof value==='string'&&/^[a-f0-9]{16}$/.test(value);
+// Remember which object did which job, never a second state or a sentence.
+// IDs can recur in other programs generated for the same seed and index.
+export function deviceKey({sourceRoomId,definition:d,subject}){
+  return hash(JSON.stringify([sourceRoomId,d.id,d.objectId,d.subjectId,d.field,d.property,subject?.kind]));
+}
+function pairEntry(pair){
+  const {older,earned}=pair??{};
+  return shortHash(older)&&shortHash(earned)&&older!==earned?{devicePair:{older,earned}}:{};
+}
+export function devicePairEntry(room,proof,startFact){
+  if(!proof?.prism&&!['timed','reset'].includes(proof?.bloomRoute))return {};
+  const devices=room?.memoryFacts?.filter(d=>d.type==='boolean');
+  if(devices?.length!==2||startFact?.definition?.type!=='boolean')return {};
+  const older=devices.find(d=>d.id===startFact.definition.id),earned=devices.find(d=>d!==older);
+  if(!older||older.objectId!==room.objects[2]?.id||older.objectId===earned.objectId)return {};
+  const key=definition=>{
+    const subject=room.objects.find(o=>o.id===definition.objectId);
+    if(subject?.actions.length)return deviceKey({sourceRoomId:room.id,definition,subject});
+  };
+  return pairEntry({older:key(older),earned:key(earned)});
+}
 export function readInteractionPattern(pattern){
   if(typeof pattern!=='string'||!/^[a-nR]{1,128}$/.test(pattern))return;
   let next=97;
@@ -98,7 +120,7 @@ export function readPuzzleHistory(input) {
     Number.isInteger(item.interactions)&&item.interactions>=0&&item.interactions<=200&&
     Number.isInteger(item.decisions)&&item.decisions>=0&&item.decisions<=10000&&
     Number.isInteger(item.tier)&&item.tier>=1&&item.tier<=4&&typeof item.title==='string'&&item.title.length<=100)
-    .map(({v,mechanics,strategy,profile,interactions,decisions,tier,title,family,pattern,productionChain,tradeChoice,bloomRoute,ferryChoice,cargoField,beaconLight})=>({v,mechanics,strategy,profile,interactions,decisions,tier,title,...patternEntry(pattern),...chainEntry(productionChain),...bloomEntry(bloomRoute),...lightEntry(beaconLight),
+    .map(({v,mechanics,strategy,profile,interactions,decisions,tier,title,family,pattern,productionChain,tradeChoice,bloomRoute,ferryChoice,cargoField,beaconLight,devicePair})=>({v,mechanics,strategy,profile,interactions,decisions,tier,title,...patternEntry(pattern),...chainEntry(productionChain),...bloomEntry(bloomRoute),...lightEntry(beaconLight),...pairEntry(devicePair),
       ...(['water','power'].includes(cargoField)?{cargoField}:{}),
       ...(tradeChoice===true?{tradeChoice:true}:{}),
       ...(ferryChoice===true?{ferryChoice:true}:{}),
@@ -118,11 +140,12 @@ export function puzzleTarget({index=1,seed=0,history=[]}={}) {
   return {tier,tags:[...tags],minInteractions:tier<3?3:4,minDecisions:tier<4?1:2};
 }
 
-export function puzzleHistoryEntry(proof,brief={},room) {
+export function puzzleHistoryEntry(proof,brief={},room,startFact) {
   return {v:1,mechanics:proof.mechanics,strategy:proof.strategy,profile:proof.tags.join('+'),...patternEntry(proof.pattern),...chainEntry(proof.productionChain),
     ...(proof.tradeFinishes?{tradeChoice:true}:{}),
     ...(proof.ferry?{ferryChoice:true}:{}),
     ...lighthouseEntry(room,proof),
+    ...devicePairEntry(room,proof,startFact),
     ...(proof.cargo?{cargoField:proof.cargo.field}:{}),
     ...bloomEntry(proof.bloomRoute),
     interactions:Math.min(200,proof.interactions),decisions:Math.min(10000,proof.decisions),tier:proof.tier??1,
@@ -369,7 +392,7 @@ function verifiedBeacon(room,fact,graph){
     graph.nodes[e.to].state.values.water===proof.water))return proof;
 }
 
-export function analyzePuzzle(room,fact,solution,{maxStates=16000,checkTrades=false,checkCargo=false,bloomRoute,checkPulse=false,checkBeacon=false,checkPayment=false,checkPrism=false}={}) {
+export function analyzePuzzle(room,fact,solution,{maxStates=16000,checkTrades=false,checkCargo=false,bloomRoute,deviceRoute,checkPulse=false,checkBeacon=false,checkPayment=false,checkPrism=false}={}) {
   if(!Number.isInteger(maxStates)||maxStates<1||maxStates>16000)fail('玩法分析预算无效');
   let terrainUsed=false;
   const witness=replay(room,solution,fact,result=>{if(room.grid[result.state.y][result.state.x]==='~')terrainUsed=true;});
@@ -528,6 +551,7 @@ export function analyzePuzzle(room,fact,solution,{maxStates=16000,checkTrades=fa
     ...(pulse?{pulse}:{}),
     ...(beacon?{beacon}:{}),
     ...(prism?{prism}:{}),
+    ...(deviceRoute&&verifiesReturn(room,fact,graph,deviceRoute,relevant,positiveTimers)?{deviceRoute}:{}),
     ...(ferry?{ferry}:{}),
     ...(checkTrades?{tradeFinishes:verifyTrades(room,graph)}:{}),
     ...(bloomRoute&&verifiedBloom(room,fact,graph,bloomRoute,positiveTimers)?{bloomRoute}:{}),
@@ -544,9 +568,11 @@ export function reviewPuzzle(room,fact,solution,{history=[],target,maxStates}={}
   const checkCargo=target?.factRoute==='cargo';
   const proof=analyzePuzzle(room,fact,solution,{maxStates,checkTrades,checkCargo,checkPulse:target?.usesPulse,
     checkBeacon:target?.crossing==='beacon',checkPayment:target?.crossing==='ferry',checkPrism:target?.usesPrism,
-    bloomRoute:target?.usesBloom?target.factRoute:undefined});
+    deviceRoute:target?.deviceRoute,bloomRoute:target?.usesBloom?target.factRoute:undefined});
   const fail=message=>{throw Object.assign(new Error(message),{quality:proof});};
   if(!proof.exhaustive)fail('玩法状态搜索超出预算，尚不能证明选择与难度');
+  if(target?.deviceRoute&&!proof.deviceRoute)fail('必须回访继承装置。Every win must use #3 kind memory, operate another station without a shared tile, then return to #3. '+
+    (target.deviceRoute==='echo'?'Start the only timer at #3, require it live on return and allow retries after expiry.':'Use a reversible setting without timers.'));
   if(target?.usesPrism&&!proof.prism)fail('双面棱镜未通过。Check the rectangle, shared mirror field and both real orders. Require #3, charge top first for 1/3 or left first for 3/1. The second face is free. Bind outgoing.property prism to #7.');
   if(target?.crossing==='beacon'&&!proof.beacon)fail('灯塔两条记忆未通过。At #4 close the ford with 1–2 water, no charge and light on. Require a real reset. Keep water for #5 → #4 → #7 ending at 0/3, or keep light for #6 → #7 ending at 3/0.');
   if(target?.crossing==='ferry'&&!proof.ferry)fail('双线渡运未通过。Both ferries must keep 3 cargo until the same far job offers a local payment (3 to 2) or a return to shore keeping all 3 through delivery.');

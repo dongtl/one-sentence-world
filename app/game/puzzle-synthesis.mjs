@@ -23,6 +23,7 @@ import {loomPuzzle,loomTitle} from './puzzle-loom.mjs';
 import {compilePuzzle} from './puzzle-program.mjs';
 import {makeState,isBeside} from './engine.mjs';
 import {planWalk} from './navigation.mjs';
+import {sharesOperatingTile} from './device-return.mjs';
 
 function randomFor(seed,index,attempt){let state=(seed^Math.imul(index,2654435761)^Math.imul(attempt+1,2246822519))>>>0;
   return maximum=>{state^=state<<13;state^=state>>>17;state^=state<<5;return (state>>>0)%maximum;};}
@@ -39,6 +40,7 @@ function alternateFamily(context){
 // Keep its advertised challenge. Water fixes the family, so vary the need
 // to return to a switch. Charge leaves us free to vary the reset itself.
 export function synthesizeAlternative(context,visits,variant){
+  if(context.target?.deviceRoute)return instrumentPuzzle(context);
   if(context.target?.usesPrism)return prismPuzzle(context);
   if(context.target?.factRoute==='cargo')return cargoPuzzle(context);
   const {target,history=[],remembered}=context;
@@ -96,6 +98,7 @@ function placeLoom(context,beats){
   return loom;
 }
 export function synthesizePuzzle(context){
+  if(context.target?.deviceRoute)return instrumentPuzzle(context);
   if(context.target?.usesPrism)return prismPuzzle(context);
   if(context.target?.crossing==='beacon')return lighthousePuzzle(context);
   if(context.target?.crossing==='ferry')return ferryPuzzle(context);
@@ -146,6 +149,40 @@ export function synthesizePuzzle(context){
   return placePuzzle(program,context);
 }
 
+// A carried object has a fixed home at [1,1]. Give it the first job in
+// the program. The switch still needs a separate operating tile.
+function instrumentPuzzle(context){
+  const timed=context.target.deviceRoute==='echo';
+  const slots=floorPlan('gallery',context).deviceSlots;
+  const far=slots.filter(([x])=>x>4);
+  const finish=far[(context.attempt??0)%far.length];
+  const build=(at,turns,layout='gallery')=>{
+    const program=timed?echoPuzzle(context,turns):balancePuzzle(context);
+    const [source,control,exit]=program.devices;
+    program.devices[0]={key:source.key,kind:'memory',hint:source.hint,actions:source.actions};
+    program.layout=layout;
+    control.at=at;
+    exit.at=layout==='gallery'?finish:[7,3];
+    return program;
+  };
+  for(const at of slots.filter(([x])=>x<4)){
+    if(isBeside({x:2,y:1},at))continue;
+    if(!timed)return build(at);
+    const {room}=compilePuzzle(build(at,12),context);
+    const turns=echoTurns(room,context.remembered,[1,1],at);
+    if(turns<=12)return build(at,turns);
+  }
+  // A winding gallery can exceed the engine's 12-beat limit.
+  return build([3,3],7,'open');
+}
+
+function echoTurns(room,fact,source,control){
+  const start=planWalk(room,makeState(room,fact),source,true);
+  const out=planWalk(room,start.arrival,control,true);
+  const back=planWalk(room,out.arrival,source,true);
+  return out.actions.length+back.actions.length+3;
+}
+
 // Price the round trip from actual click-to-walk arrivals. Allow a switch
 // and at least two beats back at the beacon. The player may wait for one.
 export function placeEcho(context){
@@ -156,13 +193,8 @@ export function placeEcho(context){
     const preview=placePuzzle(echoPuzzle(context,12),placement);
     const {room}=compilePuzzle(preview,context);
     const [beacon,antenna]=preview.devices;
-    const shared=room.grid.some((row,y)=>[...row].some((tile,x)=>tile==='.'&&
-      isBeside({x,y},beacon.at)&&isBeside({x,y},antenna.at)&&!room.objects.some(o=>o.at[0]===x&&o.at[1]===y)));
-    if(shared)continue;
-    const start=planWalk(room,makeState(room,context.remembered),beacon.at,true);
-    const out=planWalk(room,start.arrival,antenna.at,true);
-    const back=planWalk(room,out.arrival,beacon.at,true);
-    const turns=out.actions.length+back.actions.length+3;
+    if(sharesOperatingTile(room,beacon.at,antenna.at))continue;
+    const turns=echoTurns(room,context.remembered,beacon.at,antenna.at);
     if(turns<=12)return placePuzzle(echoPuzzle(context,turns),placement);
   }
   return null;

@@ -532,9 +532,9 @@ dialog h2 { font-size: 23px; }
 .opening .branch-choices button strong {color:var(--text);font-size:15px;}
 .opening .branch-choices .challenge-name {color:var(--accent);}
 .opening .branch-choices span:last-child {font-size:13px;text-wrap:balance;}
-#memory-sheet.prism-exit .branch-choices {grid-template-columns:repeat(2,minmax(0,1fr));}
-.prism-exit .branch-choices button {grid-template-columns:44px minmax(0,1fr);gap:2px 8px;padding:9px;}
-.prism-exit .branch-choices canvas {grid-area:1/1/4/2;align-self:center;width:42px;height:42px;margin:0;}
+#memory-sheet.device-exit .branch-choices {grid-template-columns:repeat(2,minmax(0,1fr));}
+.device-exit .branch-choices button {grid-template-columns:44px minmax(0,1fr);gap:2px 8px;padding:9px;}
+.device-exit .branch-choices canvas {grid-area:1/1/4/2;align-self:center;width:42px;height:42px;margin:0;}
 @media (max-width:680px) {
   #memory-sheet.opening {padding:14px;}
   #memory-sheet.opening .sheet-heading {gap:6px;margin-bottom:8px;}
@@ -544,8 +544,8 @@ dialog h2 { font-size: 23px; }
   .opening .branch-choices canvas {grid-area:1/1/4/2;align-self:center;width:42px;height:42px;margin:0;}
   .opening .branch-choices button strong {font-size:14px;}
   .opening .branch-choices .challenge-name,.opening .branch-choices span:last-child {font-size:12px;}
-  .prism-exit .branch-choices button {padding:6px;line-height:1.25;}
-  #memory-sheet.prism-exit .branch-choices {gap:5px;}
+  .device-exit .branch-choices button {padding:6px;line-height:1.25;}
+  #memory-sheet.device-exit .branch-choices {gap:5px;}
 }
 .audio-menu {position:relative;}
 .audio-menu>summary {list-style:none;border:1px solid var(--line);background:var(--surface);border-radius:7px;padding:7px 11px;font-size:12px;min-height:36px;cursor:pointer;}

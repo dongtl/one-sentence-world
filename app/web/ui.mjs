@@ -23,7 +23,7 @@ import {deviceNumber,deviceReference,deviceRules,numberedName} from '../game/ass
 import {exitName} from '../game/station-names.mjs';
 import {deviceRoutes,planWalk} from '../game/navigation.mjs';
 import {hintInWorker} from './hints.mjs';
-import {normalizeDirector,directorLabel,resourceRoute,bloomRoute,pulseOpening,crossingOpening,prismOpening} from '../game/director.mjs';
+import {normalizeDirector,directorLabel,resourceRoute,bloomRoute,pulseOpening,crossingOpening,prismOpening,deviceRoute} from '../game/director.mjs';
 import {prismRay} from '../game/prism-proof.mjs';
 import {prismGuide,prismStatus} from './prism-guide.mjs';
 import {atBeaconChoice,beaconPreview} from './beacon-guide.mjs';
@@ -687,10 +687,10 @@ function render() {
     const en=language==='en';
     element('memory-sheet-title').textContent=en?'What survives the tide?':'潮水过后留下什么？';
     element('memory-description').textContent=en?'Return to shore with one true fact. Your choice changes the second crossing.':'只能带一句话回到岸边。这次选择决定第二次怎么渡河。';
-  }else if(atPrismExit()){
+  }else if(atDeviceExit()){
     element('memory-sheet-title').textContent=language==='en'?'Keep one fact':'保留一句话';
     element('memory-description').textContent=language==='en'?
-      'Take one supply, the light or the prism.':'带走一种资源、灯光或棱镜。';
+      'Choose one fact to shape the next puzzle.':'只选一句，决定下一关的玩法。';
   }else if(currentResetChoices()){
     element('open-memory').textContent=language==='en'?'Reset with water or charge':'留水或留电重置';
     element('memory-sheet-title').textContent=language==='en'?'Choose a route':'选择重置后的路线';
@@ -808,6 +808,13 @@ function challengePreview(fact,mode='auto') {
       description:timed?(en?'Gather pollen from this flower and deliver it before it fades.':'从这株花采粉，趁新鲜完成授粉。'):
         (en?'Harvest seeds from this flower. Keep one fact through winter.':'收下种子，靠一句话越冬。')};
   }
+  const device=mode==='auto'&&deviceRoute(fact,run.puzzleHistory,run.index+1);
+  if(device){
+    const en=language==='en';
+    return device==='tune'?
+      {label:en?'Gear calibration':'换向调校',description:en?'Switch gears and return. No timer.':'换向后回来调节装置，不限时。'}:
+      {label:en?'Timed echo':'限时回声',description:en?'Send, switch and return in time.':'发信，换档，赶回来收信。'};
+  }
   const route=mode==='auto'?resourceRoute(fact,run.puzzleHistory):mode;
   if (!route) return null;
   if(route==='cargo'){
@@ -858,11 +865,12 @@ function atGreenhouseExit(){
   return run.index===0&&run.room.technique==='greenhouse'&&run.current.won;
 }
 
-function atPrismExit(){
-  return run.current.won&&Boolean(run.verification?.quality?.prism);
+function atDeviceExit(){
+  return run.current.won&&Boolean(run.verification?.quality?.prism||
+    (run.index<=2&&run.puzzleHistory.at(-1)?.devicePair));
 }
 function illustratedChoices(){
-  return atGreenhouseExit()||atBeaconChoice(run)||atPrismExit();
+  return atGreenhouseExit()||atBeaconChoice(run)||atDeviceExit();
 }
 
 function choiceArt(fact){
@@ -882,7 +890,7 @@ function choiceArt(fact){
 function renderMemoryChoices() {
   const opening=illustratedChoices(),list=element('memory-choices');
   memorySheet.classList.toggle('opening',opening);
-  memorySheet.classList.toggle('prism-exit',atPrismExit());
+  memorySheet.classList.toggle('device-exit',atDeviceExit());
   // Match reading and tab order. In regular rooms keep the original form.
   if(opening&&list.parentElement!==memoryPanel)element('director-panel').before(list);
   if(!opening&&list.parentElement!==element('memory-form'))element('memory-form').prepend(list);
@@ -1176,7 +1184,7 @@ function revealPreview(record) {
     '重置并保留这一句');
   const trade=run.verification?.factRoute==='exchange';
   const flower=run.verification?.quality?.bloomRoute;
-  const warning=!won&&(!branch||branch.stranded)&&(flower||trade||guidedRoom()||run.verification?.quality?.ferry||run.verification?.quality?.cargo||currentResetChoices()!==null)&&
+  const warning=!won&&(!branch||branch.stranded)&&(flower||trade||guidedRoom()||run.verification?.quality?.deviceRoute||run.verification?.quality?.ferry||run.verification?.quality?.cargo||currentResetChoices()!==null)&&
     resetWarning(run.room,fact,run.verification,language,undefined,run.current);
   element('preview-consequence').classList.toggle('unwinnable',Boolean(warning));
   if(warning){
