@@ -9,6 +9,7 @@ import {synthesizeResetPuzzle} from './puzzle-reset.mjs';
 import {tideLockPuzzle} from './puzzle-tide.mjs';
 import {gardenPuzzle} from './puzzle-garden.mjs';
 import {bloomPuzzle} from './puzzle-bloom.mjs';
+import {pulsePuzzle} from './puzzle-pulse.mjs';
 import {ferryPuzzle} from './puzzle-ferry.mjs';
 import {cargoPuzzle} from './puzzle-cargo.mjs';
 import {synthesizeCrossingPuzzle} from './puzzle-crossing.mjs';
@@ -92,6 +93,7 @@ function placeLoom(context,beats){
   return loom;
 }
 export function synthesizePuzzle(context){
+  if(context.target?.usesPulse)return pulsePuzzle(context);
   if(context.target?.factRoute==='cargo')return cargoPuzzle(context);
   if(context.target?.usesBloom)return bloomPuzzle(context);
   if(context.target?.factRoute==='exchange')return placePuzzle(gardenPuzzle(context),context);

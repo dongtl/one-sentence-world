@@ -67,6 +67,12 @@ export function bloomRoute(remembered,history,seed,nextIndex){
   const profiles={timed:'resource+routing+timed',reset:'ordering+reset+resource+routing'};
   return order.find(route=>!rows.some(h=>h.bloomRoute===route)&&!crowdedProfile(rows,profiles[route]));
 }
+export function pulseOpening(fact,history,nextIndex){
+  const d=fact?.definition;
+  return nextIndex===1&&fact?.sourceRoomId==='greenhouse'&&fact.value===3&&
+    d?.type==='resource'&&d.id==='resource_power'&&d.field==='power'&&d.subjectId==='world_battery'&&
+    d.property==='charge'&&!readPuzzleHistory(history).length;
+}
 export function directorTarget(context){
   const target=puzzleTarget(context),{mode}=normalizeDirector(context.director);
   if(mode==='auto'){
@@ -76,6 +82,8 @@ export function directorTarget(context){
       ...(flower==='timed'?{requiresTimeWindow:true}:{})};
     const factRoute=resourceRoute(context.remembered,context.history);
     if(!factRoute)return target;
+    if(context.director&&pulseOpening(context.remembered,context.history,context.index))
+      return {...target,factRoute,usesPulse:true,tags:['timed','resource'],requiresTimeWindow:true};
     if(factRoute==='cargo'){
       const harbor=harborTarget(context.seed,context.index,context.remembered.definition.field);
       return {...target,factRoute,tags:['resource'],minInteractions:4,minDecisions:2,...(harbor?{harbor}:{})};

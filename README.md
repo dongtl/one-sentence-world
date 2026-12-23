@@ -18,10 +18,23 @@ Try **“This seedling is blooming.”** Harvest seeds at station 3 and store th
 
 Use **Choose another memory** to try a water crossing or a timed charge challenge from the same exit. The demo runs offline with a separate save. In the campaign, automatic selection can also send the seedling on a pollen run. The card tells you which story to expect. Picking a challenge manually takes priority.
 
+### One telegram before the storm
+
+Choose **“The battery is full”** and leave the challenge on automatic. At **Storm Post**, send from #3. The demo gives you 9 turns. Reading and thinking cost nothing. The two route buttons above the map count both walking and operating devices.
+
+![Storm Post with 9 turns left. A direct trip takes 7 turns and fills the tank. The relay takes 8 and fills the battery.](docs/images/ui-v033-pulse-en.png)
+
+* **Direct to #4** takes 6 steps and 1 operation. Rain Port leaves you with 3 water and 1 charge.
+* **Relay through #5 to #6** takes 8 turns. Using #5 closes the direct line. Thunder Tower leaves you with 1 water and 3 charge.
+
+Missed the signal? Return to #3 and resend for free, even after using the relay. Once the telegram arrives, the clock stops. Sign at #7 and head to the exit. You can keep the water, the charge or the signed receipt. Only one survives. Other seeds can swap the rewards and change the paths.
+
 <details>
 <summary>How we tested the opening</summary>
 
-In 5 of 16 offline openings on the previous version, keeping the flower and keeping the charge led to identical sequences of device operations. Now every flower route requires using the seedling. Six openings led to pollination and ten to winter. A second sample of 12 split evenly. All 84 rooms across the three choices were solvable. Disabling the plant's actions made all 28 flower rooms unsolvable.
+Before the flower update, keeping the flower and keeping the charge led to identical sequences of device operations in 5 of 16 offline openings. Now every flower route requires using the seedling. Six openings led to pollination and ten to winter. A second sample of 12 split evenly. All 84 rooms across the three choices were solvable. Disabling the plant's actions made all 28 flower rooms unsolvable.
+
+In v0.32, 26 of 28 full-charge openings still accepted the same winning replay after five extra waits just after the timer started. In v0.33, none did. All 56 direct and relay trips succeeded using the same automatic walks as the inspector. Run `npm run verify:pulse` for both last-turn deliveries, a missed signal on each leg, undo, reload and the responsive layout.
 
 Run `npm run measure:seedling` and `npm run measure:seedling -- --holdout` to replay both samples on this version. Run `npm run verify:seedling` for three themes, both languages, pollen expiry, winter saves and returning to the greenhouse. Model tests use simulated responses.
 

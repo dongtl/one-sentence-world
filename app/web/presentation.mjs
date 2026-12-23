@@ -163,6 +163,8 @@ export function resetWarning(room,fact,verification,language,maxStates=2400) {
     ? ['可以返回继续当前路线，或重开本关恢复带来的货物。','Go back to continue your route or restart this room to restore the original cargo.']
     : verification?.quality?.ferry
     ? ['返回继续交货，或重开本关恢复通航条件。','Go back to deliver the cargo or restart this room to restore departure access.']
+    : verification?.quality?.pulse
+    ? ['返回继续送报，或重开本关恢复满电。','Go back to continue, or restart this room to recover full charge.']
     : verification?.quality?.bloomRoute
     ? ['返回继续操作，或重开本关找回带来的花。','Go back to continue, or restart the room to recover the flower.']
     : verification?.factRoute==='exchange'

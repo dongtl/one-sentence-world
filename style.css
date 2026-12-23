@@ -601,10 +601,13 @@ dialog h2 { font-size: 23px; }
 #cargo-meter {gap:3px;margin-top:3px;}
 #cargo-meter i {height:6px;}
 #cargo-guide[data-phase="stuck"] strong {color:var(--gold);}
-:is(#ferry-guide,#cargo-guide) button {color:var(--text);font-size:inherit;font-weight:650;justify-content:center;min-height:34px;}
-:is(#ferry-guide,#cargo-guide) button[data-load="water"] {color:var(--water);}
-:is(#ferry-guide,#cargo-guide) button[data-load="power"] {color:var(--gold);}
-:is(#ferry-guide,#cargo-guide) button:is(:hover,[aria-pressed="true"]) {border-color:currentColor;background:var(--surface);}
+:is(#ferry-guide,#cargo-guide,#pulse-guide) button {color:var(--text);font-size:inherit;font-weight:650;justify-content:center;min-height:34px;}
+:is(#ferry-guide,#cargo-guide,#pulse-guide) button[data-load="water"] {color:var(--water);}
+:is(#ferry-guide,#cargo-guide,#pulse-guide) button[data-load="power"] {color:var(--gold);}
+:is(#ferry-guide,#cargo-guide,#pulse-guide) button:is(:hover,[aria-pressed="true"]) {border-color:currentColor;background:var(--surface);}
+#pulse-guide button.too-late {color:var(--muted);border-style:dashed;}
+#pulse-guide .route-reward {border-inline-start:1px solid var(--line);padding-inline-start:6px;white-space:nowrap;}
+#pulse-guide:is([data-phase="late"],[data-phase="retry"],[data-phase="stuck"]) strong {color:var(--gold);}
 #ferry-guide #compare-ferry {background:var(--success-surface);border:1px solid var(--mint);color:var(--mint);padding:3px 7px;border-radius:7px;line-height:1.3;}
 #ferry-guide #compare-ferry:hover {background:var(--surface-hover);}
 .ferry-heading,.ferry-basis {display:flex;align-items:center;justify-content:space-between;gap:8px;}
@@ -640,9 +643,13 @@ dialog h2 { font-size: 23px; }
 }
 @media(max-width:620px) {
   .trade-guide {display:grid;grid-template-columns:1fr 1fr;}
-  #ferry-guide,#cargo-guide {grid-template-columns:repeat(2,minmax(0,1fr));}
-  #ferry-guide:not([data-phase="jobs"]) strong,.cargo-readout {grid-column:1/-1;}
-  :is(#ferry-guide,#cargo-guide) button {white-space:normal;line-height:1.3;min-height:40px;}
+  #ferry-guide,#cargo-guide,#pulse-guide {grid-template-columns:repeat(2,minmax(0,1fr));}
+  #ferry-guide:not([data-phase="jobs"]) strong,.cargo-readout,#pulse-guide strong {grid-column:1/-1;}
+  #pulse-guide[data-phase="start"] strong {grid-column:auto;}
+  #pulse-guide:not([data-phase="start"],[data-phase="live"]) button {grid-column:1/-1;}
+  #pulse-guide button {flex-direction:column;gap:2px;}
+  #pulse-guide .route-reward {border:0;padding:0;}
+  :is(#ferry-guide,#cargo-guide,#pulse-guide) button {white-space:normal;line-height:1.3;min-height:40px;}
   .trade-pair {justify-content:center;padding:3px 2px;}
   .trade-pair[data-pair="now"] {grid-column:1/-1;}
   .garden-petal {display:none;}
@@ -791,6 +798,7 @@ dialog h2 { font-size: 23px; }
 :root[data-play-layout="narrow"] .page {display:block;padding-bottom:calc(var(--feedback-height) + 24px);}
 :root[data-play-layout="narrow"] .layout {display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto;grid-template-areas:"mission" "board" "sidebar";}
 :root[data-play-layout="narrow"] .map-stage {grid-template-columns:minmax(0,1fr);grid-template-areas:"map" "controls" "catalogue";}
+:root[data-play-layout="narrow"] :is(#pulse-guide,#board-wrap) {scroll-margin-top:calc(var(--header-bottom,90px) + 32px);}
 :root[data-play-layout="narrow"] .device-catalog {grid-template-columns:repeat(2,minmax(0,1fr));max-height:none;}
 :root[data-play-layout="narrow"] .catalogue-body {display:block;height:auto;}
 :root[data-play-layout="narrow"] .room-details-body {left:12px;right:12px;top:var(--room-info-top,calc(var(--header-bottom,90px) + var(--viewport-offset-top,0px) + 8px));width:auto;max-height:var(--room-info-height,calc(var(--viewport-height) - var(--header-bottom,90px) - var(--feedback-height) - 24px));}

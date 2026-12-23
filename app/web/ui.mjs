@@ -23,7 +23,7 @@ import {deviceNumber,deviceReference,deviceRules,numberedName} from '../game/ass
 import {exitName} from '../game/station-names.mjs';
 import {deviceRoutes,planWalk} from '../game/navigation.mjs';
 import {hintInWorker} from './hints.mjs';
-import {normalizeDirector,directorLabel,resourceRoute,bloomRoute} from '../game/director.mjs';
+import {normalizeDirector,directorLabel,resourceRoute,bloomRoute,pulseOpening} from '../game/director.mjs';
 import {rememberCommand,undoCommand} from './undo.mjs';
 import {createThemeController} from './themes.mjs';
 import {attachViewportLayout,keepMarkerInView} from './viewport.mjs';
@@ -759,6 +759,10 @@ function challengePreview(fact,mode='auto') {
       {label:interactions+(interactions===1?' operation':' operations'),description:'One finish · '+water+' water · '+power+' charge'}:
       {label:interactions+' 次操作',description:'一种结局 · 水 '+water+' · 电 '+power};
   }
+  if(mode==='auto'&&pulseOpening(fact,run.puzzleHistory,run.index+1)){
+    return {label:directorLabel('timed',language),description:language==='en'?
+      'Go direct or relay for full water or charge.':'直送或中继，选满水或满电。'};
+  }
   const flower=mode==='auto'&&bloomRoute(fact,run.puzzleHistory,run.seed,run.index+1);
   if(flower){
     const timed=flower==='timed',en=language==='en';
@@ -906,6 +910,20 @@ function showError(message) {
   memoryError.hidden = false;
 }
 
+// On a phone the inspector covers the map. After a successful dispatch
+// operation, return to the signal and both destinations, even from the
+// catalogue. Never interrupt an unfinished walk or an unrelated room.
+const narrowLayout=()=>document.documentElement.dataset.playLayout==='narrow';
+function revealDispatch(focus=true){
+  if(!run.verification?.quality?.pulse||run.current.won||!narrowLayout()||document.querySelector('dialog[open]'))return;
+  if(focus)playPanels.close({restoreFocus:false});
+  const guide=element('pulse-guide');
+  const target=guide.hidden?boardWrap:guide;
+  target.scrollIntoView({block:'start'});
+  const next=guide.hidden?boardWrap.querySelector('[data-kind="exit"]'):guide.querySelector('button:not([hidden])');
+  if(focus)(next??element('board')).focus({preventScroll:true});
+}
+
 function act(action) {
   walking.cancel();
   if (awaitingInput() || run.current.won) return;
@@ -915,8 +933,11 @@ function act(action) {
   note = result.changed&&action.type==='interact'?{text:result.note,before:before.values}:result.note;
   if (result.changed){rememberCommand(run,before);persist();refreshHint();}
   audio.feedback(run.room, before, action, result);
-  if(result.changed&&action.type==='interact')flashBoard(currentFeedback(result));
+  const operated=result.changed&&action.type==='interact';
+  if(operated)flashBoard(currentFeedback(result));
+  if(operated&&run.verification?.quality?.pulse)selected=null;
   render();
+  if(operated)revealDispatch();
   if (run.current.won) missionButton.focus();
 }
 
@@ -1105,7 +1126,7 @@ function revealPreview(record) {
     '重置并保留这一句');
   const trade=run.verification?.factRoute==='exchange';
   const flower=run.verification?.quality?.bloomRoute;
-  const warning=!won&&!branch&&(flower||trade||run.verification?.quality?.ferry||run.verification?.quality?.cargo||currentResetChoices()!==null)&&
+  const warning=!won&&!branch&&(flower||trade||run.verification?.quality?.pulse||run.verification?.quality?.ferry||run.verification?.quality?.cargo||currentResetChoices()!==null)&&
     resetWarning(run.room,fact,run.verification,language);
   element('preview-consequence').classList.toggle('unwinnable',Boolean(warning));
   if(warning){
@@ -1230,6 +1251,7 @@ previewDialog.addEventListener('close', async () => {
     try {
       await nextStage(saved);
       element('room-title').scrollIntoView({ block: 'nearest' });
+      requestAnimationFrame(()=>revealDispatch());
     } catch (error) {
       if(error.name==='AbortError'){note='已取消生成，本关进度未改变。';clearError();}
       else {memoryPanel.open=true;showError(error.message || '暂时无法生成下一关');if(!memorySheet.open)memorySheet.showModal();}
@@ -1292,7 +1314,7 @@ const ferryComparison=attachFerryComparison(()=>{
   if(awaitingInput()||walking.active())return null;
   return {run,language};
 });
-for(const id of ['ferry-guide','cargo-guide'])element(id).addEventListener('click',event=>{
+for(const id of ['ferry-guide','cargo-guide','pulse-guide'])element(id).addEventListener('click',event=>{
   const button=event.target.closest('button[data-object-id]');
   if(button&&!button.hidden)selectDevice(button.dataset.objectId,button);
 });
@@ -1326,6 +1348,7 @@ element('restart-room').addEventListener('click', () => {
   clearError();
   persist();
   render();
+  revealDispatch();
 });
 element('new-game').addEventListener('click', () => {
   playPanels.close({restoreFocus:false});
@@ -1402,6 +1425,12 @@ window.addEventListener('keydown', event => {
 new ResizeObserver(draw).observe(boardWrap);
 const viewportLayout=attachViewportLayout({getRoom:()=>run.room,boardWrap,panel:document.querySelector('.board-panel'),mapViewport:element('map-viewport'),header:document.querySelector('.site-header')});
 const playPanels=attachPlayPanels({inspector:element('inspector'),catalogue:element('catalogue-panel')});
+let wasNarrow=narrowLayout();
+window.addEventListener('resize',()=>{
+  const narrow=narrowLayout();
+  if(narrow&&!wasNarrow&&!walking.active())requestAnimationFrame(()=>revealDispatch(false));
+  wasNarrow=narrow;
+});
 const feedbackViewport=attachFeedbackViewport(element('feedback-content'));
 const catalogueViewport=attachCatalogueViewport({catalogue:element('catalogue-panel'),list:element('device-catalog'),body:element('catalogue-body'),nav:element('catalogue-navigation'),previous:element('catalogue-previous'),next:element('catalogue-next'),range:element('catalogue-range'),count:element('catalogue-count')});
 element('inspection-close').addEventListener('click',()=>playPanels.close());
@@ -1450,6 +1479,7 @@ element('export-diagnostics').addEventListener('click',()=>{
 });
 staticLanguage();
 render();
+if(run.verification?.quality?.pulse)requestAnimationFrame(()=>revealDispatch(false));
 if(example==='seedling'&&atGreenhouseExit())focusMemory();
 if (!demo) fetch('/api/health').then(response => response.json()).then(data => {
   stateOfModel = data.mode;

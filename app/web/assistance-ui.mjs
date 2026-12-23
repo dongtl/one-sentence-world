@@ -6,6 +6,7 @@ import {directorLabel,readFactRoute} from '../game/director.mjs';
 import {builtInFerry,ferryDecision,nextHarbor} from './ferry-tradeoff.mjs';
 import {harborName} from '../game/harbors.mjs';
 import {cargoGuide} from './cargo-guide.mjs';
+import {pulseGuide} from './pulse-guide.mjs';
 import {translate} from '../game/i18n.mjs';
 import {makeState,testConditions} from '../game/engine.mjs';
 const element=id=>document.getElementById(id);
@@ -310,7 +311,9 @@ function renderChoices(bar,room,{phase,status,items},en,selected,busy){
     if(!item){delete button.dataset.objectId;return;}
     const {device,text,load}=item;
     const number=deviceNumber(room,device.id);
-    button.textContent=(en?'#'+number:number+' 号')+' · '+text;
+    button.textContent=(en?'#'+number:number+' 号')+(text.startsWith('→')?' ':' · ')+text;
+    if(item.detail)button.append(node('span',item.detail,'route-reward'));
+    button.classList.toggle('too-late',Boolean(item.late));
     button.dataset.objectId=device.id;button.dataset.load=load;
     button.setAttribute('aria-pressed',String(selected===device.id));button.disabled=busy;
   });
@@ -323,6 +326,9 @@ export function renderAssistance({run,locale,selected,busy,rules}){
   renderLoom(room,current,rules,en);
   renderTrades(run,rules,en);
   renderBloom(run,en);
+  const post=element('pulse-guide'),guide=pulseGuide(run,en);
+  post.hidden=!guide;
+  if(guide)renderChoices(post,room,guide,en,selected,busy);
   renderFerry(run,en,selected,busy);
   renderCargo(run,en,selected,busy);
   const live=element('live-state');live.hidden=room.technique==='greenhouse';

@@ -5,6 +5,7 @@ import {analyzeOrdering} from './puzzle-ordering.mjs';
 import {buildPuzzleGraph} from './puzzle-graph.mjs';
 import {verifyFerry} from './puzzle-ferry.mjs';
 import {verifyCargo} from './puzzle-cargo.mjs';
+import {verifyPulse} from './pulse-proof.mjs';
 
 const DIRECTIONS=[[0,-1],[1,0],[0,1],[-1,0]];
 const TAGS=['resource','exchange','routing','ordering','timed','reset','spatial'];
@@ -116,13 +117,16 @@ function graphFor(room,fact,maxStates){return buildPuzzleGraph(room,fact,maxStat
 // These optional controls map IDs to actions and make numeric promises.
 // Neither a cached label nor a stale timing in a local save is evidence.
 export function refreshDeliveryProof(room,fact,quality){
-  if(!quality?.ferry&&!quality?.cargo)return quality;
-  const {ferry,cargo,...rest}=quality;
-  if(fact?.definition?.type!=='resource'||room.timers.length)return rest;
+  if(!quality?.ferry&&!quality?.cargo&&!quality?.pulse)return quality;
+  const {ferry,cargo,pulse,...rest}=quality;
+  if(fact?.definition?.type!=='resource'||(room.timers.length&&!pulse))return rest;
   try{
     const budget=16000,graph=graphFor(room,fact,budget);
     if(!graph.exhaustive)return rest;
-    if(ferry&&room.water?.length){
+    if(pulse&&room.timers.length){
+      const checked=verifiedPulse(room,fact,graph);
+      if(checked)rest.pulse=checked;
+    }else if(ferry&&room.water?.length){
       const routes=verifyFerry(room,graph);
       if(routes)rest.ferry=routes;
     }else if(cargo){
@@ -329,7 +333,12 @@ function verifiedBloom(room,fact,graph,route,windows){
     e.action.fact.value!==room.fields[seed.field].start);
 }
 
-export function analyzePuzzle(room,fact,solution,{maxStates=16000,checkTrades=false,checkCargo=false,bloomRoute}={}) {
+function verifiedPulse(room,fact,graph){
+  const proof=verifyPulse(room,fact,graph);
+  if(proof&&requiresFreshDelivery(room,graph,room.objects[2],room.timers[0]))return proof;
+}
+
+export function analyzePuzzle(room,fact,solution,{maxStates=16000,checkTrades=false,checkCargo=false,bloomRoute,checkPulse=false}={}) {
   if(!Number.isInteger(maxStates)||maxStates<1||maxStates>16000)fail('玩法分析预算无效');
   let terrainUsed=false;
   const witness=replay(room,solution,fact,result=>{if(room.grid[result.state.y][result.state.x]==='~')terrainUsed=true;});
@@ -480,8 +489,10 @@ export function analyzePuzzle(room,fact,solution,{maxStates=16000,checkTrades=fa
     selectedOperations.some(({object,delta})=>object.kind==='console'&&(delta.water<0||delta.power<0));
   const ferry=terrainUsed&&!resets&&verifyFerry(room,graph);
   const cargo=checkCargo&&!resets&&verifyCargo(room,fact,graph,token=>graphFor(room,token,maxStates),maxStates);
+  const pulse=checkPulse&&!resets&&verifiedPulse(room,fact,graph);
   return {version:1,exhaustive:true,states:graph.nodes.length,interactions,decisions:decisions.length,productionChain,
     ...(cargo?{cargo}:{}),
+    ...(pulse?{pulse}:{}),
     ...(ferry?{ferry}:{}),
     ...(checkTrades?{tradeFinishes:verifyTrades(room,graph)}:{}),
     ...(bloomRoute&&verifiedBloom(room,fact,graph,bloomRoute,positiveTimers)?{bloomRoute}:{}),
@@ -496,9 +507,10 @@ export function analyzePuzzle(room,fact,solution,{maxStates=16000,checkTrades=fa
 export function reviewPuzzle(room,fact,solution,{history=[],target,maxStates}={}) {
   const checkTrades=target?.factRoute==='exchange';
   const checkCargo=target?.factRoute==='cargo';
-  const proof=analyzePuzzle(room,fact,solution,{maxStates,checkTrades,checkCargo,bloomRoute:target?.usesBloom?target.factRoute:undefined});
+  const proof=analyzePuzzle(room,fact,solution,{maxStates,checkTrades,checkCargo,checkPulse:target?.usesPulse,bloomRoute:target?.usesBloom?target.factRoute:undefined});
   const fail=message=>{throw Object.assign(new Error(message),{quality:proof});};
   if(!proof.exhaustive)fail('玩法状态搜索超出预算，尚不能证明选择与难度');
+  if(target?.usesPulse&&!proof.pulse)fail('双线送达未通过。Check #3 to #4 (2 spare turns) and #3 via #5 to #6 (1 spare). Finish at #7 with opposite 3/1 and 1/3 reserves. Allow a free retry at #3 after either timeout.');
   if(checkCargo&&!proof.cargo)fail('捷径未通过验证。2 格只能手动启动，3 格可另花 1 格直启。手动路线需在两种起点都能走通并多保留 1 格，直启至少省 8 回合和 2 次操作。');
   if(checkCargo&&target.harbor){
     const {min,max}=target.harbor;
