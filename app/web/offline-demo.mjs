@@ -10,6 +10,7 @@ import {balancePuzzle} from '../game/puzzle-balance.mjs';
 import {loomPuzzle} from '../game/puzzle-loom.mjs';
 import {tideLockPuzzle} from '../game/puzzle-tide.mjs';
 import {gardenPuzzle} from '../game/puzzle-garden.mjs';
+import {ferryPuzzle} from '../game/puzzle-ferry.mjs';
 import {placePuzzle,placeEcho,proceduralDrawings} from '../game/puzzle-synthesis.mjs';
 import {compilePuzzle} from '../game/puzzle-program.mjs';
 import {puzzleHistoryEntry,reviewPuzzle} from '../game/puzzle-quality.mjs';
@@ -27,6 +28,8 @@ export const tideRun=()=>demoRun(placed(tideLockPuzzle),'tide-demo-v1',4,'resour
 export const gardenRun=seed=>demoRun(placed(gardenPuzzle),'garden-demo-v1',4,'resource_water',
   {factRoute:'exchange',tags:['exchange','resource'],minDecisions:2},seed);
 export const pollenRun=()=>flowerRun(20261204);
+export const ferryRun=()=>demoRun(ferryPuzzle,'ferry-demo-v1',4,'resource_water',
+  {factRoute:'spatial',tags:['spatial','resource'],minDecisions:2});
 export const winterRun=()=>flowerRun(29011);
 async function flowerRun(seed){
   const run=gardenRun(seed),{room,startFact,verification}=run;

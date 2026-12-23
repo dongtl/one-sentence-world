@@ -182,6 +182,9 @@ export function modelFromEnvironment(env, request = fetch) {
         target?.factRoute==='exchange'
           ? 'Design two opposed reserves at the exit on a dry gallery floor without timers. Both wins must work without a reset from the same inherited water. One ends with water >= 2 and power <= 1, the other power >= 2 and water <= 1. Require a real exchange on every win: decrease one resource and increase the other in one operation. Use bounded rates and choices. Guard every device so none can act once the exit opens. Describe the two goals in both languages without listing a solution.'
           : '',
+        target?.preferFerry
+          ? 'Prefer two mutually exclusive departures on the near shore. Each needs the carried water and opens the ford. Change the order of work across the river. Without a reset, one departure can finish only at (water,charge) = (2,0) or (3,0), the other only at (0,2) or (0,3). Offer a quick 2-unit delivery or return from a far job to a control at x<=2 for all 3. No clocks or changes after unlock. Both starts and all four finishes must be real to earn the guide. If infeasible, preserve the spatial challenge and avoid claiming false choices.'
+          : '',
         target?.preferResetFork
           ? 'This player already solved a reset. If possible offer two viable ways forward from the SAME prepared state: keep water or keep charge. Change both resources away from their defaults using the incoming memory. Require a reset. Each branch should then win without another reset via different station visits, one ending with more water and the other with more charge. Preserve the required challenge even if only one branch works. Avoid promising an unverified ending.'
           : '',

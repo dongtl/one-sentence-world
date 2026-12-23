@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (c) 2026 Dong.
-import {roomReadout,conditionView,fieldLabel} from '../game/assistance.mjs';
+import {roomReadout,conditionView,fieldLabel,deviceNumber} from '../game/assistance.mjs';
 import {loomGuide} from '../game/loom-guide.mjs';
 import {directorLabel,readFactRoute} from '../game/director.mjs';
 import {translate} from '../game/i18n.mjs';
-import {testConditions} from '../game/engine.mjs';
+import {makeState,testConditions} from '../game/engine.mjs';
 const element=id=>document.getElementById(id);
 function node(tag,text,className){const n=document.createElement(tag);if(text!=null)n.textContent=text;if(className)n.className=className;return n}
 function effectText(effect,en){
@@ -219,12 +219,70 @@ function renderBloom({room,current,verification,startFact},en){
   bar.hidden=false;
 }
 
+function renderFerry({room,current,verification,startFact},en,selected,busy){
+  const bar=element('ferry-guide'),proof=verification?.quality?.ferry;
+  bar.hidden=true;
+  if(!proof||!room.water?.length)return;
+  const boats=['water','power'].map(k=>room.objects.find(o=>o.id===proof[k]));
+  if(!boats.every(o=>o?.actions.length)||boats[0]===boats[1])return;
+  const values=current.values,items=[];
+  let phase='choose',status='';
+  const add=(device,text,load='')=>items.push({device,text,load});
+  const available=o=>o.actions.find(a=>testConditions(a.when,values));
+  const builtIn=verification.source==='offline'&&verification.design?.devices?.map(d=>d.key).join('/')===
+    'waterBoat/powerBoat/signal/crane/tester/receipt';
+  if(!testConditions(room.water,values)){
+    if(boats.every(available)){
+      // A reset can keep both guards true but change the eventual cargo.
+      // The proof covers walks from the original values only.
+      const initial=makeState(room,startFact).values;
+      if(Object.keys(initial).some(id=>values[id]!==initial[id]))return;
+      status=en?'At exit · inspect':'出口余量 · 点选查看';
+      add(boats[0],en?'2–3 water':'留 2–3 水','water');
+      add(boats[1],en?'2–3 charge':'留 2–3 电','power');
+    }else if(builtIn)status=en?'Permit lost · Restart room':'通航条件已失去 · 重开本关';
+    else return;
+  }else if(testConditions(room.exit.when,values)){
+    status=en?'Delivered · '+values.water+' water · '+values.power+' charge':'已交货 · 水 '+values.water+' · 电 '+values.power;
+  }else if(builtIn){
+    const [,,signal,crane,tester,receipt]=room.objects.filter(o=>o.actions.length);
+    if(!receipt)return;
+    const home=values[room.water[0][0]]===1,load=home?'water':'power';
+    status=home?(en?'Water ferry':'净水船'):(en?'Charge ferry':'蓄电船');
+    if(available(receipt)){
+      add(receipt,en?'Sign for cargo':'签收交货');
+    }else{
+      phase='jobs';
+      add(signal,(en?'Signal ':'信号 ')+(values[signal.stateField]?'B':'A'));
+      for(const [job,name] of [[crane,en?'Lift':'吊装'],[tester,en?'Test':'验货']]){
+        const done=values[job.stateField],action=available(job);
+        const fee=action?.add[load]===-1?' −1 '+(en?(home?'water':'charge'):(home?'水':'电')):'';
+        add(job,(done?'✓ ':action?'':'○ ')+name+fee,fee?load:'');
+      }
+    }
+  }else return; // Model-authored jobs can have entirely different controls.
+  const title=element('ferry-status');
+  if(title.textContent!==status)title.textContent=status;
+  bar.dataset.phase=phase;
+  bar.querySelectorAll('button').forEach((button,i)=>{
+    const item=items[i];button.hidden=!item;
+    if(!item){delete button.dataset.objectId;return;}
+    const {device,text,load}=item;
+    const number=deviceNumber(room,device.id);
+    button.textContent=(en?'#'+number:number+' 号')+' · '+text;
+    button.dataset.objectId=device.id;button.dataset.load=load;
+    button.setAttribute('aria-pressed',String(selected===device.id));button.disabled=busy;
+  });
+  bar.hidden=false;
+}
+
 export function renderAssistance({run,locale,selected,busy,rules}){
   const {room,current}=run,en=locale==='en',readout=roomReadout(room,current,locale);
   renderCounter(room,readout,rules,en);
   renderLoom(room,current,rules,en);
   renderTrades(run,rules,en);
   renderBloom(run,en);
+  renderFerry(run,en,selected,busy);
   const live=element('live-state');live.hidden=room.technique==='greenhouse';
   element('room-status').hidden=live.hidden;
   live.replaceChildren(...readout.filter(r=>!['water','power'].includes(r.field)).map(r=>{

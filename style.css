@@ -570,6 +570,11 @@ dialog h2 { font-size: 23px; }
 .trade-pair[data-pair="now"] {background:var(--surface);}
 .trade-pair .water {color:var(--water);}
 .trade-pair .power {color:var(--gold);}
+#ferry-status {color:var(--muted);padding-inline:3px;}
+#ferry-guide button {color:var(--text);font-size:inherit;font-weight:650;justify-content:center;min-height:34px;}
+#ferry-guide button[data-load="water"] {color:var(--water);}
+#ferry-guide button[data-load="power"] {color:var(--gold);}
+#ferry-guide button:hover,#ferry-guide button[aria-pressed="true"] {border-color:currentColor;background:var(--surface);}
 .trade-pair[data-matched="true"] {color:var(--mint);border-color:var(--mint);background:var(--success-surface);}
 .garden-petal {color:var(--water);width:4px;height:4px;margin:0 5px;background:var(--text);box-shadow:0 -4px,0 4px,4px 0,-4px 0;}
 .trade-pair[data-pair="power"] .garden-petal {color:var(--gold);transform:rotate(45deg);}
@@ -580,6 +585,9 @@ dialog h2 { font-size: 23px; }
 }
 @media(max-width:620px) {
   .trade-guide {display:grid;grid-template-columns:1fr 1fr;}
+  #ferry-guide {grid-template-columns:repeat(2,minmax(0,1fr));}
+  #ferry-guide:not([data-phase="jobs"]) strong {grid-column:1/-1;}
+  #ferry-guide button {white-space:normal;line-height:1.3;min-height:40px;}
   .trade-pair {justify-content:center;padding:3px 2px;}
   .trade-pair[data-pair="now"] {grid-column:1/-1;}
   .garden-petal {display:none;}

@@ -4,11 +4,19 @@ English · [简体中文](README.zh-CN.md)
 
 A browser puzzle game where one true sentence survives a reset. Carry a fact into the next room and let AI agents turn it into a new puzzle, with device drawings and a verified solution.
 
-![Two open fords. A dotted line leads to station 5 and the inspector shows the cost on arrival.](docs/images/ui-v016-route-en.png)
-
-*Mist-harbor far shore, generated offline in v0.16.0. The middle ford takes you to station 5 in six turns. Calibrating then costs one power, leaving one in reserve.*
-
 **Explore → keep one true fact → reset → enter a puzzle shaped by that fact.**
+
+## Twin ferries — would you go back for one more charge?
+
+Run `npm start` and open [Twin ferries](http://127.0.0.1:4173/?demo=ferry). The demo runs offline with its own save. Select a ferry above the map to inspect its route and cargo. You commit when you walk up and operate it.
+
+![The charge ferry has passed inspection. Lifting now costs one charge. Returning to signal 5 keeps all three.](docs/images/ui-v028-ferry-en.png)
+
+**Water ferry #3** lifts first and tests second. **Charge ferry #4** tests first and lifts second. After the first job, check the price of the next one. Spend a unit on the spot or return to **signal #5** and switch it for free. After signing, you'll have two units left or all three. You still get just one sentence at the exit.
+
+Automatic selection occasionally proposes this fork for crossings. AI can design other routes. The map previews both cargoes only when all four reserves are reachable from the same start without a reset. Resetting mid-trip may cost you the right to sail. Restart the room to recover it. Run `npm run verify:ferry` to replay the checks offline.
+
+[See another river crossing](docs/images/ui-v016-route-en.png)
 
 ## Bring your flower into the next puzzle
 

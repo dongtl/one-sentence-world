@@ -3,6 +3,7 @@
 import {advance,makeState,isBeside,testConditions,replay} from './engine.mjs';
 import {analyzeOrdering} from './puzzle-ordering.mjs';
 import {buildPuzzleGraph} from './puzzle-graph.mjs';
+import {verifyFerry} from './puzzle-ferry.mjs';
 
 const DIRECTIONS=[[0,-1],[1,0],[0,1],[-1,0]];
 const TAGS=['resource','exchange','routing','ordering','timed','reset','spatial'];
@@ -79,8 +80,9 @@ export function readPuzzleHistory(input) {
     Number.isInteger(item.interactions)&&item.interactions>=0&&item.interactions<=200&&
     Number.isInteger(item.decisions)&&item.decisions>=0&&item.decisions<=10000&&
     Number.isInteger(item.tier)&&item.tier>=1&&item.tier<=4&&typeof item.title==='string'&&item.title.length<=100)
-    .map(({v,mechanics,strategy,profile,interactions,decisions,tier,title,family,pattern,productionChain,tradeChoice,bloomRoute})=>({v,mechanics,strategy,profile,interactions,decisions,tier,title,...patternEntry(pattern),...chainEntry(productionChain),...bloomEntry(bloomRoute),
+    .map(({v,mechanics,strategy,profile,interactions,decisions,tier,title,family,pattern,productionChain,tradeChoice,bloomRoute,ferryChoice})=>({v,mechanics,strategy,profile,interactions,decisions,tier,title,...patternEntry(pattern),...chainEntry(productionChain),...bloomEntry(bloomRoute),
       ...(tradeChoice===true?{tradeChoice:true}:{}),
+      ...(ferryChoice===true?{ferryChoice:true}:{}),
       ...(FAMILIES.includes(family)?{family}:{} )}));
 }
 
@@ -100,6 +102,7 @@ export function puzzleTarget({index=1,seed=0,history=[]}={}) {
 export function puzzleHistoryEntry(proof,brief={}) {
   return {v:1,mechanics:proof.mechanics,strategy:proof.strategy,profile:proof.tags.join('+'),...patternEntry(proof.pattern),...chainEntry(proof.productionChain),
     ...(proof.tradeFinishes?{tradeChoice:true}:{}),
+    ...(proof.ferry?{ferryChoice:true}:{}),
     ...bloomEntry(proof.bloomRoute),
     interactions:Math.min(200,proof.interactions),decisions:Math.min(10000,proof.decisions),tier:proof.tier??1,
     title:String(brief.title?.en??brief.title??brief.goal?.en??'Puzzle').slice(0,100),family:proof.family??familyFor(proof.tags)};
@@ -452,7 +455,9 @@ export function analyzePuzzle(room,fact,solution,{maxStates=16000,checkTrades=fa
   const productionChain=!resets&&!terrainUsed&&selectedOperations.some(({object,operation})=>object.kind==='pump'&&
     operation.when.some(([id])=>id===fact.definition.field))&&
     selectedOperations.some(({object,delta})=>object.kind==='console'&&(delta.water<0||delta.power<0));
+  const ferry=terrainUsed&&!resets&&verifyFerry(room,graph);
   return {version:1,exhaustive:true,states:graph.nodes.length,interactions,decisions:decisions.length,productionChain,
+    ...(ferry?{ferry}:{}),
     ...(checkTrades?{tradeFinishes:verifyTrades(room,graph)}:{}),
     ...(bloomRoute&&verifiedBloom(room,fact,graph,bloomRoute,positiveTimers)?{bloomRoute}:{}),
     choiceWitness:decisions[0]??null,choiceSamples:decisions.slice(0,8),tags,mechanics:exact.signature,strategy:hash(selected.join('|')),tier,

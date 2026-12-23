@@ -62,7 +62,7 @@ const arrows = {
 };
 
 const example = new URLSearchParams(location.search).get('demo');
-const demo = ['depot','balance','echo','loom','tide','garden','pollen','winter'].includes(example)
+const demo = ['depot','balance','echo','loom','tide','garden','pollen','winter','ferry'].includes(example)
   ? await (await import('./offline-demo.mjs'))[example+'Run']() : null;
 if (demo) {
   const back = document.createElement('a');
@@ -247,7 +247,8 @@ function meter(id, value) {
 }
 
 function draw() {
-  paintBoard(canvas, run.room, run.current,themeController.current(),routeOverlay);
+  const boats=run.verification?.source==='offline'?run.verification.quality?.ferry:null;
+  paintBoard(canvas,run.room,run.current,themeController.current(),routeOverlay,boats);
 }
 
 function placeMarker(node, room, x, y) {
@@ -1049,7 +1050,7 @@ function revealPreview(record) {
     '重置并保留这一句');
   const trade=run.verification?.factRoute==='exchange';
   const flower=run.verification?.quality?.bloomRoute;
-  const warning=!won&&!branch&&(flower||trade||currentResetChoices()!==null)&&
+  const warning=!won&&!branch&&(flower||trade||run.verification?.quality?.ferry||currentResetChoices()!==null)&&
     resetWarning(run.room,fact,run.verification,language);
   element('preview-consequence').classList.toggle('unwinnable',Boolean(warning));
   if(warning){
@@ -1228,6 +1229,10 @@ element('request-hint').addEventListener('click',()=>{
 });
 inspectHint.addEventListener('click',()=>{
   if(hintTarget&&!walking.active()&&!awaitingInput())selectDevice(hintTarget,inspectHint);
+});
+element('ferry-guide').addEventListener('click',event=>{
+  const button=event.target.closest('button[data-object-id]');
+  if(button&&!button.hidden)selectDevice(button.dataset.objectId,button);
 });
 element('generation-cancel').addEventListener('click',()=>generationController?.abort());
 missionButton.addEventListener('click', () => {

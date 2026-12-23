@@ -9,6 +9,7 @@ import {synthesizeResetPuzzle} from './puzzle-reset.mjs';
 import {tideLockPuzzle} from './puzzle-tide.mjs';
 import {gardenPuzzle} from './puzzle-garden.mjs';
 import {bloomPuzzle} from './puzzle-bloom.mjs';
+import {ferryPuzzle} from './puzzle-ferry.mjs';
 import {synthesizeCrossingPuzzle} from './puzzle-crossing.mjs';
 import {floorPlan} from './puzzle-layout.mjs';
 import {pressPuzzle} from './puzzle-press.mjs';
@@ -92,6 +93,7 @@ export function synthesizePuzzle(context){
   if(context.target?.usesBloom)return bloomPuzzle(context);
   if(context.target?.factRoute==='exchange')return placePuzzle(gardenPuzzle(context),context);
   if(context.target?.preferResetFork&&!context.attempt)return placePuzzle(tideLockPuzzle(context),context);
+  if(context.target?.preferFerry&&!context.attempt)return ferryPuzzle(context);
   const program=buildProgram(context);
   // Keep specialist proposals and the original fallback budget. Only interrupt
   // another production candidate after the same work in the previous room.

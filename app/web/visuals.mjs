@@ -75,12 +75,41 @@ function signalTower(ctx,live,caught){
   }
 }
 
-export function paintDevice(ctx, room, object, values, theme) {
+function ferry(ctx,water,aboard){
+  const cargo=water?colors.water:colors.gold;
+  // Raise the pennant on the bow, out of the way of the station number.
+  if(aboard){
+    stripe(ctx,50,7,3,28,colors.ink);
+    stripe(ctx,51,7,10,8,colors.mint);
+  }
+  if(water){
+    stripe(ctx,31,5,5,8,cargo);
+    stripe(ctx,28,11,11,7,cargo);
+    circle(ctx,33.5,22,11,cargo);
+    stripe(ctx,27,20,4,6,'#fff6df');
+  }else{
+    for(const [x,y,w,h] of [[33,4,13,6],[29,10,13,6],[24,16,21,6],[30,22,10,6],[27,28,7,5]])
+      stripe(ctx,x,y,w,h,cargo);
+  }
+  stripe(ctx,6,33,50,7,colors.ink);
+  stripe(ctx,10,40,42,7,colors.ink);
+  stripe(ctx,16,47,30,4,colors.ink);
+  stripe(ctx,10,35,42,4,cargo);
+  for(const x of [18,29,40])stripe(ctx,x,42,5,4,'#fff6df');
+  for(const x of [5,24,43])stripe(ctx,x,53,13,3,colors.water);
+}
+
+export function paintDevice(ctx, room, object, values, theme, boats) {
   if(theme!==undefined)contextThemes.set(ctx,theme);
   const bound = object.stateField ? values[object.stateField] : undefined;
   const recipe = room.assets?.[object.kind];
   if (recipe) {
     drawRecipe(ctx, recipe, objectVisualActive(object,values));
+    return;
+  }
+  if(boats&&(object.id===boats.water||object.id===boats.power)){
+    const water=object.id===boats.water;
+    ferry(ctx,water,values[room.water[0][0]]===(water?1:2));
     return;
   }
   // Recognize the timed sender and receiver by its rules, independent of
@@ -270,7 +299,7 @@ function paintRoute(ctx,state,{tiles,blocked}) {
   ctx.restore();
 }
 
-export function paintBoard(canvas, room, state, theme='forest', route) {
+export function paintBoard(canvas, room, state, theme='forest', route, boats) {
   const width = room.grid[0].length * cell;
   const height = room.grid.length * cell;
   const pixelRatio = Math.min(window.devicePixelRatio || 1, 2.5);
@@ -323,7 +352,7 @@ export function paintBoard(canvas, room, state, theme='forest', route) {
     ctx.save();
     ctx.translate(object.at[0] * cell + 7, object.at[1] * cell + 1);
     ctx.scale(.76, .76);
-    paintDevice(ctx, room, object, state.values);
+    paintDevice(ctx, room, object, state.values, undefined, boats);
     ctx.restore();
   }
 

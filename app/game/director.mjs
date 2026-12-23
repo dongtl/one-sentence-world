@@ -59,6 +59,7 @@ export function directorTarget(context){
     const factRoute=resourceRoute(context.remembered,context.history);
     if(!factRoute)return target;
     const recent=readPuzzleHistory(context.history).slice(-5);
+    const preferFerry=factRoute==='spatial'&&recent.length>=2&&!recent.some(row=>row.ferryChoice);
     const preferResetFork=factRoute==='reset'&&recent.some(row=>row.family==='reset')&&
       !recent.some(row=>row.title===tideLockTitle.en);
     // On a well-stocked crossing, try spending some of the carried water
@@ -67,6 +68,7 @@ export function directorTarget(context){
       factRoute==='reset'?[[],['routing'],['timed'],['exchange'],['exchange','routing'],['exchange','timed']]:null;
     return {...target,factRoute,tags:[factRoute,'resource'],...(secondaryPacks?{secondaryPacks}:{}),
       ...(preferResetFork?{preferResetFork:true}:{}),
+      ...(preferFerry?{preferFerry:true}:{}),
       ...(factRoute==='routing'?{requiresReversibleRouting:true}:{}),
       ...(factRoute==='timed'?{requiresTimeWindow:true}:{})};
   }
