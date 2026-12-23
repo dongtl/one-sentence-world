@@ -44,12 +44,16 @@ export function summarizePuzzleChecks(results,{expected=20,model=false}={}){
   const routes=accepted.map(row=>row.route).filter(Boolean);
   const distinct=key=>new Set(routes.map(route=>route[key])).size;
   const modelAccepted=accepted.filter(row=>row.source==='model').length;
+  const pairs=matches=>results.filter((row,i)=>i>0&&row.passed&&results[i-1].passed&&matches(results[i-1],row)).length;
   return {expected,delivered:accepted.length,complete:accepted.length===expected,modelRequested:model,
     modelAccepted,offlineAccepted:accepted.filter(row=>row.source==='offline').length,
     allModel:model&&accepted.length===expected&&modelAccepted===expected,
     mechanics:new Set(accepted.map(row=>row.quality.mechanics)).size,
     strategies:new Set(accepted.map(row=>row.quality.strategy)).size,
     interactionPatterns:new Set(accepted.map(row=>row.quality.pattern).filter(Boolean)).size,
+    productionRooms:accepted.filter(row=>row.quality.productionChain).length,
+    adjacentProduction:pairs((a,b)=>a.quality.productionChain&&b.quality.productionChain),
+    adjacentTitles:pairs((a,b)=>a.title&&a.title===b.title),
     terrains:distinct('terrain'),stationSets:distinct('sites'),walks:distinct('walk'),
     meanWalkingTurns:routes.length?Number((routes.reduce((total,r)=>total+r.walk.length,0)/routes.length).toFixed(1)):null,
     profiles:[...new Set(accepted.map(row=>row.quality.tags.join('+')))],

@@ -50,6 +50,31 @@ function drawRecipe(ctx, recipe, active) {
   }
 }
 
+function signalTower(ctx,live,caught){
+  const light=caught?colors.mint:live?colors.gold:'#71958f';
+  if(live){
+    for(const dir of [-1,1])for(let i=0;i<3;i++)
+      stripe(ctx,30+dir*(14+i*4)-2,15-i*2,4,4+i*4,colors.gold);
+  }
+  // A stepped silhouette, striped masonry and a lantern on the roof.
+  for(let row=0;row<3;row++){
+    stripe(ctx,20-row*2,24+row*8,20+row*4,9,colors.ink);
+    stripe(ctx,22-row*2,24+row*8,16+row*4,8,row===1?'#d8795b':'#edf0cd');
+  }
+  box(ctx,16,21,28,5,1,colors.ink);
+  box(ctx,21,10,18,12,2,light,colors.ink);
+  stripe(ctx,28,11,4,10,colors.ink);
+  stripe(ctx,19,8,22,4,colors.ink);
+  stripe(ctx,23,5,14,4,'#d8795b');
+  box(ctx,26,40,8,10,2,colors.ink);
+  box(ctx,12,48,36,5,2,colors.ink);
+  if(caught){
+    circle(ctx,43,38,10,colors.ink);
+    circle(ctx,43,38,8,colors.mint);
+    for(const [x,y] of [[38,37],[40,39],[42,41],[44,39],[46,37],[48,35]])stripe(ctx,x-1,y-1,3,3,colors.ink);
+  }
+}
+
 export function paintDevice(ctx, room, object, values, theme) {
   if(theme!==undefined)contextThemes.set(ctx,theme);
   const bound = object.stateField ? values[object.stateField] : undefined;
@@ -57,6 +82,13 @@ export function paintDevice(ctx, room, object, values, theme) {
   if (recipe) {
     drawRecipe(ctx, recipe, objectVisualActive(object,values));
     return;
+  }
+  // Recognize the timed sender and receiver by its rules, independent of
+  // language. Older saves can still use any existing custom kind name.
+  if(object.kind==='relay'){
+    const signal=room.timers?.find(id=>object.actions?.some(a=>a.set[id]>0)&&
+      object.actions.some(a=>a.when.some(([key,op,t])=>key===id&&op==='='&&t>0)));
+    if(signal){signalTower(ctx,values[signal]>0,bound===1);return;}
   }
   const projected = bound === undefined ? values : {...values, bloom: bound, route: bound, water:bound*3,power:bound*3,deviceState:bound};
   device(ctx, object, projected);

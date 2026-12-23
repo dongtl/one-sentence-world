@@ -563,6 +563,13 @@ dialog h2 { font-size: 23px; }
 .counter-tick[data-position="now"] {background:var(--mint);color:var(--mint-ink);font-weight:800;}
 .counter-tick[data-position="next"] {outline:1px dashed var(--water);outline-offset:-1px;color:var(--water);font-weight:700;}
 @media(max-width:480px){.counter-meter{gap:5px;font-size:11px;}.counter-track{gap:2px;}}
+.counter-meter[data-clock="true"] .counter-track {max-width:480px;}
+.counter-meter[data-clock="true"] .counter-tick[data-position="now"][data-mark="true"] {background:var(--gold);color:var(--mint-ink);}
+@media(max-width:480px){
+  .counter-meter[data-clock="true"] {display:grid;grid-template-columns:1fr auto;gap:3px;}
+  .counter-meter[data-clock="true"] strong {max-width:none;}
+  .counter-meter[data-clock="true"] .counter-track {grid-column:1/-1;}
+}
 .board-wrap[data-walking="true"] .player-marker {filter:drop-shadow(0 0 4px var(--mint));}
 .board-wrap.state-feedback {animation:device-flash .4s ease-out;}
 @keyframes device-flash {from{box-shadow:0 0 0 2px var(--water),0 0 18px var(--target-wash)}to{box-shadow:none}}

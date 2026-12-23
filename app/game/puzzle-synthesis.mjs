@@ -10,12 +10,54 @@ import {synthesizeCrossingPuzzle} from './puzzle-crossing.mjs';
 import {floorPlan} from './puzzle-layout.mjs';
 import {pressPuzzle} from './puzzle-press.mjs';
 import {balancePuzzle,scaleTitle} from './puzzle-balance.mjs';
+import {echoPuzzle,echoTitle} from './puzzle-echo.mjs';
+import {compilePuzzle} from './puzzle-program.mjs';
+import {makeState,isBeside} from './engine.mjs';
+import {planWalk} from './navigation.mjs';
 
 function randomFor(seed,index,attempt){let state=(seed^Math.imul(index,2654435761)^Math.imul(attempt+1,2246822519))>>>0;
   return maximum=>{state^=state<<13;state^=state>>>17;state^=state<<5;return (state>>>0)%maximum;};}
 
 export function synthesizePuzzle(context){
-  return placePuzzle(buildProgram(context),context);
+  const program=buildProgram(context);
+  // Keep specialist proposals and the original fallback budget. Only interrupt
+  // another production candidate after the same work in the previous room.
+  const {attempt=0,history=[]}=context;
+  if(program.devices[0].key==='collector'&&attempt<8&&varietyEvidence(history).lastProductionChain){
+    if(context.remembered.definition.type==='boolean'&&!history.some(row=>row.title===echoTitle.en)){
+      const echo=placeEcho(context);
+      if(echo)return echo;
+    }
+    // An echo is already in recent memory or cannot fit this board. A crossing
+    // or reset can also carry the requested clock, exchange or switch.
+    const families=history.map(historyFamily);
+    const resetFirst=families.lastIndexOf('reset')<=families.lastIndexOf('crossing');
+    const build=(attempt%4<2)===resetFirst?synthesizeResetPuzzle:synthesizeCrossingPuzzle;
+    return placePuzzle(build({...context,target:context.target??puzzleTarget(context)}),context);
+  }
+  return placePuzzle(program,context);
+}
+
+// Price the round trip from actual click-to-walk arrivals. Allow a switch
+// and at least two beats back at the beacon. The player may wait for one.
+export function placeEcho(context){
+  // Try three site assignments on the same floor. No extra search or solver
+  // attempts. Sharing an operating tile would bypass the timing challenge.
+  for(let offset=0;offset<3;offset++){
+    const placement={...context,attempt:((context.attempt??0)+offset)%3};
+    const preview=placePuzzle(echoPuzzle(context,12),placement);
+    const {room}=compilePuzzle(preview,context);
+    const [beacon,antenna]=preview.devices;
+    const shared=room.grid.some((row,y)=>[...row].some((tile,x)=>tile==='.'&&
+      isBeside({x,y},beacon.at)&&isBeside({x,y},antenna.at)&&!room.objects.some(o=>o.at[0]===x&&o.at[1]===y)));
+    if(shared)continue;
+    const start=planWalk(room,makeState(room,context.remembered),beacon.at,true);
+    const out=planWalk(room,start.arrival,antenna.at,true);
+    const back=planWalk(room,out.arrival,beacon.at,true);
+    const turns=out.actions.length+back.actions.length+3;
+    if(turns<=12)return placePuzzle(echoPuzzle(context,turns),placement);
+  }
+  return null;
 }
 
 export function placePuzzle(program,context){

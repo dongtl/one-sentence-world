@@ -79,23 +79,28 @@ function renderForecast(forecast,rules,room,current,en){
 function renderCounter(room,readout,rules,en){
   const meter=element('counter-meter');
   const effects=room.objects.flatMap(o=>o.actions);
-  const dial=readout.find(r=>!r.timer&&!r.retained&&!['water','power'].includes(r.field)&&r.max>=2&&r.max<=8&&
+  // Exact positive beats need the value BEFORE operating. Preview the
+  // actual arrival clock, not the zero left after a successful catch.
+  const guards=effects.flatMap(a=>a.when).concat(room.exit.when);
+  const clock=readout.find(r=>r.timer&&guards.some(([key,op,n])=>key===r.field&&op==='='&&n>0));
+  const dial=clock??readout.find(r=>!r.timer&&!r.retained&&!['water','power'].includes(r.field)&&r.max>=2&&r.max<=8&&
     effects.some(a=>a.add[r.field]>0)&&effects.some(a=>a.add[r.field]<0));
   meter.hidden=!dial;
   if(!dial){meter.replaceChildren();meter.removeAttribute('aria-label');return;}
   const {label,field,value,max}=dial;
-  const next=rules.branches.find(b=>b.selected)?.effects.find(e=>e.field===field)?.after;
+  const next=clock?rules.route?.arrival.values[field]:
+    rules.branches.find(b=>b.selected)?.effects.find(e=>e.field===field)?.after;
   const changed=next!==undefined&&value!==next;
   const reading=String(value)+(changed?' → '+next:'');
-  const marks=new Set(effects.flatMap(a=>a.when).concat(room.exit.when)
-    .filter(([key,op])=>key===field&&op==='=').map(c=>c[2]));
+  const marks=new Set(guards.filter(([key,op,n])=>key===field&&op==='='&&(!clock||n>0)).map(c=>c[2]));
   const track=node('span',null,'counter-track');
   for(let i=0;i<=max;i++){
     const tick=node('span',String(i),'counter-tick');
     tick.dataset.position=i===value?'now':i===next?'next':'';
     tick.dataset.mark=String(marks.has(i));track.append(tick);
   }
-  const caption=label+' '+reading;
+  const caption=label+' '+(clock&&changed?value+(en?', on arrival ':'，抵达时 ')+next:reading);
+  meter.dataset.clock=String(Boolean(clock));
   meter.setAttribute('aria-label',caption+(en?' out of ':' / ')+max+
     (marks.size?(en?'. Marked positions ':'。标记刻度 ')+[...marks].join(', '):''));
   meter.replaceChildren(node('strong',label),node('span',reading,'counter-reading'),track);

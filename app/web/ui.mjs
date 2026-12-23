@@ -59,8 +59,8 @@ const arrows = {
 };
 
 const example = new URLSearchParams(location.search).get('demo');
-const demo = example === 'depot' ? (await import('./offline-demo.mjs')).depotRun()
-  : example === 'balance' ? (await import('./offline-demo.mjs')).balanceRun() : null;
+const demo = ['depot','balance','echo'].includes(example)
+  ? (await import('./offline-demo.mjs'))[example+'Run']() : null;
 if (demo) {
   const back = document.createElement('a');
   back.id = 'return-to-game';

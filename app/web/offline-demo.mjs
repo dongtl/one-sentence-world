@@ -6,25 +6,27 @@ import {captureFact,factSentence} from '../game/facts.mjs';
 import {checkDraft} from '../game/harness.mjs';
 import {pressPuzzle} from '../game/puzzle-press.mjs';
 import {balancePuzzle} from '../game/puzzle-balance.mjs';
-import {placePuzzle,proceduralDrawings} from '../game/puzzle-synthesis.mjs';
+import {placePuzzle,placeEcho,proceduralDrawings} from '../game/puzzle-synthesis.mjs';
 import {compilePuzzle} from '../game/puzzle-program.mjs';
 import {puzzleHistoryEntry,reviewPuzzle} from '../game/puzzle-quality.mjs';
 import {projectVerification} from '../game/diagnostic-data.mjs';
 
 // Fix the recipe, not the solution. Use the real greenhouse fact, floor plan,
 // renderer and acceptance gates, without fabricating a previous play history.
-export const depotRun=()=>demoRun(pressPuzzle,'depot-demo-v1',5);
-export const balanceRun=()=>demoRun(balancePuzzle,'balance-demo-v1',7);
+const placed=build=>context=>placePuzzle(build(context),context);
+export const depotRun=()=>demoRun(placed(pressPuzzle),'depot-demo-v1',5);
+export const balanceRun=()=>demoRun(placed(balancePuzzle),'balance-demo-v1',7);
+export const echoRun=()=>demoRun(placeEcho,'echo-demo-v1',4);
 function demoRun(build,promptVersion,minInteractions){
   const won=replay(greenhouse,findPlayableSolution(greenhouse).actions).state;
   const remembered=captureFact(greenhouse,won,'greenhouse_bloom');
   const index=1,seed=20261204,context={index,seed,remembered};
-  const plan=compilePuzzle(placePuzzle(build(context),context),context);
+  const plan=compilePuzzle(build(context),context);
   const assets=proceduralDrawings(plan.briefs,context);
   const checked=checkDraft({...plan.room,assets},remembered,[],{protocolVersion:2,plan:{technique:'generated'}});
   const {room,solution,impact,factProof,assetProof,signature}=checked;
   const quality=reviewPuzzle(room,remembered,solution,{target:{
-    tags:['routing','exchange'],minInteractions,requiresReversibleRouting:true
+    tags:['routing','exchange'],minInteractions,requiresReversibleRouting:true,requiresTimeWindow:build===placeEcho
   }});
   const verification=projectVerification({source:'offline',qualityVersion:1,quality,brief:plan.brief,
     provenance:{source:'offline',model:null,promptVersion},design:plan.program,

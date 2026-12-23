@@ -39,7 +39,7 @@ const choice=shape({values,area:text(32),options:array(shape({objectId:text(64),
   travel:array(shape({type:text(12),dx:integer,dy:integer}),64),canWin:boolean,remainingInteractions:nullable(integer),after:values,resetField:text(64)}),6)});
 const quality=shape({version:integer,exhaustive:boolean,states:integer,interactions:integer,decisions:integer,
   choiceWitness:nullable(choice),choiceSamples:array(choice,8),tags:array(text(16),8),mechanics:text(16),strategy:text(16),pattern:readInteractionPattern,
-  tier:integer,minInteractions:integer,timers:integer,reversibleRoutes:integer,raceWindows:integer,dependencyDepth:integer,
+  tier:integer,minInteractions:integer,timers:integer,reversibleRoutes:integer,raceWindows:integer,dependencyDepth:integer,productionChain:boolean,
   resets:integer,resetRequired:boolean,resetAnalysis:text(12),family:text(16)});
 const impact=shape({type:text(16),moves:integer,baselineMoves:nullable(integer),difference});
 const factBinding=shape({definitionId:text(64),subjectId:text(64),objectId:nullable(text(64)),field:text(64),value:integer,step:integer});

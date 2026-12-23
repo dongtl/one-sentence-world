@@ -9,11 +9,16 @@ const TAGS=['resource','exchange','routing','ordering','timed','reset','spatial'
 const FAMILIES=['sequence','routing','reset','crossing'];
 const familyFor=tags=>tags.includes('reset')?'reset':tags.includes('spatial')?'crossing':tags.includes('routing')?'routing':'sequence';
 export const historyFamily=item=>item?.family??familyFor((item?.profile??'').split('+'));
+// Older saves have the English title, but no evidence about the devices used.
+const productionTitles=new Set(['Cooling chamber','Pressure regulator','Storage plate'].map(name=>name+' control room'));
+const chainEntry=value=>typeof value==='boolean'?{productionChain:value}:{};
 export function varietyEvidence(history){
   const recent=readPuzzleHistory(history).slice(-10);
   const singleVisitSequences=recent.filter(row=>historyFamily(row)==='sequence'&&row.pattern&&
     !row.pattern.includes('R')&&new Set(row.pattern).size===row.pattern.length).length;
-  return {sampleSize:recent.length,singleVisitSequences};
+  const last=recent.at(-1);
+  return {sampleSize:recent.length,singleVisitSequences,
+    lastProductionChain:last?.productionChain??productionTitles.has(last?.title)};
 }
 const fail=message=>{throw new Error(message);};
 const hash=text=>{let a=2166136261,b=0x9e3779b9;for(let i=0;i<text.length;i++){
@@ -54,7 +59,7 @@ export function readPuzzleHistory(input) {
     Number.isInteger(item.interactions)&&item.interactions>=0&&item.interactions<=200&&
     Number.isInteger(item.decisions)&&item.decisions>=0&&item.decisions<=10000&&
     Number.isInteger(item.tier)&&item.tier>=1&&item.tier<=4&&typeof item.title==='string'&&item.title.length<=100)
-    .map(({v,mechanics,strategy,profile,interactions,decisions,tier,title,family,pattern})=>({v,mechanics,strategy,profile,interactions,decisions,tier,title,...patternEntry(pattern),
+    .map(({v,mechanics,strategy,profile,interactions,decisions,tier,title,family,pattern,productionChain})=>({v,mechanics,strategy,profile,interactions,decisions,tier,title,...patternEntry(pattern),...chainEntry(productionChain),
       ...(FAMILIES.includes(family)?{family}:{} )}));
 }
 
@@ -72,7 +77,7 @@ export function puzzleTarget({index=1,seed=0,history=[]}={}) {
 }
 
 export function puzzleHistoryEntry(proof,brief={}) {
-  return {v:1,mechanics:proof.mechanics,strategy:proof.strategy,profile:proof.tags.join('+'),...patternEntry(proof.pattern),
+  return {v:1,mechanics:proof.mechanics,strategy:proof.strategy,profile:proof.tags.join('+'),...patternEntry(proof.pattern),...chainEntry(proof.productionChain),
     interactions:Math.min(200,proof.interactions),decisions:Math.min(10000,proof.decisions),tier:proof.tier??1,
     title:String(brief.title?.en??brief.title??brief.goal?.en??'Puzzle').slice(0,100),family:proof.family??familyFor(proof.tags)};
 }
@@ -330,7 +335,12 @@ export function analyzePuzzle(room,fact,solution,{maxStates=16000}={}) {
   const modeUses=selectedOperations.filter(({object})=>Object.keys(room.fields).some(id=>
     !['water','power',fact.definition.field].includes(id)&&!room.timers.includes(id)&&
     new Set(object.actions.filter(action=>Object.hasOwn(action.set,id)).map(action=>action.set[id])).size>1)).length;
-  return {version:1,exhaustive:true,states:graph.nodes.length,interactions,decisions:decisions.length,
+  // Read the actual winning operations. Extra converter visits, cosmetic names,
+  // or a different order do not hide the same pair of mandatory jobs.
+  const productionChain=!resets&&!terrainUsed&&selectedOperations.some(({object,operation})=>object.kind==='pump'&&
+    operation.when.some(([id])=>id===fact.definition.field))&&
+    selectedOperations.some(({object,delta})=>object.kind==='console'&&(delta.water<0||delta.power<0));
+  return {version:1,exhaustive:true,states:graph.nodes.length,interactions,decisions:decisions.length,productionChain,
     choiceWitness:decisions[0]??null,choiceSamples:decisions.slice(0,8),tags,mechanics:exact.signature,strategy:hash(selected.join('|')),tier,
     ...patternEntry(interactionPattern(solution)),
     minInteractions:graph.distance[0],timers:usedTimers.length,reversibleRoutes,raceWindows,dependencyDepth,

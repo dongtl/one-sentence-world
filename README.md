@@ -10,9 +10,19 @@ A browser puzzle game where one true sentence survives a reset. Carry a fact int
 
 **Explore → keep one true fact → reset → enter a puzzle shaped by that fact.**
 
+## Try Echo lighthouse
+
+Run `npm start` and open [Echo lighthouse](http://127.0.0.1:4173/?demo=echo). On a custom port, add `?demo=echo` to the game URL. The three offline demos have separate saves and leave your main progress untouched. Language, sound and theme settings are shared.
+
+Send from the lighthouse, switch the antenna to receive, then select the lighthouse again. **6 → 2** means you have six beats left and will arrive with two. Each step, action or wait takes a beat. Catch now for two power or wait until **1** for a free catch. At zero, switch back to send and try again for free.
+
+After catching, light the harbor in receive mode to keep your power. Switch back first to trade one power for two water when lighting. Choose a true fact about the remaining supply to take into the next room.
+
+![Echo lighthouse with six beats left and a four-step return route.](docs/images/ui-v019-echo-en.png)
+
 ## Try Tide scales
 
-Run `npm start` and open [Tide scales](http://127.0.0.1:4173/?demo=balance). For a custom port, append `?demo=balance` to your game URL. Both demos run locally and save separately from one another and the main game.
+Open [Tide scales](http://127.0.0.1:4173/?demo=balance). For a custom port, append `?demo=balance` to your game URL.
 
 Start the winch. The filled mark shows the current tide and the dashed outline previews your next move. Use the lever to switch between **forward two** and **back three**. Stay between 0 and 5. When you first reach 1, use the winch again to mark the tide.
 
@@ -66,7 +76,7 @@ Expand **Exact rules** for the conditions, priority and resource caps of each br
 
 Clicking a floor tile now plays **one real engine move at a time**. Each tile consumes its actual turn and clock ticks and saves the completed prefix. Press **Esc**, **Stop walking**, a manual movement key, or open the memory form to stop. Undo reverses the whole completed walking command, including after a reload. Reduced-motion mode removes decorative flashes and schedules steps without a visual delay.
 
-Generation now distinguishes resource sequences, reversible routing, necessary fact resets and terrain crossings. Reset puzzles are accepted only when a no-reset route is proven absent. Optional clearing loops no longer earn ordering difficulty. History penalizes repeated structural families as well as fingerprints. The20-room offline corpus delivered all four families, including4 reset-required rooms; finite rule grammars can still repeat. Semantic device drawings use original bounded code recipes.
+Generation distinguishes resource sequences, reversible routing, necessary fact resets and terrain crossings. The engine verifies that a reset puzzle cannot be solved without a reset. History penalizes repeated families and fingerprints. The finite rule set can still repeat. Original drawing recipes produce device art.
 
 AI proposes bounded rule programs, the engine simulates and checks them, and revisions can patch the rejected program using actual counterexamples before artists draw accepted devices. **Current limitation:** the four-job real-model comparison initially fell back4/4. Both thinking-initial jobs produced no draft. Fast-initial drafts were explicitly identified by a later provenance audit as the donors for repairs funded by the paired jobs' unused quotas. One transferred draft and real drawing passed; the reset repair still recovered offline. This cross-job repair and its6.2s continuation are not evidence of a thinking-draft pipeline, fresh end-to-end latency or a general success rate. Default design uses fast JSON and patch repair; optional thinking applies only to the first request, configurable with `OSW_PUZZLE_THINKING`. This remains a prototype, with measured checks rather than a claim of commercial readiness or unlimited novel content.
 
@@ -98,12 +108,16 @@ Each run started with the same blooming seedling fact. Run `node scripts/verify-
 | 0.17 · 781045 | 20/20 | 19 | 20 | 20 | 18 | 15.1 |
 | 0.18 · 20261204 | 20/20 | 20 | 20 | 20 | 18 | 16.6 |
 | 0.18 · 781045 | 20/20 | 20 | 20 | 20 | 18 | 14.7 |
+| 0.19 · 20261204 | 20/20 | 20 | 20 | 20 | 18 | 15.9 |
+| 0.19 · 781045 | 20/20 | 20 | 20 | 20 | 18 | 15.8 |
 
 In v0.17 the verifier also records the order in which its winning replay uses devices. Using one station, then another, then the first again gives `aba`. Resets use `R`. The sequence ignores names, walks and waits. It uses one solver replay per room and never logs player clicks. The first run went from six distinct patterns to nine. The second stayed at eight. Prism rooms fell from four and three respectively to two per run. Both runs still required a reset in four rooms.
 
 In v0.18, both runs went from nine to eight rooms whose solution used both a collector and a processor. Each run included one Tide scales puzzle and nine distinct interaction patterns. Both still had one pair of consecutive rooms with the same title. Run `npm run verify:balance` to play through both endings.
 
-The generator counts sequence puzzles in the last ten rooms whose verified solution uses each station only once. After two, the model gets a suggestion to change the strategy. Offline generation can try a dial puzzle when the selected challenge and inherited fact permit it. These observations cover two offline samples. The model interface was tested with simulated responses.
+In v0.19 we also replayed seeds `29011` and `930217` after developing the change. Across four runs of 20 rooms, solutions using both the collector and processor fell from 31 to 24. Adjacent pairs repeating those jobs fell from 10 to 0. Eight adjacent pairs still shared a station visit pattern. Results describe these offline samples only. Run `npm run verify:puzzles -- --seed=29011 --count=20` to check one run and `npm run verify:echo` to play through both prices.
+
+The verifier records whether its solution used a memory-dependent pump and a resource-consuming console without a reset or crossing. After this combination, the model gets a suggestion to change the jobs. The offline generator can try a timed return, a crossing or a reset while preserving the chosen challenge. It can also try a dial after two single-visit sequence puzzles in ten rooms. Model feedback was tested with simulated responses.
 
 ## Music, sound, and narration
 
