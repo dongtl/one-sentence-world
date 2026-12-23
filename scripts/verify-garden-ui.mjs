@@ -75,6 +75,17 @@ try{
     await play(...uses[0]);
     const prepared=await current();
     await command('Page.reload');await ready();assert.deepEqual(await current(),prepared);
+    await click('#open-memory');await frame();
+    const choices=await evaluate('[...document.querySelectorAll("#memory-choices [data-fact]")].map(n=>n.dataset.fact)');
+    assert.equal(choices.length,3);
+    for(const fact of choices){
+      await click('#memory-choices [data-fact="'+fact+'"]');
+      await poll(()=>evaluate('document.querySelector("#memory-dialog").open'),'Missing reset preview');
+      assert.match(await evaluate('document.querySelector("#preview-consequence").textContent'),english?/cannot win/i:/无法通关/);
+      await click('#memory-dialog [value=edit]');await frame();
+    }
+    await click('#memory-sheet-close');await frame();
+    assert.deepEqual(await current(),prepared);
     const rates=await evaluate('[...document.querySelectorAll(".device-status")].map(n=>n.textContent).filter(t=>t.includes("→"))');
     assert.equal(rates.length,3);
     await click(marker(uses[1][0]));await frame();
@@ -85,6 +96,12 @@ try{
     await select('#theme',english?'graphite':'paper');
     await dimensions(1366,768);await capture(output+'/'+lang+'.png');
     for(const step of uses.slice(1,-1))await play(...step);
+    if(goal.water===startFact.value){
+      await click('#open-memory');await frame();await click('#memory-choices [data-fact=resource_water]');
+      await poll(()=>evaluate('document.querySelector("#memory-dialog").open'),'Missing recoverable preview');
+      assert.doesNotMatch(await evaluate('document.querySelector("#preview-consequence").textContent'),/cannot win|无法通关/i);
+      await click('#memory-dialog [value=edit]');await frame();await click('#memory-sheet-close');await frame();
+    }
     await click(marker(uses.at(-1)[0]));await frame();
     assert.equal((await readings()).find(n=>n.pair===field).matched,'true');
     await capture(output+'/'+lang+'-ready.png');

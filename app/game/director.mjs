@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (c) 2026 Dong.
-import {historyFamily,puzzleTarget,readPuzzleHistory} from './puzzle-quality.mjs';
+import {crowdedProfile,historyFamily,puzzleTarget,readPuzzleHistory} from './puzzle-quality.mjs';
 import {tideLockTitle} from './puzzle-tide.mjs';
 export const DIRECTOR_MODES=['auto','exchange','routing','timed','reset','spatial'];
 export function normalizeDirector(input){
@@ -30,7 +30,10 @@ export function resourceRoute(remembered,history){
   // Look at actual families, including older histories that only have tags.
   if(pair[index]==='spatial'){
     const last=historyFamily(rows.at(-1)),prior=rows.slice(-3,-1);
+    // All garden variants have this profile. Avoid promising a challenge
+    // whose entire offline pool would be rejected by the density check.
     if(last==='reset'&&prior.some(row=>historyFamily(row)==='crossing')&&
+        !crowdedProfile(rows,'exchange+resource+routing')&&
         !rows.slice(-5).some(row=>row.tradeChoice))return 'exchange';
     if(last==='crossing'&&prior.some(row=>row.tradeChoice))return 'reset';
   }

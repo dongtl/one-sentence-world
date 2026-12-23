@@ -9,6 +9,7 @@ const TAGS=['resource','exchange','routing','ordering','timed','reset','spatial'
 const FAMILIES=['sequence','routing','reset','crossing'];
 const familyFor=tags=>tags.includes('reset')?'reset':tags.includes('spatial')?'crossing':tags.includes('routing')?'routing':'sequence';
 export const historyFamily=item=>item?.family??familyFor((item?.profile??'').split('+'));
+export const crowdedProfile=(rows,profile)=>rows.length>=8&&rows.slice(-10).filter(row=>row.profile===profile).length>=6;
 // Older saves have the English title, but no evidence about the devices used.
 const productionTitles=new Set(['Cooling chamber','Pressure regulator','Storage plate'].map(name=>name+' control room'));
 const chainEntry=value=>typeof value==='boolean'?{productionChain:value}:{};
@@ -426,7 +427,7 @@ export function reviewPuzzle(room,fact,solution,{history=[],target,maxStates}={}
   const previous=readPuzzleHistory(history);
   if(previous.some(item=>item.mechanics===proof.mechanics))fail('交互机制重复：最近二十关已经出现相同机制，请重新设计');
   if(previous.slice(-2).some(item=>item.strategy===proof.strategy))fail('近期解题策略重复，调整数值或位置不足以成为新关');
-  if(previous.length>=8&&previous.slice(-10).filter(item=>item.profile===proof.tags.join('+')).length>=6)fail('近期同类机制过于集中，请换一种挑战组合');
+  if(crowdedProfile(previous,proof.tags.join('+')))fail('近期同类机制过于集中，请换一种挑战组合');
   return proof;
 }
 

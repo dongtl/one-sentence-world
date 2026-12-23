@@ -173,6 +173,18 @@ test('the standalone garden runs on the real greenhouse exit and names both veri
   paths(run.room,water,run.verification.quality.tradeFinishes);
 });
 
+test('do not promise a dual trade when recent play already blocks its profile',async()=>{
+  const history=Array.from({length:6},(_,i)=>({...crossing,
+    mechanics:(100+i).toString().padStart(16,'0'),strategy:(200+i).toString().padStart(16,'0'),
+    title:'Older '+i,profile:'exchange+resource+routing',family:'routing'})).concat(crossing,reset);
+  const req={...request(3,29011),history};
+  assert.equal(resourceRoute(req.remembered,history.slice(1)),'exchange');
+  assert.equal(resourceRoute(req.remembered,history),'spatial');
+  const level=await generateRoom(req);
+  assert.equal(level.quality.family,'crossing');
+  assert.equal(findPlayableSolution(level.room).status,'unsolved');
+});
+
 test('no legal exchange strands the player or clips a reserve before choosing a bloom',async()=>{
   const {advance,makeState}=await import('../app/game/engine.mjs');
   const {planWalk}=await import('../app/game/navigation.mjs');

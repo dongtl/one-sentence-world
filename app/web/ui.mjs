@@ -1015,13 +1015,17 @@ function revealPreview(record) {
   element('preview-reset').hidden = won;
   setText(element('preview-confirm'), won ? '确认并进入下一关' :
     '重置并保留这一句');
-  const blocked=!won&&!branch&&currentResetChoices()!==null&&
+  const trade=run.verification?.factRoute==='exchange';
+  const blocked=!won&&!branch&&(trade||currentResetChoices()!==null)&&
     findPlayableSolution(run.room,fact,{maxStates:2400}).status==='unsolved';
   element('preview-consequence').classList.toggle('unwinnable',blocked);
   if(blocked){
+    const advice=trade
+      ? ['返回继续兑换，或重开本关恢复起点。','Go back to keep trading, or restart this room to recover.']
+      : ['可以返回改选水量或电量。','Go back and keep water or charge instead.'];
     element('preview-consequence').textContent=language==='en'
-      ?'This fact is true, but you cannot win after this reset. Go back and keep water or charge instead.'
-      :'这句话是真的，但这样重置后无法通关。可以返回改选水量或电量。';
+      ?'This fact is true, but you cannot win after this reset. '+advice[1]
+      :'这句话是真的，但这样重置后无法通关。'+advice[0];
     element('preview-confirm').textContent=language==='en'?'Reset anyway':'仍然重置';
   }else if(branch)element('preview-consequence').textContent=won?branch.description:branch.label+' · '+branch.description;
   else setText(element('preview-consequence'), won ? '新的房间会从这句记录的状态开始。' :
