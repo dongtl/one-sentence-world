@@ -723,7 +723,7 @@ function render() {
     const en=language==='en';
     element('memory-sheet-title').textContent=en?'Which fact goes to the next room?':'下一关留哪一句？';
     element('memory-description').textContent=withModel
-      ?(en?'Choose a card to preview. Confirming may incur model charges.':'点卡片预览，确认后按模型用量计费。')
+      ?(en?'Cards preview locally. AI may charge for interpreting typed text during preview and for generation on confirmation.':'卡片在本地预览。自写内容如需 AI 识别，预览时就可能计费。确认生成另计。')
       :(en?'Offline generation. Pick a fact to preview. You can come back and try another.':'离线生成。点一句预览，下一关还能回来换一句。');
   }
   setText(element('next-generation-note'),withModel?'AI 将设计规则和素材，需要等待，并使用你配置的模型账户计费。未通过验关时会明确切换为内置生成。':'按内置规则生成关卡，无需调用模型。');
@@ -979,7 +979,7 @@ function routeClick(event) {
   walkTo([x, y]);
 }
 
-function focusMemory() {
+function focusMemory({editing=false}={}) {
   roomDetails.open=false;
   playPanels.close({restoreFocus:false});
   walking.cancel();
@@ -987,8 +987,10 @@ function focusMemory() {
   audioMenu.open=false;
   memoryPanel.open = true;
   if(!memorySheet.open)memorySheet.showModal();
-  if(atGreenhouseExit()&&!phraseField.value)memorySheet.scrollTop=0;
-  if (run.current.won && !phraseField.value) facts[0].focus();
+  if(atGreenhouseExit()&&!editing){
+    memorySheet.scrollTop=0;
+    facts[0].focus({preventScroll:true});
+  }else if (run.current.won && !phraseField.value) facts[0].focus();
   else phraseField.focus();
 }
 
@@ -1216,7 +1218,7 @@ previewDialog.addEventListener('close', async () => {
     // tutorial preview, in contrast, still needs to open it for editing.
     if(saved.fromSheet&&!memorySheet.open)return;
     phraseField.value = saved.phrase;
-    focusMemory();
+    focusMemory({editing:true});
     return;
   }
   if (previewDialog.returnValue !== 'confirm') return;

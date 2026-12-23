@@ -10,7 +10,11 @@ import {greenhouse} from '../app/game/rooms.mjs';
 import {findPlayableSolution,replay} from '../app/game/engine.mjs';
 
 const output='work/first-flower',calls=[];
-const server=createGameServer({provider:{}}).listen(0,'127.0.0.1');
+const parsed=[];
+const server=createGameServer({provider:{async parseFact({phrase}){
+  parsed.push(phrase);
+  return {id:'greenhouse_bloom',value:1};
+}}}).listen(0,'127.0.0.1');
 await once(server,'listening');
 server.on('request',req=>{if(req.url.startsWith('/api/'))calls.push(req.url)});
 const initial={formatVersion:2,seed:20261204,index:0,room:greenhouse,
@@ -69,12 +73,26 @@ try{
     assert.deepEqual(result,{width:true,visible:3,art:3,focus:true},[lang,theme,width,height].join(' '));
     assert.match(await read(flower),lang==='en'?/pollen/i:/采粉/);
     assert.match(await read('#memory-description'),lang==='en'?/charge|cost|bill/i:/计费/);
+    assert.match(await read('#memory-description'),lang==='en'?/typed.*preview/i:/自写.*预览.*计费/);
     await click('#memory-sheet-close');await frame();
   }
 
   await command('Page.navigate',{url:root});await ready();
-  await set(SAVE_KEY,JSON.stringify(initial));await set(BACKUP_KEY,'reserved');await reload();
+  const beforeExit=replay(greenhouse,findPlayableSolution(greenhouse).actions.slice(0,-1)).state;
+  await set(SAVE_KEY,JSON.stringify({...initial,current:beforeExit}));await set(BACKUP_KEY,'reserved');await reload();
   await poll(()=>evaluate('document.querySelector("#next-generation-mode").value==="ai"'),'No mock provider');
+  await dimensions(320,568);await click('#open-memory');
+  await evaluate('document.querySelector("#memory-phrase").value="my draft"');
+  await click('#memory-sheet-close');await frame();
+  await evaluate('document.querySelector("#board").focus()');
+  await command('Input.dispatchKeyEvent',{type:'keyDown',key:'ArrowRight'});
+  await command('Input.dispatchKeyEvent',{type:'keyUp',key:'ArrowRight'});
+  await poll(async()=> (await saved(SAVE_KEY)).current.won,'Failed to step onto the exit');
+  await click('#open-memory');await frame();
+  assert.equal(await evaluate('document.querySelector("#memory-phrase").value'),'my draft');
+  assert.equal(await evaluate('document.querySelector("#memory-sheet").scrollTop'),0,'An old draft hid the choices');
+  assert(await evaluate('document.activeElement===document.querySelector("#memory-choices button")'));
+  await click('#memory-sheet-close');await frame();
   const waterArt=()=>evaluate("document.querySelector('#memory-choices [data-fact=resource_water] canvas').toDataURL()");
   await select('#theme','paper');
   const paper=await waterArt();
@@ -100,6 +118,12 @@ try{
   await frame();
   assert.equal(await evaluate('document.querySelector("#memory-sheet").open'),false,'Edit reopened the dismissed sheet');
   await click('#open-memory');await preview(flower);
+  await edit();
+  assert.deepEqual(parsed,[],'Card previews must be local');
+  await evaluate('document.querySelector("#memory-phrase").value="The seedling has flowers.";document.querySelector("#memory-form").requestSubmit()');
+  await poll(()=>evaluate('document.querySelector("#memory-dialog").open'),'Missing simulated interpretation');
+  assert.deepEqual(parsed,['The seedling has flowers.']);
+  assert.match(await read('#preview-consequence'),/pollen/i);
   await edit();await select('#next-generation-mode','offline');
   assert.match(await read('#memory-description'),/offline/i);
   await evaluate('document.querySelector("#memory-phrase").value="This seedling is blooming.";document.querySelector("#memory-form").requestSubmit()');
@@ -171,7 +195,8 @@ try{
   await poll(()=>evaluate('document.querySelector("#memory-sheet").open'),'Replay did not return to choices');
   assert.equal(await storage(SAVE_KEY),campaign);
   assert.equal(await storage(BACKUP_KEY),'reserved');
-  assert(calls.every(url=>url==='/api/health')&&calls.length===callCount);
+  assert.deepEqual(calls.filter(url=>url!=='/api/health'),['/api/memory']);
+  assert.equal(calls.length,callCount);
   assert.deepEqual(page.errors,[]);
-  console.log('PASS 36 layouts, both flower victories, retry, winter reset, reload, return and replay. No model calls.');
+  console.log('PASS 36 layouts, both victories, retry, winter, reload, return, replay and one mock phrase. No real model calls.');
 }finally{try{await page?.close()}finally{server.closeAllConnections();server.close()}}
