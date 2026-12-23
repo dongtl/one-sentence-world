@@ -137,6 +137,8 @@ try{
       assert.match(await read('#game-note'),water?/AC.*AB/:/CE.*DE/);
       assert.doesNotMatch(await read('#game-note'),/(Berth|泊位) [A-E] [12]/);
       assert(await shown(choice(8)));
+      assert.match(await read('#goal-conditions'),en?/Ready at #8/:/8 号签收/);
+      assert.equal(await read('#inspection-number'),'8','Prefer the matched order over an automatic reversal');
       assert(!await evaluate('document.querySelector('+JSON.stringify(choice(8))+').disabled'));
       if(w===320)await capture(output+'/'+lang+'-quay.png');
       await operate(8);

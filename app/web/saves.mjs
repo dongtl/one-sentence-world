@@ -33,6 +33,26 @@ function readCheckpoint(greenhouse, candidate) {
   return {state, phrase: phrase(candidate.phrase), resetRecord: readResetRecord(greenhouse, candidate.resetRecord)};
 }
 
+// Only called when the entire convoy program matches. Repair both the
+// source text and the translation keyed by it, retaining saved art and IDs.
+function restoreConvoyText(room,source){
+  room.title=source.title;
+  room.intro=source.intro;
+  room.exit.hint=source.exit.hint;
+  for(const [id,field] of Object.entries(source.fields)){
+    if(field.label)room.fields[id].label=field.label;
+  }
+  for(const [i,o] of room.objects.entries()){
+    const canonical=source.objects[i];
+    o.label=canonical.label;
+    o.hint=canonical.hint;
+    for(const [j,action] of o.actions.entries())action.text=canonical.actions[j].text;
+  }
+  const bill=source.memoryFacts.at(-1);
+  Object.assign(room.memoryFacts.at(-1),{label:bill.label,statements:[...bill.statements]});
+  room.translations={en:{...source.translations.en}};
+}
+
 function normalizeRun(data, greenhouse) {
   if (!data || ![undefined, 1, 2].includes(data.formatVersion) || !Number.isInteger(data.seed) ||
       data.seed < 0 || data.seed > 0xffffffff || !Number.isInteger(data.index) || data.index < 0 ||
@@ -56,6 +76,7 @@ function normalizeRun(data, greenhouse) {
   const puzzleHistory=readPuzzleHistory(data.puzzleHistory);
   const input={room,startFact,index:data.index,seed:data.seed};
   const instrument=convoyChart(input)??plateChart(input)??skyChart(input);
+  if(instrument?.convoySource)restoreConvoyText(room,instrument.convoySource);
   if(instrument?.english)room.translations={en:{...room.translations?.en,...instrument.english}};
   if(instrument&&verification)verification.brief=structuredClone(instrument.brief);
   const {current,undoHistory,recovered,graph}=checkDeliverySnapshots(room,startFact,saved,readUndo(room,data.undoHistory,saved),instrument);

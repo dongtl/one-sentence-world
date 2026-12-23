@@ -9,12 +9,19 @@ const eq=(key,n)=>[key,'=',n];
 const cargo=(word,c)=>word.includes(c)?2:1; // 0 empty, 1 battery, 2 water
 export const winches=['AB','BC','CD','DE'];
 
+export function lastDeviceCrossing(history){
+  return history?.findLast(row=>{
+    if(row.canalJob)return row.canalJob!=='other';
+    // Older saves did not record the job. Exclude known ferries and beacons.
+    const tags=row.profile.split('+');
+    return tags.includes('spatial')&&!tags.includes('reset')&&!row.ferryChoice;
+  });
+}
 export function convoyOffer({director,target,history,remembered}){
   if(director?.mode!=='auto'||target?.journey!=='spatial'||target.factRoute!=='spatial'||target.tier<3||
     remembered?.definition?.type!=='boolean'||!remembered.subject)return false;
-  // Titles are only a pacing hint, never evidence for the live controls.
-  const last=history?.findLast(row=>row.profile.split('+').includes('spatial'));
-  return !!last&&last.title!==title.en;
+  const last=lastDeviceCrossing(history);
+  return !!last&&(last.canalJob?last.canalJob==='device':last.title!==title.en);
 }
 
 // Like cargo is interchangeable. Matching the two water boats in order
@@ -94,7 +101,7 @@ function readConvoy(room,ctx){
   const expected=compilePuzzle(convoyPuzzle(ctx,orders),ctx);
   if(programRules(room)!==programRules(expected.room))return;
   return {orders,slots,delivered:aliases.sent,carrier:aliases.memory,value:ctx.remembered.value,
-    brief:expected.brief,english:expected.room.translations.en};
+    brief:expected.brief,convoySource:expected.room};
 }
 export function convoyChart({room,startFact,index,seed}){
   if(!startFact?.subject||room?.objects?.length!==8||room.objects[2].id!==startFact.definition.objectId||

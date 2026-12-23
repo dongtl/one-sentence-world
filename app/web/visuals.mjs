@@ -432,25 +432,28 @@ function drawWater(ctx, open, countdown, bridge) {
   }
 }
 
-function paintRoute(ctx,state,{tiles,blocked}) {
+function paintRoute(ctx,state,{tiles,blocked},convoy) {
   const color=blocked?colors.gold:colors.mint;
+  const center=(x,y)=>convoy&&x===4?[x*cell+12,y*cell+43]:[(x+.5)*cell,(y+.5)*cell];
   ctx.save();
   ctx.lineCap='round';
   ctx.lineJoin='round';
   ctx.beginPath();
-  ctx.moveTo((state.x+.5)*cell,(state.y+.5)*cell);
-  for(const [x,y] of tiles)ctx.lineTo((x+.5)*cell,(y+.5)*cell);
+  ctx.moveTo(...center(state.x,state.y));
+  for(const [x,y] of tiles)ctx.lineTo(...center(x,y));
   ctx.strokeStyle=ink(ctx,color);
   ctx.lineWidth=3;
   ctx.setLineDash([3,9]);
   ctx.stroke();
   ctx.setLineDash([]);
   for(const [x,y] of tiles){
-    circle(ctx,(x+.5)*cell,(y+.5)*cell,6,colors.ink);
-    circle(ctx,(x+.5)*cell,(y+.5)*cell,4,color);
+    const [cx,cy]=center(x,y);
+    circle(ctx,cx,cy,6,colors.ink);
+    circle(ctx,cx,cy,4,color);
   }
   const [x,y]=tiles.at(-1);
-  ctx.translate((x+.5)*cell,(y+.5)*cell);
+  ctx.translate(...center(x,y));
+  if(convoy&&x===4)ctx.scale(.72,.72);
   ctx.rotate(Math.PI/4);
   box(ctx,-10,-10,20,20,3,colors.ink,color);
   if(blocked){
@@ -602,7 +605,8 @@ export function paintBoard(canvas, room, state, theme='forest', route, boats, ca
       if (symbol === '~') {
         if(convoy){
           const pair=winches[room.objects.findIndex(o=>o.id===selected)-3];
-          drawBerth(ctx,y-1,state.values[convoy.slots[y-1]],pair?.includes('ABCDE'[y-1]),state.x===x&&state.y===y);
+          const marked=state.x===x&&state.y===y||route?.tiles.some(([cx,cy])=>cx===x&&cy===y);
+          drawBerth(ctx,y-1,state.values[convoy.slots[y-1]],pair?.includes('ABCDE'[y-1]),marked);
         }else drawWater(ctx, waterOpen, timer, bridge);
       } else {
         const wall = symbol === '#';
@@ -650,7 +654,7 @@ export function paintBoard(canvas, room, state, theme='forest', route, boats, ca
     }
   }
 
-  if(route?.tiles.length)paintRoute(ctx,state,route);
+  if(route?.tiles.length)paintRoute(ctx,state,route,convoy);
   ctx.save();
   const onboard=convoy&&state.x===4;
   ctx.translate(state.x*cell+(onboard?12:30),state.y*cell+(onboard?38:24));

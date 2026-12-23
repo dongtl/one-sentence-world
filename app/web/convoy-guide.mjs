@@ -60,5 +60,5 @@ export function renderConvoy(run,en,selected,busy){
         (en?'Same cargo. Choose a different pair.':'这两艘船货物相同，换一组。');
     }
   }
-  return {goal:forecast??message,forecast};
+  return {goal:message,forecast};
 }

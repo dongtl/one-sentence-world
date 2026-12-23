@@ -620,7 +620,9 @@ function render() {
   const type = ROOM_NAMES[room.technique];
   const open = testConditions(room.exit.when, current.values);
   const mission = missionFor(room, current);
-  const receiver=prismGuide(run,language==='en')?.items[0]?.device.id;
+  const quay=convoyChart(run)&&room.objects[7];
+  const receiver=quay?.actions.some(a=>testConditions(a.when,current.values))?
+    quay.id:prismGuide(run,language==='en')?.items[0]?.device.id;
   const inspectionId = selected ?? receiver ?? mission.target ?? room.objects.find(o=>o.actions.some(a=>testConditions(a.when,current.values)))?.id;
   const inspection=inspectMarker(room,current,inspectionId);
   const routes=deviceRoutes(room,current);

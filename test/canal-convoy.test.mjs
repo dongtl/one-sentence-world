@@ -83,6 +83,75 @@ test('the signed waybill can be the only carried fact in the next real room',asy
   assert(replay(nextRun.room,level.solution,bill).state.won);
 });
 
+test('matched canal rules repair both language sources and preserve the inherited object',async()=>{
+  const {convoyRun}=await import('../app/web/offline-demo.mjs');
+  const {factSentence}=await import('../app/game/facts.mjs');
+  const r=convoyRun(),{room}=r;
+  const signed=visit(room,r.current,3,4,6,5,8);
+  const stale=structuredClone({...r,current:signed});
+  const outgoing=stale.room.memoryFacts.at(-1);
+  outgoing.statements.reverse();
+  const quay=stale.room.objects[7],a=quay.actions;
+  [a[0].text,a[1].text]=[a[1].text,a[0].text];
+  const winch=stale.room.objects[4];
+  [quay.hint,winch.hint]=[winch.hint,quay.hint];
+  const fixed=load(stale);
+  const bill=listMemoryFacts(fixed.room,fixed.current).at(-1);
+  assert.equal(factSentence(bill,'zh-CN',fixed.room),'船队运单已签收');
+  assert.equal(factSentence(bill,'en',fixed.room),'The convoy waybill is signed.');
+  assert.deepEqual(fixed.room.objects,room.objects);
+  assert.deepEqual(fixed.room.assets,room.assets);
+  assert.deepEqual(fixed.startFact,r.startFact);
+  assert.deepEqual(fixed.current,signed);
+  assert.notDeepEqual(outgoing.statements,bill.definition.statements);
+  stale.room.objects[7].actions[0].add.power=-1;
+  assert.deepEqual(load(stale).room.memoryFacts.at(-1).statements,outgoing.statements);
+});
+test('manual crossings, ferries and beacons cannot unlock or rearm either repeat device offer',async()=>{
+  const {puzzleHistoryEntry,readPuzzleHistory}=await import('../app/game/puzzle-quality.mjs');
+  const {synthesizePuzzle}=await import('../app/game/puzzle-synthesis.mjs');
+  const {convoyOffer}=await import('../app/game/puzzle-convoy.mjs');
+  const {convoyRun}=await import('../app/web/offline-demo.mjs');
+  const demo=convoyRun(),{quality,brief}=demo.verification;
+  const entry=q=>puzzleHistoryEntry(q,{title:{en:'A shore'}});
+  const other={...quality,journey:undefined};
+  const manual=entry(other),ferry=entry({...other,ferry:{}}),beacon=entry({...other,tags:['reset','resource','spatial']});
+  const device=entry(quality),convoy=puzzleHistoryEntry(quality,brief,demo.room,demo.startFact);
+  const options=history=>({...ctx,history:readPuzzleHistory(history)});
+  for(const row of [manual,ferry,beacon]){
+    assert.equal(convoyOffer(options([row])),false);
+    assert.equal(convoyOffer(options([device,row])),true);
+    assert.equal(convoyOffer(options([{...convoy,title:'Changed name'},row])),false);
+    for(let attempt=0;attempt<4;attempt++){
+      const first=synthesizePuzzle({...options([row]),attempt});
+      assert.equal(first.devices[0].actions.length,1,'first device crossing should have its original lift');
+    }
+  }
+  assert.equal(convoyOffer(options(demo.puzzleHistory)),false);
+  assert.equal(convoyOffer(options([{...ctx.history[0],ferryChoice:true}])),false);
+  assert.equal(convoyOffer(options(ctx.history)),true,'pre-convoy automatic journeys still count');
+});
+test('a route diamond on the canal leaves the cargo symbol visible',async t=>{
+  const {convoyRun}=await import('../app/web/offline-demo.mjs');
+  const {convoyChart}=await import('../app/game/puzzle-convoy.mjs');
+  const {paintBoard}=await import('../app/web/visuals.mjs');
+  const r=convoyRun(),chart=convoyChart(r),current=visit(r.room,r.current,3,4,6);
+  const prev=globalThis.window;
+  globalThis.window={devicePixelRatio:1};
+  t.after(()=>{if(prev===undefined)delete globalThis.window;else globalThis.window=prev});
+  let pos,diamond;
+  const ctx=new Proxy({translate:(x,y)=>{pos=[x,y]},rotate:radians=>{if(radians===Math.PI/4)diamond=pos}},{get:(o,k)=>o[k]??(()=>{})});
+  const canvas={getContext:()=>ctx,getBoundingClientRect:()=>({width:540,height:420})};
+  const draw=tile=>{
+    diamond=null;
+    paintBoard(canvas,r.room,current,'forest',{tiles:[tile]},null,null,null,null,null,null,null,chart);
+    return diamond;
+  };
+  assert.deepEqual(draw([2,2]),[150,150]);
+  const [x,y]=draw([4,2]);
+  assert(x<4*60+18&&y>=2*60+40,'diamond covers cargo or berth letter');
+});
+
 const spec={start:'BD',water:'AB',power:'DE'};
 const visit=(room,state,...ids)=>walkDevices(room,state,ids.map(n=>room.objects[n-1]));
 const load=r=>loadSavedRun({getItem:()=>JSON.stringify(r)},{greenhouse:seedlingRun().room,freshRun:()=>assert.fail('save rejected')}).run;

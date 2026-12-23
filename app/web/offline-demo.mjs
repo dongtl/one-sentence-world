@@ -122,6 +122,6 @@ function demoRun(build,promptVersion,minInteractions,carry='greenhouse_bloom',ch
     impact,factProof,assetProof,attempts:[],collaboration:[]});
   return {formatVersion:2,index,seed,room,current:makeState(room,remembered),
     startFact:remembered,entryPhrase:factSentence(remembered),latestPhrase:'',
-    recent:[signature],puzzleHistory:[puzzleHistoryEntry(quality,plan.brief)],undoHistory:[],
+    recent:[signature],puzzleHistory:[puzzleHistoryEntry(quality,plan.brief,room,remembered)],undoHistory:[],
     verification,assetLibrary:room.assets,greenhouseExit:null,resetRecord:null};
 }

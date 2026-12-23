@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Dong.
 import {synthesizeResetPuzzle} from './puzzle-reset.mjs';
 import {recoveryCrossing,synthesizeCrossingPuzzle} from './puzzle-crossing.mjs';
+import {lastDeviceCrossing} from './puzzle-convoy.mjs';
 import {synthesizeRoutingPuzzle} from './puzzle-routing.mjs';
 import {balancePuzzle,scaleTitle} from './puzzle-balance.mjs';
 import {loomPuzzle,loomTitle} from './puzzle-loom.mjs';
@@ -42,7 +43,8 @@ function workshop(context){
 
 function reserves(context){
   const {seed,index,history,target,attempt=0}=context;
-  const last=history.findLast(row=>row.profile.split('+').includes(target.journey));
+  const last=target.journey==='spatial'?lastDeviceCrossing(history):
+    history.findLast(row=>row.profile.split('+').includes(target.journey));
   const switchFirst=last?!last.profile.includes('routing'):(seed+index)%2===0;
   const pack=(attempt+(switchFirst?1:0)+((seed+index)%3===0?2:0))%4;
   const tags=[...target.tags];
