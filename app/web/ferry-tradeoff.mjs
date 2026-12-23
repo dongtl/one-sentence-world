@@ -2,8 +2,15 @@
 // Copyright (c) 2026 Dong.
 import {advance,findSolution,testConditions} from '../game/engine.mjs';
 import {captureFact} from '../game/facts.mjs';
-import {planWalk} from '../game/navigation.mjs';
+import {walkDevices,walkToExit} from '../game/navigation.mjs';
 import {cargoOffer} from '../game/director.mjs';
+import {harborTarget} from '../game/harbors.mjs';
+
+export function nextHarbor(run,field){
+  if(run.verification?.quality?.ferry&&cargoOffer(field,run.puzzleHistory)){
+    return harborTarget(run.seed,run.index+1,field);
+  }
+}
 
 export function builtInFerry(verification){
   const devices=verification?.design?.devices;
@@ -35,18 +42,9 @@ export function ferrySnapshot(run){
 // Reproduce the inspector's "walk to device" for each operation. The
 // nearest reachable side can be farther from the following station.
 function deviceWalk(room,state,actions){
-  for(const action of actions){
-    if(action.type==='move')continue;
-    if(action.type!=='interact')return null;
-    const station=room.objects.find(o=>o.id===action.id);
-    const walk=station&&planWalk(room,state,station.at,true);
-    if(!walk)return null;
-    const step=advance(room,walk.arrival,action);
-    if(!step.changed)return null;
-    state=step.state;
-  }
-  // Signing while on the exit tile can win immediately.
-  return state.won?state:planWalk(room,state,room.exit.at)?.arrival;
+  if(actions.some(a=>a.type!=='move'&&a.type!=='interact'))return null;
+  const devices=actions.filter(a=>a.type==='interact').map(a=>room.objects.find(o=>o.id===a.id));
+  return walkToExit(room,walkDevices(room,state,devices));
 }
 
 function delivery({room,current,field},amount){
@@ -83,12 +81,14 @@ export function turnDifference({here,next}){
   return here[0]+next[0]-here[1]-next[1];
 }
 
-export async function compareFerry(snapshot,generateOffline){
+export async function compareFerry(snapshot,generateOffline,onLocal){
   if(!snapshot)return null;
   const deliveries=[delivery(snapshot,2),delivery(snapshot,3)];
   if(deliveries.some(row=>!row))return null;
   const {room,field,follow,seed,index}=snapshot;
-  if(!follow)return estimates(deliveries);
+  const local=estimates(deliveries);
+  if(!follow)return local;
+  onLocal?.(local);
   try{
     const {advanceRun}=await import('./progression.mjs');
     generateOffline??=(await import('../game/harness.mjs')).generateRoom;
@@ -100,13 +100,13 @@ export async function compareFerry(snapshot,generateOffline){
       const {level,nextRun}=await advanceRun({...snapshot,current:end},request,{generateOffline});
       const proof=level.quality?.cargo;
       const turns=remembered.value===2?proof?.manualTurns:proof?.expressTurns;
-      if(proof?.field!==field||turns!==level.solution.length)return estimates(deliveries);
+      if(proof?.field!==field||turns!==level.solution.length)return local;
       const finish=deviceWalk(level.room,nextRun.current,level.solution);
-      if(!finish?.won)return estimates(deliveries);
+      if(!finish?.won)return local;
       next.push({steps:turns,taps:finish.turn});
     }
     return estimates(deliveries,next);
   }catch{
-    return estimates(deliveries);
+    return local;
   }
 }

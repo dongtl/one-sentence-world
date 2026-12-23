@@ -127,6 +127,32 @@ try{
   assert.deepEqual(await open(),[11,35,46,32,17,49]);
   assert.match(await read('ferry-comparison'),/3 turns/);
   await tap('close-ferry-comparison');
+  // Allow the real worker's local pair through, withhold its final reply
+  // and advance only the comparison timer. Reload restores the test realm.
+  const originalSave=await saved();
+  await evaluate(`(()=>{
+    const delay=window.setTimeout;
+    window.setTimeout=(fn,ms,...args)=>{
+      if(ms===10000){window.expire=fn;return 0}
+      return delay(fn,ms,...args);
+    };
+    window.Worker=class extends Worker {
+      constructor(...args){
+        super(...args);
+        this.addEventListener('message',event=>{
+          if(event.data?.type==='local')return;
+          event.stopImmediatePropagation();window.withheld=true;
+        });
+      }
+    };
+  })()`);
+  await tap('compare-ferry');
+  await poll(()=>evaluate('!!window.withheld'),'No continuation to withhold');
+  await evaluate('window.expire()');await frame();
+  assert.deepEqual(await evaluate('[...document.querySelectorAll("#ferry-comparison td")].map(c=>Number(c.textContent))'),[11,32]);
+  assert.match(await read('ferry-estimate'),/only this room/i);
+  assert.equal(await saved(),originalSave);
+  await tap('close-ferry-comparison');
   const different=ferryRun();
   const waterRoute=findSolution({...room,exit:{...room.exit,when:[...room.exit.when,['water','=',2]]}},startFact).actions;
   const first=replay(room,waterRoute.slice(0,waterRoute.findIndex(a=>a.id===room.objects[5].id)+1),startFact).state;

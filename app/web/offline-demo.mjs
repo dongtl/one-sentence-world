@@ -30,6 +30,8 @@ export const gardenRun=seed=>demoRun(placed(gardenPuzzle),'garden-demo-v1',4,'re
 export const pollenRun=()=>flowerRun(20261204);
 export const ferryRun=()=>demoRun(ferryPuzzle,'ferry-demo-v1',4,'resource_water',
   {factRoute:'spatial',tags:['spatial','resource'],minDecisions:2});
+export const harborRun=()=>demoRun(ferryPuzzle,'harbor-demo-v1',4,'resource_water',
+  {factRoute:'spatial',tags:['spatial','resource'],minDecisions:2},20261226,3);
 export const rainRun=()=>cargoRun('water');
 export const auroraRun=()=>cargoRun('power');
 async function cargoRun(field){
@@ -53,10 +55,10 @@ async function flowerRun(seed){
     {generateOffline:body=>generateRoom(body)});
   return nextRun;
 }
-function demoRun(build,promptVersion,minInteractions,carry='greenhouse_bloom',challenge,seed=20261204){
+function demoRun(build,promptVersion,minInteractions,carry='greenhouse_bloom',challenge,seed=20261204,index=1){
   const won=replay(greenhouse,findPlayableSolution(greenhouse).actions).state;
   const remembered=captureFact(greenhouse,won,carry);
-  const index=1,context={index,seed,remembered};
+  const context={index,seed,remembered};
   const plan=compilePuzzle(build(context),context);
   const assets=proceduralDrawings(plan.briefs,context);
   const checked=checkDraft({...plan.room,assets},remembered,[],{protocolVersion:2,

@@ -12,6 +12,8 @@ import { EXIT_MARKER, factImpactText, inspectMarker, missionFor, previewFactChan
 import { paintBoard } from './visuals.mjs';
 import {cargoInstruments} from './cargo-guide.mjs';
 import {attachFerryComparison} from './ferry-comparison-ui.mjs';
+import {nextHarbor} from './ferry-tradeoff.mjs';
+import {harborName} from '../game/harbors.mjs';
 import { advanceInWorker } from './generation-client.mjs';
 import { BACKUP_KEY, SAVE_KEY, loadSavedRun, persistSavedRun } from './saves.mjs';
 import { attachAudioControls } from './audio-ui.mjs';
@@ -64,7 +66,7 @@ const arrows = {
 };
 
 const example = new URLSearchParams(location.search).get('demo');
-const demo = ['depot','balance','echo','loom','tide','garden','pollen','winter','ferry','rain','aurora'].includes(example)
+const demo = ['depot','balance','echo','loom','tide','garden','pollen','winter','ferry','harbor','rain','aurora'].includes(example)
   ? await (await import('./offline-demo.mjs'))[example+'Run']() : null;
 if (demo) {
   const back = document.createElement('a');
@@ -758,9 +760,11 @@ function challengePreview(fact,mode='auto') {
   if (!route) return null;
   if(route==='cargo'){
     const en=language==='en',full=fact.value===3;
+    const harbor=nextHarbor(run,fact.definition.field);
+    const place=harbor?harborName(harbor.port,en)+' · ':'';
     return {label:en?(full?'Express or manual':'Manual start'):(full?'直启或手动':'手动启动'),
-      description:full?(en?'Spend 1 unit for an express start or start manually to keep it.':'下一关可以花 1 格直启，也可手动启动，省下这一格。'):
-        (en?'Start manually with 2 units. Express needs 3.':'带 2 格可以手动启动。满载 3 格才能直启。')};
+      description:place+(full?(en?'Spend 1 unit for an express start or start manually to keep it.':'下一关可以花 1 格直启，也可手动启动，省下这一格。'):
+        (en?'Start manually with 2 units. Express needs 3.':'带 2 格可以手动启动。满载 3 格才能直启。'))};
   }
   const consequences={
     reset:['必须在关内保留一句再重置。','Keep one fact through a required reset.'],

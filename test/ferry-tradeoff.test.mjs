@@ -111,3 +111,13 @@ test('A failed or mismatched second generation never exposes a half comparison',
     assert.deepEqual(result,{here:[15,28]});
   }
 });
+
+test('A verified pair of local costs is available before either next room finishes',async()=>{
+  const received=[];
+  const result=await compareFerry(ferrySnapshot(choice('power')),async body=>{
+    received.push('generate');
+    return generateRoom(body);
+  },partial=>received.push(partial));
+  assert.deepEqual(received,[{here:[15,28]},'generate','generate']);
+  assert.deepEqual(result.next,[35,17]);
+});

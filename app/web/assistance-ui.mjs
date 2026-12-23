@@ -3,7 +3,8 @@
 import {roomReadout,conditionView,fieldLabel,deviceNumber} from '../game/assistance.mjs';
 import {loomGuide} from '../game/loom-guide.mjs';
 import {directorLabel,readFactRoute} from '../game/director.mjs';
-import {builtInFerry,ferryDecision} from './ferry-tradeoff.mjs';
+import {builtInFerry,ferryDecision,nextHarbor} from './ferry-tradeoff.mjs';
+import {harborName} from '../game/harbors.mjs';
 import {cargoGuide} from './cargo-guide.mjs';
 import {translate} from '../game/i18n.mjs';
 import {makeState,testConditions} from '../game/engine.mjs';
@@ -241,9 +242,21 @@ function renderFerry(run,en,selected,busy){
       // The proof covers walks from the original values only.
       const initial=makeState(room,startFact).values;
       if(Object.keys(initial).some(id=>values[id]!==initial[id]))return;
-      status=en?'At exit · inspect':'出口余量 · 点选查看';
-      add(boats[0],en?'2–3 water':'留 2–3 水','water');
-      add(boats[1],en?'2–3 charge':'留 2–3 电','power');
+      const harbors=['water','power'].map(field=>nextHarbor(run,field));
+      status=harbors.some(Boolean)?(en?'Keep cargo · Auto routes':'自动选择 · 下关去向'):
+        (en?'At exit · inspect':'出口余量 · 点选查看');
+      const destination=i=>harbors[i]?' · '+harborName(harbors[i].port,en):'';
+      add(boats[0],(en?'2–3 water':'留 2–3 水')+destination(0),'water');
+      add(boats[1],(en?'2–3 charge':'留 2–3 电')+destination(1),'power');
+      const chosen=boats.findIndex(boat=>boat.id===selected);
+      const offer=harbors[chosen];
+      if(offer){
+        const name=harborName(offer.port,en),range=offer.min+'–'+offer.max;
+        const resource=chosen===0?(en?'water':'水量'):(en?'charge':'电量');
+        const message=en?'Keep the '+resource+' fact on Auto for '+name+'. At full load, express cuts '+range+' turns off the shortest manual route.':
+          '在出口留下'+resource+'，用「自动选择」前往'+name+'。满载直启比手动启动的最短路线省 '+range+' 回合。';
+        element('inspection-description').append(' '+message);
+      }
     }else if(builtIn)status=en?'Permit lost · Restart room':'通航条件已失去 · 重开本关';
     else return;
   }else if(testConditions(room.exit.when,values)){

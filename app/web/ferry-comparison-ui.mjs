@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (c) 2026 Dong.
-import {ferrySnapshot,turnDifference} from './ferry-tradeoff.mjs';
+import {ferrySnapshot,nextHarbor,turnDifference} from './ferry-tradeoff.mjs';
+import {harborName} from '../game/harbors.mjs';
 
 function node(tag,text,className){
   const result=document.createElement(tag);
@@ -16,7 +17,7 @@ function summary(difference,en){
   return en?quicker+' saves '+turns+(turns===1?' turn':' turns')+' on this route':'按这条路线，'+quicker+'省 '+turns+' 回合';
 }
 
-function renderEstimate(box,prices,en,water,shortest=false){
+function renderEstimate(box,prices,en,water,port,shortest=false){
   const result=shortest?prices.shortest:prices;
   if(!result){
     box.textContent=en?'Comparison unavailable. You can still play.':'暂时无法比较，可以继续操作。';
@@ -53,13 +54,20 @@ function renderEstimate(box,prices,en,water,shortest=false){
     const toggle=node('button',shortest?(en?'Auto-walk':'看自动行走'):(en?'Fewest turns':'看最短回合'),'quiet');
     toggle.type='button';toggle.id='ferry-walk-mode';
     toggle.addEventListener('click',()=>{
-      renderEstimate(box,prices,en,water,!shortest);
+      renderEstimate(box,prices,en,water,port,!shortest);
       document.getElementById('ferry-walk-mode').focus({preventScroll:true});
     });
     method.append(toggle);
   }
   box.replaceChildren(method,table);
   if(next){
+    if(port){
+      const signed=n=>n<0?'−'+Math.abs(n):n>0?'+'+n:'0';
+      const now=signed(here[1]-here[0]),later=signed(next[1]-next[0]);
+      const name=harborName(port,en);
+      box.append(node('p',en?'Switch signal · '+now+' here, '+later+' at '+name:
+        '切信号 · 本关 '+now+' 回合，'+name+' '+later+' 回合'));
+    }
     box.append(node('strong',summary(turnDifference(result),en),'ferry-delta'),
       node('p',en?'Other actions or detours can reverse the result. Assumes you keep the '+unit+' fact and use automatic offline generation. AI designs may differ.':
         '换操作或绕路，结果可能反转。假设出口保留'+(water?'水量':'电量')+'，下关用「快速内置生成」和「自动选择」。AI 设计可能不同。','ferry-note'));
@@ -84,6 +92,7 @@ export function attachFerryComparison(getGame){
     if(!snapshot||dialog.open)return;
     stop();
     const en=game.language==='en',water=snapshot.field==='water';
+    const port=nextHarbor(game.run,snapshot.field)?.port;
     document.getElementById('ferry-comparison-title').textContent=en?
       (water?'Return for 1 water?':'Return for 1 charge?'):(water?'为 1 格水折返，值吗？':'为 1 格电折返，值吗？');
     box.textContent=en?'Checking both deliveries locally…':'正在本地复算两条路线…';
@@ -93,13 +102,17 @@ export function attachFerryComparison(getGame){
     function finish(result){
       if(job!==active)return;
       stop();
-      if(dialog.open)renderEstimate(box,result,en,water);
+      if(dialog.open)renderEstimate(box,result??job.local,en,water,port);
     }
     try{
       const worker=new Worker(new URL('./ferry-tradeoff-worker.mjs',import.meta.url),{type:'module'});
       job.worker=worker;
       job.timer=setTimeout(()=>finish(null),10000);
-      worker.addEventListener('message',event=>finish(event.data));
+      worker.addEventListener('message',event=>{
+        if(job!==active)return;
+        if(event.data?.type==='local')job.local=event.data.prices;
+        else finish(event.data);
+      });
       worker.addEventListener('error',event=>{event.preventDefault();finish(null)});
       worker.addEventListener('messageerror',()=>finish(null));
       worker.postMessage(snapshot);

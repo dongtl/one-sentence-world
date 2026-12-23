@@ -41,7 +41,8 @@ const reserves=shape({water:integer,power:integer});
 const quality=shape({version:integer,exhaustive:boolean,states:integer,interactions:integer,decisions:integer,
   tradeFinishes:shape({water:reserves,power:reserves}),bloomRoute:value=>['timed','reset'].includes(value)?value:undefined,
   ferry:shape({water:text(64),power:text(64)}),
-  cargo:shape({field:id=>['water','power'].includes(id)?id:undefined,express:text(64),manual:text(64),manualTurns:integer,expressTurns:integer}),
+  cargo:shape({field:id=>['water','power'].includes(id)?id:undefined,express:text(64),manual:text(64),
+    manualTurns:integer,expressTurns:integer,savings:array(integer,2)}),
   choiceWitness:nullable(choice),choiceSamples:array(choice,8),tags:array(text(16),8),mechanics:text(16),strategy:text(16),pattern:readInteractionPattern,
   tier:integer,minInteractions:integer,timers:integer,reversibleRoutes:integer,raceWindows:integer,dependencyDepth:integer,productionChain:boolean,
   resets:integer,resetRequired:boolean,resetAnalysis:text(12),family:text(16)});

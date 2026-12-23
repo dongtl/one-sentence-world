@@ -6,6 +6,30 @@ A browser puzzle game where one true sentence survives a reset. Carry a fact int
 
 **Explore → keep one true fact → reset → enter a puzzle shaped by that fact.**
 
+## One river, two different calls
+
+Run `npm start` and open [the two-harbor demo](http://127.0.0.1:4173/?demo=harbor). Select a ferry to inspect it. Walk up and operate it to commit. **Water #3 heads to the near harbor. Charge #4 heads to the far harbor.** After the first job, decide whether you would go back for a full load, then use **Compare** to check your guess.
+
+![The charge ferry is selected. The inspector explains how much time a full load can save at the far harbor.](docs/images/ui-v031-harbor-en.png)
+
+At the exit, keep just the fact about your remaining cargo and leave the next challenge on automatic. Two units require a manual round trip. With three, spend one to skip it. The bell is a much longer walk at the far harbor. Destinations are set before departure and can swap in the campaign. **Retry demo** lets you try the other ferry. Each demo and the campaign have separate saves.
+
+<details>
+<summary>Reveal both results and the checks behind them</summary>
+
+Counts start after the first job and use the device buttons for walking. Both include signing, reaching the exit and completing the next room.
+
+| Cargo | Spend one here | Return with a full load | Faster choice |
+| --- | ---: | ---: | --- |
+| Water · Near harbor | 16 + 25 = 41 | 27 + 17 = 44 | Spend one to save 3 turns |
+| Charge · Far harbor | 20 + 37 = 57 | 31 + 17 = 48 | Return to save 9 turns |
+
+Footwork, other actions or a custom challenge can change the result. The engine measures the shortest manual wins from both starting amounts. Express must save 8–10 turns at the near harbor and 16–20 at the far harbor. A model proposing a different gap receives the measured costs for repair. The comparison uses offline rooms and keeps verified current-room counts if the follow-up times out.
+
+Run `npm run verify:harbor` to check all four paths. Run `npm run measure:harbor` for 96 offline maps or append `-- --holdout` for a separate 48-map sample.
+
+</details>
+
 ## Twin ferries — would you go back for one more charge?
 
 Run `npm start` and open [Twin ferries](http://127.0.0.1:4173/?demo=ferry). The demo runs offline with its own save. Select a ferry above the map to inspect its route and cargo. You commit when you walk up and operate it.

@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Dong.
 import {floorPlan} from './puzzle-layout.mjs';
 import {testConditions} from './engine.mjs';
+import {placeFerryJobs} from './ferry-placement.mjs';
 
 const pair=(zh,en)=>({zh,en});
 const bit=(zh,en,start=0)=>({start,max:1,label:pair(zh,en)});
@@ -53,7 +54,7 @@ export function ferryPuzzle(context){
       actions:[act([water,crane,test,eq('signed',0),['power','>=',1]],{signed:1},{power:-1},'水运已签收。','Water shipment signed.'),
         act([power,crane,test,eq('signed',0),['water','>=',1]],{signed:1},{water:-1},'电运已签收。','Charge shipment signed.')]}
   ];
-  return {programVersion:1,title,layout,resources:{water:0,power:0},
+  const program={programVersion:1,title,layout,resources:{water:0,power:0},
     intro:pair('凭带来的 '+amount+' 格水选一艘船，过河交货并签收。','Use the '+amount+' water you carried to charter one ferry. Deliver and sign across the river.'),
     challenge:pair('水运先吊装，电运先验货。信号 A 管吊装，B 管验货。第二项可花 1 格货物就地完成，也可返岸切换信号，保住满载。',
       'Water lifts first. Charge tests first. A lifts, B tests. For the second job, spend 1 cargo on site or return to switch the signal and keep a full load.'),
@@ -62,6 +63,7 @@ export function ferryPuzzle(context){
     devices,terrainWhen:[['cargo','>=',1]],exit:[eq('signed',1)],
     outgoing:{device:'receipt',field:'signed',property:'delivered',label:pair(stamp+'状态',receipt+' status'),
       statements:{zh:[stamp+'尚未签收',stamp+'已经签收'],en:[receipt+' is unsigned.',receipt+' is signed.']}}};
+  return placeFerryJobs(program,context);
 }
 
 // With no clocks each graph edge includes the actual walk to one station.

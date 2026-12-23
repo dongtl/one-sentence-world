@@ -45,6 +45,25 @@ export function planWalk(room,state,target,adjacent=false) {
   return null;
 }
 
+// Follow the same nearest-side walks and operations as the inspector.
+// No edits to the run and no shortcut through an already won exit.
+export function walkDevices(room,state,devices){
+  for(const device of devices){
+    const walk=device&&planWalk(room,state,device.at,true);
+    if(!walk)return null;
+    const step=advance(room,walk.arrival,{type:'interact',id:device.id});
+    if(!step.changed)return null;
+    state=step.state;
+  }
+  return state;
+}
+
+export function walkToExit(room,state){
+  if(!state)return null;
+  // Signing on the exit tile can already end a delivery.
+  return state.won?state:planWalk(room,state,room.exit.at)?.arrival;
+}
+
 // One breadth-first traversal serves the catalogue and inspector together.
 export function deviceRoutes(room,state){
   const pending=new Set(room.objects.filter(o=>o.actions.length));

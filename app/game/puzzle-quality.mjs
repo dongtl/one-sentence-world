@@ -500,6 +500,14 @@ export function reviewPuzzle(room,fact,solution,{history=[],target,maxStates}={}
   const fail=message=>{throw Object.assign(new Error(message),{quality:proof});};
   if(!proof.exhaustive)fail('玩法状态搜索超出预算，尚不能证明选择与难度');
   if(checkCargo&&!proof.cargo)fail('捷径未通过验证。2 格只能手动启动，3 格可另花 1 格直启。手动路线需在两种起点都能走通并多保留 1 格，直启至少省 8 回合和 2 次操作。');
+  if(checkCargo&&target.harbor){
+    const {min,max}=target.harbor;
+    const {savings}=proof.cargo;
+    if(savings.some(turns=>turns<min||turns>max)){
+      fail('两种手动起点与直启相比应多用 '+min+'–'+max+' 回合，实测分别为 '+savings.join('、')+
+        ' 回合。Move the manual stations or change their work. Both manual delays must be in range.');
+    }
+  }
   if(target?.usesBloom&&!proof.bloomRoute)fail(target.factRoute==='timed'?
     '必须从继承的花启动授粉倒计时，所有通关路线都要在过期前给其他花授粉，过期能重采。':
     '必须操作继承的花，并保留新装置的变化过冬，不能用资源重置绕过留种。');

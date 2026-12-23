@@ -4,7 +4,8 @@ import {compareFerry} from './ferry-tradeoff.mjs';
 
 self.addEventListener('message',async({data})=>{
   try{
-    self.postMessage(await compareFerry(data));
+    const local=prices=>self.postMessage({type:'local',prices});
+    self.postMessage(await compareFerry(data,undefined,local));
   }catch{
     self.postMessage(null);
   }

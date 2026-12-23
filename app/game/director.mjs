@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Dong.
 import {crowdedProfile,historyFamily,puzzleTarget,readPuzzleHistory} from './puzzle-quality.mjs';
 import {tideLockTitle} from './puzzle-tide.mjs';
+import {harborTarget} from './harbors.mjs';
 export const DIRECTOR_MODES=['auto','exchange','routing','timed','reset','spatial'];
 export function normalizeDirector(input){
   if(input==null)return {version:1,mode:'auto'};
@@ -65,7 +66,10 @@ export function directorTarget(context){
       ...(flower==='timed'?{requiresTimeWindow:true}:{})};
     const factRoute=resourceRoute(context.remembered,context.history);
     if(!factRoute)return target;
-    if(factRoute==='cargo')return {...target,factRoute,tags:['resource'],minInteractions:4,minDecisions:2};
+    if(factRoute==='cargo'){
+      const harbor=harborTarget(context.seed,context.index,context.remembered.definition.field);
+      return {...target,factRoute,tags:['resource'],minInteractions:4,minDecisions:2,...(harbor?{harbor}:{})};
+    }
     const recent=readPuzzleHistory(context.history).slice(-5);
     const preferFerry=factRoute==='spatial'&&recent.length>=2&&!recent.some(row=>row.ferryChoice);
     const preferResetFork=factRoute==='reset'&&recent.some(row=>row.family==='reset')&&
