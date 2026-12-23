@@ -210,7 +210,9 @@ function checkRules(room, fact, recent, library, plan, protocolVersion = 1) {
   const baseline = protocolVersion===2?findPlayableSolution(room):findSolution(room);
   const { counterfactual, difference } = compareRoute(room, solution.actions, observed.outcomes);
   if (counterfactual.valid && counterfactual.state.won) {
-    throw new Error('取掉继承事实后，同一条解法仍然有效，请让设备操作依赖这条事实');
+    const error = new Error('取掉继承事实后，同一条解法仍然有效，请让设备操作依赖这条事实');
+    error.evidence = {kind:'rules',reason:'memory-not-causal'};
+    throw error;
   }
   if (baseline.status === 'budget') {
     throw new Error('无法在预算内核对没有记忆的版本，请简化关卡');

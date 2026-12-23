@@ -62,7 +62,7 @@ export async function advanceRun(run, request, {generateRemote, generateOffline,
     level = checkedLevel(await generateRemote(structuredClone(body), onProgress), false);
   } catch (remoteError) {
     signal?.throwIfAborted();
-    const bypass=remoteError?.evidence?.reason==='memory-bypass';
+    const bypass=['memory-bypass','memory-not-causal'].includes(remoteError?.evidence?.reason);
     onProgress?.({stage:'fallback',status:'running',
       detail:bypass?'本地复核发现无需记忆也能通关，正在换用内置关卡。':'连接中断，正在准备内置关卡',
       detailEn:bypass?'Local replay found a win without the memory. Preparing an offline room.':'Connection interrupted. Preparing an offline room.'});

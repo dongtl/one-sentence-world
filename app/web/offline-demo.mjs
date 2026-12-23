@@ -7,6 +7,7 @@ import {checkDraft} from '../game/harness.mjs';
 import {pressPuzzle} from '../game/puzzle-press.mjs';
 import {balancePuzzle} from '../game/puzzle-balance.mjs';
 import {loomPuzzle} from '../game/puzzle-loom.mjs';
+import {tideLockPuzzle} from '../game/puzzle-tide.mjs';
 import {placePuzzle,placeEcho,proceduralDrawings} from '../game/puzzle-synthesis.mjs';
 import {compilePuzzle} from '../game/puzzle-program.mjs';
 import {puzzleHistoryEntry,reviewPuzzle} from '../game/puzzle-quality.mjs';
@@ -19,17 +20,20 @@ export const depotRun=()=>demoRun(placed(pressPuzzle),'depot-demo-v1',5);
 export const balanceRun=()=>demoRun(placed(balancePuzzle),'balance-demo-v1',7);
 export const echoRun=()=>demoRun(placeEcho,'echo-demo-v1',4);
 export const loomRun=()=>demoRun(placed(loomPuzzle),'loom-demo-v1',5,'resource_power');
-function demoRun(build,promptVersion,minInteractions,carry='greenhouse_bloom'){
+export const tideRun=()=>demoRun(placed(tideLockPuzzle),'tide-demo-v1',4,'resource_water',
+  {tags:['reset','resource'],minDecisions:2});
+function demoRun(build,promptVersion,minInteractions,carry='greenhouse_bloom',challenge){
   const won=replay(greenhouse,findPlayableSolution(greenhouse).actions).state;
   const remembered=captureFact(greenhouse,won,carry);
   const index=1,seed=20261204,context={index,seed,remembered};
   const plan=compilePuzzle(build(context),context);
   const assets=proceduralDrawings(plan.briefs,context);
-  const checked=checkDraft({...plan.room,assets},remembered,[],{protocolVersion:2,plan:{technique:'generated'}});
+  const checked=checkDraft({...plan.room,assets},remembered,[],{protocolVersion:2,
+    plan:{technique:'generated',requireMemory:challenge?.tags.includes('reset')}});
   const {room,solution,impact,factProof,assetProof,signature}=checked;
-  const quality=reviewPuzzle(room,remembered,solution,{target:{
-    tags:['routing',carry==='resource_power'?'resource':'exchange'],minInteractions,requiresReversibleRouting:true,requiresTimeWindow:build===placeEcho
-  }});
+  const target=challenge??{tags:['routing',carry==='resource_power'?'resource':'exchange'],
+    requiresReversibleRouting:true,requiresTimeWindow:build===placeEcho};
+  const quality=reviewPuzzle(room,remembered,solution,{target:{...target,minInteractions}});
   const verification=projectVerification({source:'offline',qualityVersion:1,quality,brief:plan.brief,
     provenance:{source:'offline',model:null,promptVersion},design:plan.program,
     impact,factProof,assetProof,attempts:[],collaboration:[]});

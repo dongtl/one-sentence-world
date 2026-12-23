@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (c) 2026 Dong.
 import {puzzleTarget,readPuzzleHistory} from './puzzle-quality.mjs';
+import {tideLockTitle} from './puzzle-tide.mjs';
 export const DIRECTOR_MODES=['auto','exchange','routing','timed','reset','spatial'];
 export function normalizeDirector(input){
   if(input==null)return {version:1,mode:'auto'};
@@ -32,11 +33,15 @@ export function directorTarget(context){
   if(mode==='auto'){
     const factRoute=resourceRoute(context.remembered,context.history);
     if(!factRoute)return target;
+    const recent=readPuzzleHistory(context.history).slice(-5);
+    const preferResetFork=factRoute==='reset'&&recent.some(row=>row.family==='reset')&&
+      !recent.some(row=>row.title===tideLockTitle.en);
     // On a well-stocked crossing, try spending some of the carried water
     // at the near bank before allowing a straight walk across.
     const secondaryPacks=factRoute==='spatial'?[['exchange'],['routing'],[],['timed'],['exchange','routing'],['exchange','timed']]:
       factRoute==='reset'?[[],['routing'],['timed'],['exchange'],['exchange','routing'],['exchange','timed']]:null;
     return {...target,factRoute,tags:[factRoute,'resource'],...(secondaryPacks?{secondaryPacks}:{}),
+      ...(preferResetFork?{preferResetFork:true}:{}),
       ...(factRoute==='routing'?{requiresReversibleRouting:true}:{}),
       ...(factRoute==='timed'?{requiresTimeWindow:true}:{})};
   }

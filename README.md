@@ -10,6 +10,29 @@ A browser puzzle game where one true sentence survives a reset. Carry a fact int
 
 **Explore → keep one true fact → reset → enter a puzzle shaped by that fact.**
 
+## Try Twin tide lock
+
+Run `npm start` and open [Twin tide lock](http://127.0.0.1:4173/?demo=tide). Use the **Tide splitter** and choose **Reset with water or charge**. You now have two units of each resource but can keep only one fact. Would you like to leave with water, or take one extra action to recharge the battery?
+
+![Two verified finishes from one reset, showing the water and charge left at the exit](docs/images/ui-v024-tide-en.png)
+
+Each card shows the reserves at the exit for one verified route. **Only device operations count.** Each browser saves its own progress. Restart the demo to try the other route without changing your main save.
+
+<details><summary>Reveal both demo solutions</summary>
+
+Use the splitter and reset with one true fact.
+
+- **Keep water** to restore a full battery. Open the intake at the splitter, run the reversible wheel, then open the lock. Leave with 2 water and 0 charge.
+- **Keep charge** to lower the water line. Pump at the wheel, open the intake at the splitter, return to the wheel to generate power, then open the lock. Leave with 0 water and 2 charge.
+
+Choose a single fact again at the exit. In regular play the water level after the split can vary with the incoming fact and room seed.
+
+</details>
+
+In v0.24, after a reset puzzle, automatic water challenges can offer this fork in a later reset room. The AI designer receives the same preference. A sound single-route draft can still pass. The game only shows these previews after finding and replaying two routes from the same position, each using one reset, with different station visits and a tradeoff in final reserves.
+
+Across the same 18 offline runs of 20 rooms each, v0.23 had 121 solutions with a reset. None offered both wins at the first reset. In v0.24, 28 of 118 such rooms offered both. All 360 generated rooms still required the incoming memory. These results describe the built-in samples only. Run `npm run verify:tide` for the bilingual demo or use `npm run verify:variety -- --all` and `npm run verify:variety -- --holdout` for the two sample groups.
+
 ## Try the Starlight loom
 
 Run `npm start` and open [Starlight loom](http://127.0.0.1:4173/?demo=loom). Select a shuttle and compare the three lights under **Now** and **After**. A shuttle flips two lights together. The needle flips only B. Match the base, record it at the loom, then decide whether to fill your tank or keep more charge at the star gate.
@@ -31,7 +54,7 @@ In v0.21, keeping charge on automatic selection can break a run of prism rooms. 
 
 ## Try Echo lighthouse
 
-Run `npm start` and open [Echo lighthouse](http://127.0.0.1:4173/?demo=echo). On a custom port, add `?demo=echo` to the game URL. The four offline demos have separate saves and leave your main progress untouched. Language, sound and theme settings are shared.
+Run `npm start` and open [Echo lighthouse](http://127.0.0.1:4173/?demo=echo). On a custom port, add `?demo=echo` to the game URL. The five offline demos have separate saves and leave your main progress untouched. Language, sound and theme settings are shared.
 
 Send from the lighthouse, switch the antenna to receive, then select the lighthouse again. **6 → 2** means you have six beats left and will arrive with two. Each step, action or wait takes a beat. Catch now for two power or wait until **1** for a free catch. At zero, switch back to send and try again for free.
 

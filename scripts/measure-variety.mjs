@@ -5,6 +5,8 @@
 import assert from 'node:assert/strict';
 import {findPlayableSolution,replay} from '../app/game/engine.mjs';
 import {captureFact} from '../app/game/facts.mjs';
+import {resetOutcomes} from '../app/game/reset-outcomes.mjs';
+import {tideLockTitle} from '../app/game/puzzle-tide.mjs';
 import {generateRoom} from '../app/game/harness.mjs';
 import {missingEnglish} from '../app/game/i18n.mjs';
 import {echoRun} from '../app/web/offline-demo.mjs';
@@ -41,12 +43,21 @@ async function play(field,seed){
     assert.equal(level.impact.baselineMoves,null);
     assert.deepEqual(missingEnglish(nextRun.room),[]);
     assert(level.quality.exhaustive&&level.quality.pattern);
-    rows.push({title:level.brief.title.en,pattern:level.quality.pattern,chain:level.quality.productionChain,
+    const firstReset=level.solution.findIndex(action=>action.type==='restore');
+    const prepared=firstReset<0?null:replay(nextRun.room,level.solution.slice(0,firstReset),nextRun.startFact).state;
+    const outcomes=prepared&&resetOutcomes(nextRun.room,prepared);
+    if(level.brief.title.en===tideLockTitle.en){
+      assert(level.quality.resetRequired&&outcomes,'Tide lock requires two verified finishes');
+      assert(outcomes.water.water>=2&&outcomes.power.power>=2);
+    }
+    rows.push({reset:firstReset>=0,fork:Boolean(outcomes),
+      title:level.brief.title.en,pattern:level.quality.pattern,chain:level.quality.productionChain,
       required:withoutMemory.status==='unsolved'});
     run={...nextRun,current:result.state};
   }
   const pairs=key=>rows.filter((row,i)=>i&&row[key]&&row[key]===rows[i-1][key]).length;
   return {rooms:rows.length,required:rows.filter(row=>row.required).length,
+    resetRooms:rows.filter(row=>row.reset).length,twoFinishes:rows.filter(row=>row.fork).length,
     adjacent:rows.length-1,matchingVisits:pairs('pattern'),
     matchingTitles:pairs('title'),consecutiveProduction:pairs('chain')};
 }

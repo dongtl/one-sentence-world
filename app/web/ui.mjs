@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (c) 2026 Dong.
 
-import { advance, isBeside, makeState, restoreFact, testConditions } from '../game/engine.mjs';
+import { advance, findPlayableSolution, isBeside, makeState, restoreFact, testConditions } from '../game/engine.mjs';
 import { readRoomMemory } from '../game/memory.mjs';
+import {resetOutcomes} from '../game/reset-outcomes.mjs';
 import { assertInheritance, captureFact, factSentence, listMemoryFacts, normalizeMemoryDefinitions } from '../game/facts.mjs';
 import { LANGUAGE_KEY, languageFor, memorySentence, missingEnglish, translate } from '../game/i18n.mjs';
 import { greenhouse, ROOM_NAMES } from '../game/rooms.mjs';
@@ -59,7 +60,7 @@ const arrows = {
 };
 
 const example = new URLSearchParams(location.search).get('demo');
-const demo = ['depot','balance','echo','loom'].includes(example)
+const demo = ['depot','balance','echo','loom','tide'].includes(example)
   ? (await import('./offline-demo.mjs'))[example+'Run']() : null;
 if (demo) {
   const back = document.createElement('a');
@@ -98,6 +99,7 @@ let note = '';
 let storageWasBlocked = Boolean(saveContext.warning);
 let displayedVerification;
 let displayedResetRecord;
+let resetPreview;
 let markerRoom;
 let lastPlayerLocation;
 let mapMarkers = [];
@@ -618,6 +620,13 @@ function render() {
     ? (index === 0 ? '把一句真实的事实带到下一关，它会成为新房间的初始条件。也可以自己写。' :
       '选择一条真实的资源或装置状态。下一关从这条事实开始，其余记忆被替换。')
     : '写下一条已经成立的事实。重置后保留这一项，角色和其余状态回到本关起点。');
+  if(currentResetChoices()){
+    element('open-memory').textContent=language==='en'?'Reset with water or charge':'留水或留电重置';
+    element('memory-sheet-title').textContent=language==='en'?'Choose a route':'选择重置后的路线';
+    element('memory-description').textContent=language==='en'
+      ?'Both choices can win. Each shows one possible finish after the reset. Walking does not count as an operation.'
+      :'留水和留电都能通关。下方分别展示重置后的一种结局，操作次数不含走路。';
+  }
   element('autosave-status').hidden=current.won&&!storageWasBlocked;
   setText(element('autosave-status'), storageWasBlocked ? '当前浏览器无法保存进度。' :
     '游玩进度会自动保存；这里选择重置时留下的状态。');
@@ -675,8 +684,27 @@ function memoryText(field) {
   return memorySentence(field, run.current.values[field], language);
 }
 
+// All moves and device flags are dropped on reset. Cache only the two
+// resource amounts in this room so walking does not rerun the searches.
+function currentResetChoices(){
+  const {room,current,verification,resetRecord}=run;
+  if(current.won||resetRecord||!verification?.quality?.resetRequired)return null;
+  const {water,power}=current.values;
+  if(resetPreview?.room!==room||resetPreview.water!==water||resetPreview.power!==power){
+    resetPreview={room,water,power,choices:resetOutcomes(room,current)};
+  }
+  return resetPreview.choices;
+}
+
 function challengePreview(fact,mode='auto') {
-  if (!run.current.won) return null;
+  if (!run.current.won){
+    const choice=fact.definition?.type==='resource'&&currentResetChoices()?.[fact.definition.field];
+    if(!choice)return null;
+    const {interactions,water,power}=choice;
+    return language==='en'?
+      {label:interactions+(interactions===1?' operation':' operations'),description:'One finish · '+water+' water · '+power+' charge'}:
+      {label:interactions+' 次操作',description:'一种结局 · 水 '+water+' · 电 '+power};
+  }
   const route=mode==='auto'?resourceRoute(fact,run.puzzleHistory):mode;
   if (!route) return null;
   const consequences={
@@ -689,8 +717,29 @@ function challengePreview(fact,mode='auto') {
   return {label:directorLabel(route,language),description:consequences[route][language==='en'?1:0]};
 }
 
+function finishMeters(detail,choice){
+  detail.className='finish-meters';
+  for(const field of ['water','power']){
+    const resource=document.createElement('span');
+    resource.className=field;
+    resource.textContent=language==='en'?choice[field]+(field==='water'?' water':' charge'):
+      (field==='water'?'水 ':'电 ')+choice[field];
+    const meter=document.createElement('span');
+    meter.className='segments';
+    meter.setAttribute('aria-hidden','true');
+    for(let i=0;i<3;i++){
+      const segment=document.createElement('i');
+      if(i<choice[field])segment.className='filled';
+      meter.append(segment);
+    }
+    resource.append(meter);
+    detail.append(resource);
+  }
+}
+
 function renderMemoryChoices() {
   const candidates = listMemoryFacts(run.room, run.current);
+  const choices=currentResetChoices();
   const old = new Map(facts.map(button => [button.dataset.fact,button]));
   facts = candidates.map(fact => {
     const id = fact.definition.id;
@@ -713,11 +762,18 @@ function renderMemoryChoices() {
     if (branch && fact.definition.type==='resource') {
       const label=document.createElement('span');
       label.className='challenge-name';
-      label.textContent='→ '+branch.label;
-      detail.textContent=branch.description;
+      if(choices){
+        label.textContent=language==='en'?'After '+branch.label:branch.label+'后可剩';
+        finishMeters(detail,choices[fact.definition.field]);
+      }else{
+        label.textContent='→ '+branch.label;
+        detail.textContent=branch.description;
+      }
       button.replaceChildren(title,label,detail);
     } else {
-      detail.textContent=(language==='en'?'Source · ':'来源 · ')+translated(fact.subject?.label??fact.definition.label);
+      detail.textContent=choices&&fact.definition.type==='boolean'
+        ?(language==='en'?'This resets both resources to their defaults.':'保留装置状态会让水电都回到默认值。')
+        :(language==='en'?'Source · ':'来源 · ')+translated(fact.subject?.label??fact.definition.label);
       button.replaceChildren(title,detail);
     }
     button.dataset.type = fact.definition.type;
@@ -725,6 +781,7 @@ function renderMemoryChoices() {
   });
   element('memory-choices').replaceChildren(...facts);
   element('memory-choices').classList.toggle('branch-choices', true);
+  element('memory-choices').classList.toggle('reset-choices',Boolean(choices));
 }
 
 function factChangeRows(state, fact) {
@@ -939,7 +996,15 @@ function revealPreview(record) {
   element('preview-reset').hidden = won;
   setText(element('preview-confirm'), won ? '确认并进入下一关' :
     '重置并保留这一句');
-  if(branch)element('preview-consequence').textContent=branch.description;
+  const blocked=!won&&!branch&&currentResetChoices()!==null&&
+    findPlayableSolution(run.room,fact,{maxStates:2400}).status==='unsolved';
+  element('preview-consequence').classList.toggle('unwinnable',blocked);
+  if(blocked){
+    element('preview-consequence').textContent=language==='en'
+      ?'This fact is true, but you cannot win after this reset. Go back and keep water or charge instead.'
+      :'这句话是真的，但这样重置后无法通关。可以返回改选水量或电量。';
+    element('preview-confirm').textContent=language==='en'?'Reset anyway':'仍然重置';
+  }else if(branch)element('preview-consequence').textContent=won?branch.description:branch.label+' · '+branch.description;
   else setText(element('preview-consequence'), won ? '新的房间会从这句记录的状态开始。' :
     resetConsequence(run.room, run.current, fact));
   if (!won) {

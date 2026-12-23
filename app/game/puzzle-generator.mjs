@@ -15,7 +15,7 @@ export async function generatePuzzleRoom(request,{provider,onProgress,signal,onD
   const director=normalizeDirector(request.director);
   const history=readPuzzleHistory(request.history),target=directorTarget({index,seed,remembered,history,director});
   const context={index,seed,remembered,library,history,target,director};
-  const designContract=target.tags.includes('reset')?{...engineRepairEvidence({program:null,plan:null,fact:remembered,target,
+  const designContract=target.tags.includes('reset')&&!target.preferResetFork?{...engineRepairEvidence({program:null,plan:null,fact:remembered,target,
     error:{message:'Build the required reset around an explicit recovery budget.',quality:{tags:[]}}}),kind:'design-contract'}:null;
   const collaboration=[],attempts=[],programs=[],searchFailures=[];
   const started=performance.now();let current,delivered,failure;
@@ -57,7 +57,7 @@ export async function generatePuzzleRoom(request,{provider,onProgress,signal,onD
     attempts.push({source,accepted:true,reason:source==='model'?'模型规则与玩法验收通过':'内置程序与玩法验收通过'});
     delivered={...level,source,protocolVersion:2,qualityVersion:1,attempts,collaboration,diagnosticId:diagnosticId??null,
       ...(request.director?{director:readDirectorContract(director)}:{}),
-      provenance:{source,model:source==='model'?String(provider?.modelName??'custom-provider'):null,promptVersion:'puzzle-director-v11'}};
+      provenance:{source,model:source==='model'?String(provider?.modelName??'custom-provider'):null,promptVersion:'puzzle-director-v12'}};
     return delivered;
   }
   try{

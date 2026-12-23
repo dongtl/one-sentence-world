@@ -6,6 +6,7 @@ import {historyFamily,puzzleTarget,varietyEvidence} from './puzzle-quality.mjs';
 import {synthesizeRoutingPuzzle} from './puzzle-routing.mjs';
 import {semanticRecipe} from './semantic-art.mjs';
 import {synthesizeResetPuzzle} from './puzzle-reset.mjs';
+import {tideLockPuzzle} from './puzzle-tide.mjs';
 import {synthesizeCrossingPuzzle} from './puzzle-crossing.mjs';
 import {floorPlan} from './puzzle-layout.mjs';
 import {pressPuzzle} from './puzzle-press.mjs';
@@ -84,6 +85,7 @@ function placeLoom(context,beats){
   return loom;
 }
 export function synthesizePuzzle(context){
+  if(context.target?.preferResetFork&&!context.attempt)return placePuzzle(tideLockPuzzle(context),context);
   const program=buildProgram(context);
   // Keep specialist proposals and the original fallback budget. Only interrupt
   // another production candidate after the same work in the previous room.
@@ -133,6 +135,13 @@ export function placeEcho(context){
   return null;
 }
 
+// After two open-ended drafts, try a real conversion within reach of the
+// clock. Later slots still explore the full set of placements and costs.
+function timedExchange({target,remembered,attempt}){
+  return target?.factRoute==='timed'&&target.minInteractions>=4&&remembered.value===0&&
+    (attempt===2||attempt===3);
+}
+
 export function placePuzzle(program,context){
   const attempt=context.attempt??0;
   // A given topology can be too long for a clock. Keep the last quarter
@@ -155,6 +164,10 @@ export function placePuzzle(program,context){
       const finish=program.devices.find(d=>d.key===program.outgoing.device);
       if(entry&&entry!==finish)entry.at=left.shift();
       finish.at=right.shift();
+      if(timedExchange(context)&&entry?.key==='collector'){
+        program.devices.find(d=>d.key==='converter').at=left.shift();
+        program.devices.find(d=>d.key==='processor').at=left.shift();
+      }
     }
     const order=left.flatMap((slot,i)=>attempt%2?[right[i],slot]:[slot,right[i]]).filter(Boolean);
     for(const device of program.devices)device.at??=order.shift();
@@ -212,7 +225,10 @@ function buildProgram({index,seed,remembered,history=[],target=puzzleTarget({ind
   const sourceCost=1;
   const needsSupply=exchange||(fact.definition.type==='resource'&&fact.value===0);
   const sourceGain=needsSupply?1+random(2):0;
-  const workInput=1+random(2),workOther=emptyCarry?0:random(2),exitCost=1;
+  // With an empty battery, collection leaves two water. Convert one for
+  // the one missing unit of charge and leave the other for the exit.
+  const workInput=timedExchange({target,remembered,attempt})?sourceGain+1:1+random(2);
+  const workOther=emptyCarry?0:random(2),exitCost=1;
   const sourceMode=random(2),workMode=1-sourceMode,window=8+random(5);
   const convertCost=emptyCarry?1:1+random(2),convertGain=1+random(2),convertInput=emptyCarry?inputResource:random(2)?'water':'power';
   const convertOutput=convertInput==='water'?'power':'water';
