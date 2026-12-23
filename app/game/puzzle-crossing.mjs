@@ -7,6 +7,7 @@ export function synthesizeCrossingPuzzle({index,seed,remembered,target,attempt=0
   const gated=Boolean(target.factRoute);
   const connected=gated?[['bridge','=',1]]:[];
   const amount=fact.value+' '+(other==='water'?'water':'charge');
+  const supplied=gated&&fact.definition.type==='resource';
   const zh=id=>id==='water'?'水':'电',en=id=>id==='water'?'water':'power',staged=target.minInteractions>=4||target.tags.includes('ordering'),timed=target.tags.includes('timed'),routing=target.tags.includes('routing');
   const cost=1+(attempt%2),gain=cost+1,calibrationCost=1+((attempt>>>1)%2);
   const fields={bridge:{start:0,max:1,label:pair('水道已连通','Canal connected')},built:{start:0,max:1,label:pair('彼岸装置已校准','Far-side device calibrated')},complete:{start:0,max:1,label:pair('渡口封印已开启','Crossing seal open')}};
@@ -18,8 +19,8 @@ export function synthesizeCrossingPuzzle({index,seed,remembered,target,attempt=0
   const devices=[
     {key:'sluice',kind:'relay',label:pair('水道升降机','Canal lift'),hint:pair('凭继承事实消耗一格'+zh(fund)+'连通水道。','Use the carried fact and one '+en(fund)+' to connect the canal.'),at:[3,3],stateField:'bridge',
       actions:[act([['memory','=',fact.value],['bridge','=',0],[fund,'>=',1]],{bridge:1},{[fund]:-1},
-        gated?'保留的 '+fact.value+' 格'+zh(other)+'符合条件。消耗 1 格'+zh(fund)+'接通水道，岸边平衡器已启用。':'水道已连通，可走向彼岸。',
-        gated?'Matched '+amount+'. Spent 1 '+en(fund)+' to open the canal. The shore balancer is now available.':'The canal is connected. Cross to the far side.')]},
+        gated?(supplied?'保留的 '+fact.value+' 格'+zh(other)+'符合条件。':'')+'消耗 1 格'+zh(fund)+'接通水道，岸边平衡器已启用。':'水道已连通，可走向彼岸。',
+        gated?(supplied?'Matched '+amount+'. ':'')+'Spent 1 '+en(fund)+' to open the canal. The shore balancer is now available.':'The canal is connected. Cross to the far side.')]},
     {key:'far_station',kind:'console',label:pair('彼岸校准台','Far-side calibrator'),hint:pair('在彼岸消耗 '+calibrationCost+' 格'+zh(fund)+'完成校准。','On the far side, spend '+calibrationCost+' '+en(fund)+' to calibrate.'),at:[5,3],stateField:'built',
       actions:[act([['bridge','=',1],['built','=',0],[fund,'>=',calibrationCost],...mode(1)],{built:1,...(timed?{window:12}:{})},{[fund]:-calibrationCost},'彼岸校准完成。','Far-side calibration completed.')]},
     {key:'balancer',kind:'valve',label:pair('岸边资源平衡器','Shore resource balancer'),

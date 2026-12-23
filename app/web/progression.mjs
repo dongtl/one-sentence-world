@@ -5,13 +5,30 @@ import {assertInheritance} from '../game/facts.mjs';
 import {checkDraft} from '../game/harness.mjs';
 import {generationPlan} from '../game/rooms.mjs';
 import {mergeAssetLibrary, validateCarriedFact} from '../game/schema.mjs';
-import {readPuzzleHistory,reviewPuzzle,puzzleHistoryEntry} from '../game/puzzle-quality.mjs';
+import {deviceKey,readPuzzleHistory,reviewPuzzle,puzzleHistoryEntry} from '../game/puzzle-quality.mjs';
 import {compilePuzzle} from '../game/puzzle-program.mjs';
 import {validateRoom} from '../game/schema.mjs';
 import {projectProgram,projectVerification} from '../game/diagnostic-data.mjs';
 import {normalizeDirector,readDirectorContract,directorTarget} from '../game/director.mjs';
 const stable=value=>JSON.stringify(value,(_,item)=>item&&typeof item==='object'&&!Array.isArray(item)?
   Object.fromEntries(Object.keys(item).sort().map(key=>[key,item[key]])):item);
+
+export function pairedExit(run){
+  return run.current.won&&run.room.technique==='generated'&&run.startFact?.definition?.type==='boolean'&&
+    run.room.memoryFacts?.filter(d=>d.type==='boolean').length===2&&run.puzzleHistory?.length>0;
+}
+
+// Rebuild roles from the current room on every exit, including old saves
+// and demos with a passive inherited device. Do not persist the hint.
+export function choiceHistory(run,fact,mode){
+  const rows=readPuzzleHistory(run.puzzleHistory);
+  for(const row of rows)delete row.deviceChoice;
+  if(rows.length&&mode==='auto'&&pairedExit(run)&&fact.definition.type==='boolean'&&fact.sourceRoomId===run.room.id){
+    const role=run.startFact.definition.id===fact.definition.id?'older':'earned';
+    rows.at(-1).deviceChoice={role,key:deviceKey(fact),index:run.index+1};
+  }
+  return rows;
+}
 
 export async function advanceRun(run, request, {generateRemote, generateOffline, onProgress,signal} = {}) {
   if(request.generationMode!=null&&!['ai','offline'].includes(request.generationMode))throw new Error('生成方式无效');
@@ -26,7 +43,7 @@ export async function advanceRun(run, request, {generateRemote, generateOffline,
   const body = {protocolVersion: 2,index: request.index,seed: run.seed,remembered: fact,
     ...(request.generationMode!=null?{generationMode:request.generationMode}:{}),
     recent: [...run.recent],library: structuredClone(library),...(request.qualityVersion===1?
-      {qualityVersion:1,history:readPuzzleHistory(run.puzzleHistory),...(request.director!=null?{director:normalizeDirector(request.director)}:{})}:{})};
+      {qualityVersion:1,history:choiceHistory(run,fact,request.director?.mode),...(request.director!=null?{director:normalizeDirector(request.director)}:{})}:{})};
   const target=body.qualityVersion===1?directorTarget(body):null;
   const plan = target?{technique:'generated',requireMemory:Boolean(target.factRoute)}:generationPlan(body);
   function checkedLevel(result, offline) {
@@ -85,7 +102,7 @@ export async function advanceRun(run, request, {generateRemote, generateOffline,
     greenhouseExit: run.index === 0 ? structuredClone({state: run.current,phrase: run.latestPhrase,resetRecord: run.resetRecord}) : null,
     resetRecord: null,undoHistory:[],assetLibrary: mergeAssetLibrary(run.assetLibrary, room.assets),
     recent: [...run.recent,level.signature].filter(value => typeof value === 'string' && value.length < 5200).slice(-6),
-    puzzleHistory: body.qualityVersion===1?[...body.history,puzzleHistoryEntry(level.quality,level.brief,room,fact)].slice(-20):readPuzzleHistory(run.puzzleHistory),
+    puzzleHistory: body.qualityVersion===1?[...choiceHistory(run),puzzleHistoryEntry(level.quality,level.brief,room,fact)].slice(-20):readPuzzleHistory(run.puzzleHistory),
     verification: {attempts: Array.isArray(level.attempts) ? level.attempts : [],impact: level.impact,
       assetProof: level.assetProof,factProof: level.factProof,source: level.source,provenance: level.provenance,
       collaboration: level.collaboration ?? [],...(body.qualityVersion===1?{

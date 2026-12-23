@@ -547,6 +547,11 @@ dialog h2 { font-size: 23px; }
   .device-exit .branch-choices button {padding:6px;line-height:1.25;}
   #memory-sheet.device-exit .branch-choices {gap:5px;}
 }
+@media (max-width:680px) and (max-height:620px) {
+  /* The heading already says to keep one fact. Keep the fourth card in view. */
+  #memory-sheet.device-exit #memory-description {display:none;}
+  #memory-sheet.device-exit .branch-choices {margin-block:5px;}
+}
 .audio-menu {position:relative;}
 .audio-menu>summary {list-style:none;border:1px solid var(--line);background:var(--surface);border-radius:7px;padding:7px 11px;font-size:12px;min-height:36px;cursor:pointer;}
 .audio-menu>summary::-webkit-details-marker {display:none;}

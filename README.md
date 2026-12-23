@@ -54,6 +54,22 @@ After early pollination or winter, the old plant and the new honey or seeds offe
 
 In v0.35 all 32 tested pairs after the fog crossing repeated the same station order. In v0.36, `npm run measure:prism` tests both crossings and both first faces across 16 starts. The two devices lead to distinct mechanics and station orders in all 64 pairs. The script also replays water and charge for 256 continuations in total. Run `npm run verify:choices` to check the cards and play both routes with isolated saves.
 
+### Where does your device take you next?
+
+Finish the [Two-stroke depot](http://127.0.0.1:4173/?demo=depot) and open **Keep one fact**. On automatic, keeping the plant gives you a reserve puzzle. Keep the freight gate instead to open a waterway. The demo uses its own save.
+
+![Four facts at the depot exit. The plant stores a reserve and the freight gate opens a canal.](docs/images/ui-v037-journey-en.png)
+
+When two devices are available in later generated rooms, check both cards. Either device can take on a different job next time. The one you keep appears as **#3** with its original appearance and state. Even a plant without a flower works.
+
+* **Store and reset.** Build up a reserve at #3. Keep that amount through a reset to recover the other resource.
+* **Open the canal.** Open the crossing at #3, then work on the far bank.
+* **Switch workshop.** Use #3 and a reversible mechanism. Look for the right gear, valve setting or light pattern.
+
+The automatic offers skip the last task family. You can still carry water or charge, or choose a challenge by hand. The game generates only the room you confirm. The same checks apply to AI designs and built-in rooms.
+
+Run `npm run measure:journeys` for six early exits and three 25-room campaigns. In v0.37 the two choices had different mechanics in all 81 pairs and different station patterns in 80. All 162 solutions used #3. Run `npm run verify:journeys` to check both languages and the three themes with disposable saves.
+
 ### One telegram before the storm
 
 Choose **“The battery is full”** and leave the challenge on automatic. At **Storm Post**, send from #3. The demo gives you 9 turns. Reading and thinking cost nothing. The two route buttons above the map count both walking and operating devices.

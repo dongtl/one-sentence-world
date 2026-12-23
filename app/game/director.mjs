@@ -94,6 +94,20 @@ export function deviceRoute(fact,history,nextIndex){
   if(key===pair.older)return 'tune';
   if(key===pair.earned)return 'echo';
 }
+// Offer the two jobs outside the previous room's family. Alternate who
+// gets the least recently used job, so a favorite object sees all three.
+export function journeyRoute(fact,history,seed,index){
+  if(fact?.definition?.type!=='boolean'||!fact.subject)return;
+  const rows=readPuzzleHistory(history),choice=rows.at(-1)?.deviceChoice;
+  if(!choice||choice.index!==index||choice.key!==deviceKey(fact))return;
+  const visits=rows.map(row=>{
+    const tags=row.profile.split('+');
+    return tags.includes('reset')?'reset':tags.includes('spatial')?'spatial':'routing';
+  });
+  const pair=['reset','spatial','routing'].filter(job=>job!==visits.at(-1))
+    .sort((a,b)=>visits.lastIndexOf(a)-visits.lastIndexOf(b));
+  return pair[(seed+index+Number(choice.role==='earned'))%2];
+}
 export function directorTarget(context){
   const target=puzzleTarget(context),{mode}=normalizeDirector(context.director);
   if(mode==='auto'){
@@ -107,6 +121,9 @@ export function directorTarget(context){
     if(device)return {...target,deviceRoute:device,...(device==='echo'?
       {factRoute:'timed',tags:['resource','timed'],requiresTimeWindow:true,minInteractions:4}:
       {factRoute:'routing',tags:['resource','routing'],requiresReversibleRouting:true,minInteractions:5})};
+    const journey=context.director&&journeyRoute(context.remembered,context.history,context.seed,context.index);
+    if(journey)return {...target,journey,factRoute:journey,tags:[journey,'resource'],
+      ...(journey==='routing'?{requiresReversibleRouting:true}:{})};
     const factRoute=resourceRoute(context.remembered,context.history);
     if(!factRoute)return target;
     if(context.director&&pulseOpening(context.remembered,context.history,context.index))

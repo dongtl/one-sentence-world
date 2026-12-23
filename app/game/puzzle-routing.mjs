@@ -4,6 +4,7 @@
 export function synthesizeRoutingPuzzle({index,seed,remembered,target,attempt=0}){
   const fact=remembered,carried=fact.definition.field;
   const gated=Boolean(target.factRoute),ready=gated?[['primed','=',1]]:[];
+  const supplied=gated&&fact.definition.type==='resource';
   const fund=['water','power'].includes(carried)&&fact.value===0?(carried==='water'?'power':'water'):
     ((seed+attempt)%2?'power':'water');
   const other=fund==='water'?'power':'water',zh=id=>id==='water'?'水':'电',en=id=>id==='water'?'water':'power';
@@ -26,8 +27,8 @@ export function synthesizeRoutingPuzzle({index,seed,remembered,target,attempt=0}
       'On A, use the carried fact and spend 1 '+en(fund)+' to charge; recover 1 '+en(other)+'.'+(timed?' Starts a '+clock+'-turn reflection window.':''),[
         action([['route','=',0],['memory','=',fact.value],['primed','=',0],[fund,'>=',1]],
           {primed:1,...(timed?{window:clock}:{})},{[fund]:-1,[other]:1},
-          gated?'保留的 '+fact.value+' 格'+zh(carried)+'符合条件。消耗 1 格'+zh(fund)+'给入射镜蓄能，棱镜平衡器已启用。':'入射镜蓄能，准备切换光路。',
-          gated?'Matched '+fact.value+' '+(carried==='water'?'water':'charge')+'. Spent 1 '+en(fund)+' to charge the mirror. Prism exchanges are now available.':'Incident mirror charged. Prepare to change route.')],'primed'),
+          gated?(supplied?'保留的 '+fact.value+' 格'+zh(carried)+'符合条件。':'')+'消耗 1 格'+zh(fund)+'给入射镜蓄能，棱镜平衡器已启用。':'入射镜蓄能，准备切换光路。',
+          gated?(supplied?'Matched '+fact.value+' '+(carried==='water'?'water':'charge')+'. ':'')+'Spent 1 '+en(fund)+' to charge the mirror. Prism exchanges are now available.':'Incident mirror charged. Prepare to change route.')],'primed'),
     device('return_mirror','frost','折返镜','Return mirror',
       'B 线且入射镜已蓄能时，消耗 1 格'+zh(other)+'捕获折返光，恢复 1 格'+zh(fund)+'。'+(timed?'须在窗口内完成。':''),
       'On B, with the incident mirror charged, spend 1 '+en(other)+' to capture the return beam and recover 1 '+en(fund)+'.'+(timed?' Finish within the window.':''),[

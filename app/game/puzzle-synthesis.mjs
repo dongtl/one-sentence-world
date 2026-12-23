@@ -24,6 +24,7 @@ import {compilePuzzle} from './puzzle-program.mjs';
 import {makeState,isBeside} from './engine.mjs';
 import {planWalk} from './navigation.mjs';
 import {sharesOperatingTile} from './device-return.mjs';
+import {journeyPuzzle} from './puzzle-journey.mjs';
 
 function randomFor(seed,index,attempt){let state=(seed^Math.imul(index,2654435761)^Math.imul(attempt+1,2246822519))>>>0;
   return maximum=>{state^=state<<13;state^=state>>>17;state^=state<<5;return (state>>>0)%maximum;};}
@@ -40,6 +41,7 @@ function alternateFamily(context){
 // Keep its advertised challenge. Water fixes the family, so vary the need
 // to return to a switch. Charge leaves us free to vary the reset itself.
 export function synthesizeAlternative(context,visits,variant){
+  if(context.target?.journey)return journeyPuzzle(context,placePuzzle);
   if(context.target?.deviceRoute)return instrumentPuzzle(context);
   if(context.target?.usesPrism)return prismPuzzle(context);
   if(context.target?.factRoute==='cargo')return cargoPuzzle(context);
@@ -98,6 +100,7 @@ function placeLoom(context,beats){
   return loom;
 }
 export function synthesizePuzzle(context){
+  if(context.target?.journey)return journeyPuzzle(context,placePuzzle);
   if(context.target?.deviceRoute)return instrumentPuzzle(context);
   if(context.target?.usesPrism)return prismPuzzle(context);
   if(context.target?.crossing==='beacon')return lighthousePuzzle(context);

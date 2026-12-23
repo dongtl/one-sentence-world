@@ -172,7 +172,7 @@ export function resetWarning(room,fact,verification,language,maxStates=2400,curr
       : ['可以返回取消这次重置，或重开本关恢复满水。','Go back to cancel this reset, or restart the room to restore a full tank.']
     : verification?.quality?.pulse
     ? ['返回继续送报，或重开本关恢复满电。','Go back to continue, or restart this room to recover full charge.']
-    : verification?.quality?.deviceRoute
+    : verification?.quality?.deviceRoute||verification?.quality?.journey
     ? ['取消重置继续操作，或重开本关找回带来的装置状态。','Cancel the reset or restart the room to recover the original device state.']
     : verification?.quality?.bloomRoute
     ? ['返回继续操作，或重开本关找回带来的花。','Go back to continue, or restart the room to recover the flower.']

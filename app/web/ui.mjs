@@ -23,7 +23,8 @@ import {deviceNumber,deviceReference,deviceRules,numberedName} from '../game/ass
 import {exitName} from '../game/station-names.mjs';
 import {deviceRoutes,planWalk} from '../game/navigation.mjs';
 import {hintInWorker} from './hints.mjs';
-import {normalizeDirector,directorLabel,resourceRoute,bloomRoute,pulseOpening,crossingOpening,prismOpening,deviceRoute} from '../game/director.mjs';
+import {normalizeDirector,directorLabel,resourceRoute,bloomRoute,pulseOpening,crossingOpening,prismOpening,deviceRoute,journeyRoute} from '../game/director.mjs';
+import {choiceHistory,pairedExit} from './progression.mjs';
 import {prismRay} from '../game/prism-proof.mjs';
 import {prismGuide,prismStatus} from './prism-guide.mjs';
 import {atBeaconChoice,beaconPreview} from './beacon-guide.mjs';
@@ -815,6 +816,18 @@ function challengePreview(fact,mode='auto') {
       {label:en?'Gear calibration':'换向调校',description:en?'Switch gears and return. No timer.':'换向后回来调节装置，不限时。'}:
       {label:en?'Timed echo':'限时回声',description:en?'Send, switch and return in time.':'发信，换档，赶回来收信。'};
   }
+  if(mode==='auto'&&fact.definition.type==='boolean'){
+    const job=journeyRoute(fact,choiceHistory(run,fact,mode),run.seed,run.index+1);
+    if(job){
+      const en=language==='en';
+      if(job==='reset')return {label:en?'Store and reset':'蓄能重置',
+        description:en?'Use it to store a reserve. Keep one fact to reset.':'用它蓄能，再留一句重置。'};
+      if(job==='spatial')return {label:en?'Open the canal':'开辟水道',
+        description:en?'Use it to cross and work on the far bank.':'用它开路，到对岸完成任务。'};
+      return {label:en?'Switch workshop':'换向工坊',
+        description:en?'Operate it and switch routes to finish.':'用上它，再来回换向完成任务。'};
+    }
+  }
   const route=mode==='auto'?resourceRoute(fact,run.puzzleHistory):mode;
   if (!route) return null;
   if(route==='cargo'){
@@ -866,7 +879,7 @@ function atGreenhouseExit(){
 }
 
 function atDeviceExit(){
-  return run.current.won&&Boolean(run.verification?.quality?.prism||
+  return run.current.won&&Boolean(pairedExit(run)||run.verification?.quality?.prism||
     (run.index<=2&&run.puzzleHistory.at(-1)?.devicePair));
 }
 function illustratedChoices(){
@@ -1184,7 +1197,8 @@ function revealPreview(record) {
     '重置并保留这一句');
   const trade=run.verification?.factRoute==='exchange';
   const flower=run.verification?.quality?.bloomRoute;
-  const warning=!won&&(!branch||branch.stranded)&&(flower||trade||guidedRoom()||run.verification?.quality?.deviceRoute||run.verification?.quality?.ferry||run.verification?.quality?.cargo||currentResetChoices()!==null)&&
+  const quality=run.verification?.quality;
+  const warning=!won&&(!branch||branch.stranded)&&(flower||trade||guidedRoom()||quality?.deviceRoute||quality?.journey||quality?.ferry||quality?.cargo||currentResetChoices()!==null)&&
     resetWarning(run.room,fact,run.verification,language,undefined,run.current);
   element('preview-consequence').classList.toggle('unwinnable',Boolean(warning));
   if(warning){

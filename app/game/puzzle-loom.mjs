@@ -29,7 +29,7 @@ function shuttle(key,ids,display){
 }
 
 export function loomPuzzle({remembered,index,seed,target},beats=9){
-  const charge=remembered.value,timed=target?.requiresTimeWindow===true;
+  const charge=target?.journey?1:remembered.value,timed=target?.requiresTimeWindow===true;
   // All starting patterns are different. Both pairs affect B, so only
   // the single needle can change the parity needed for the first imprint.
   const initial=(charge+1)%4,base=initial^[4,1,7][(seed+index+charge)%3];
@@ -39,7 +39,7 @@ export function loomPuzzle({remembered,index,seed,target},beats=9){
   const fields={a:bit('A','A',a),b:bit('B','B',b),c:bit('C','C',c),
     woven:bit('底纹已记录','Base recorded'),sent:bit('星门已点亮','Star gate lit')};
   if(timed)fields.pulse={start:0,max:beats,label:pair('星门余拍','Gate beats')};
-  const imprint=action([eq('memory',charge),eq('woven',0),...pattern(base)],{woven:1,...(timed?{pulse:beats}:{})},
+  const imprint=action([eq('memory',remembered.value),eq('woven',0),...pattern(base)],{woven:1,...(timed?{pulse:beats}:{})},
     {water:-1,power:1},'已记下底纹。继续翻灯，选择水纹或电纹。','Base recorded. Toggle the lights for a water or charge finish.');
   const retry=action([eq('woven',1),eq('sent',0),eq('pulse',0)],{pulse:beats},{},
     '已重新计时，灯光和水电保持不变。','Clock restarted. Lights and reserves are unchanged.');
@@ -55,8 +55,8 @@ export function loomPuzzle({remembered,index,seed,target},beats=9){
       '● on, ○ off. A shuttle flips two lights. The needle flips B alone. After recording, choose '+glyphs(water)+' for full water or '+glyphs(power)+' for more charge.'+clockEn),
     devices:[
       {key:'loom',kind:'console',label:pair('星纹织机','Starlight loom'),stateField:'woven',
-        hint:pair('需要继承的 '+charge+' 格电。拼出 '+glyphs(base)+' 后用 1 水换 1 电，电量最多 3 格。'+clockZh,
-          'Keep the inherited charge of '+charge+'. Match '+glyphs(base)+' to trade 1 water for 1 charge, capped at 3.'+clockEn),
+        hint:pair((target?.journey?'保留带来的装置状态。':'需要继承的 '+charge+' 格电。')+'拼出 '+glyphs(base)+' 后用 1 水换 1 电，电量最多 3 格。'+clockZh,
+          (target?.journey?'Keep the device state. ':'Keep the inherited charge of '+charge+'. ')+'Match '+glyphs(base)+' to trade 1 water for 1 charge, capped at 3.'+clockEn),
         actions:timed?[imprint,retry]:[imprint]},
       shuttle('left',['a','b'],'a'),shuttle('needle',['b'],'b'),shuttle('right',['b','c'],'c'),
       {key:'gate',kind:'lock',label:pair(gate,name),stateField:'sent',
