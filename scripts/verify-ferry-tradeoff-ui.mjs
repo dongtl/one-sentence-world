@@ -77,6 +77,7 @@ try{
       const copy=await read('ferry-comparison');
       assert.match(copy,en?/offline/i:/内置/);assert.match(copy,en?/charge/i:/水/);
       assert.match(copy,en?/5 turns/i:/5 回合/);
+      assert.match(copy,en?/other actions or detours/i:/换操作或绕路/);
       if(en)assert.doesNotMatch(copy,/[\u3400-\u9fff]/u);
       for(const [w,h] of [[320,568],[390,844],[1024,576],[1366,768],[1910,915]]){
         await resize(w,h);

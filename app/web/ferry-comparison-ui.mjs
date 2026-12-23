@@ -13,7 +13,7 @@ function summary(difference,en){
   if(!difference)return en?'Both routes take the same time.':'两条路线用时相同。';
   const turns=Math.abs(difference);
   const quicker=difference>0?(en?'Switching':'切信号'):(en?'Spending one':'花一格货物');
-  return en?quicker+' saves '+turns+(turns===1?' turn':' turns'):quicker+'省 '+turns+' 回合';
+  return en?quicker+' saves '+turns+(turns===1?' turn':' turns')+' on this route':'按这条路线，'+quicker+'省 '+turns+' 回合';
 }
 
 function renderEstimate(box,prices,en,water,shortest=false){
@@ -46,7 +46,7 @@ function renderEstimate(box,prices,en,water,shortest=false){
     row.style.setProperty('--total',totals[i]*scale+'%');
   }
   const basis=shortest?(en?'Fewest turns from here. No resets.':'从当前位置算最短回合，不重置。'):
-    (en?'Turns from here using auto-walk. No resets.':'从当前位置算起，按点设备自动行走，含操作，不重置。');
+    (en?'Auto-walk from here. No resets.':'从当前位置点设备自动走，含操作，不重置。');
   const method=node('div',null,'ferry-basis');
   method.append(node('p',basis));
   if(prices.shortest){
@@ -61,8 +61,8 @@ function renderEstimate(box,prices,en,water,shortest=false){
   box.replaceChildren(method,table);
   if(next){
     box.append(node('strong',summary(turnDifference(result),en),'ferry-delta'),
-      node('p',en?'Keep the '+unit+' fact at the exit. Next room assumes offline generation and automatic selection. AI designs may differ.':
-        '在出口保留关于'+(water?'水量':'电量')+'的那句话。下关按「快速内置生成」和「自动选择」试算，AI 设计可能不同。','ferry-note'));
+      node('p',en?'Other actions or detours can reverse the result. Assumes you keep the '+unit+' fact and use automatic offline generation. AI designs may differ.':
+        '换操作或绕路，结果可能反转。假设出口保留'+(water?'水量':'电量')+'，下关用「快速内置生成」和「自动选择」。AI 设计可能不同。','ferry-note'));
   }else{
     box.append(node('p',en?'Only this room is verified. Next room costs are unknown.':'仅本关通过复核，暂不计入下一关。','ferry-note'));
   }
