@@ -53,9 +53,9 @@ function normalizeRun(data, greenhouse) {
   const puzzleHistory=readPuzzleHistory(data.puzzleHistory);
   if(verification?.quality?.ferry||verification?.quality?.cargo){
     verification.quality=refreshDeliveryProof(room,startFact,verification.quality);
-    const latest=puzzleHistory.at(-1);
-    if(latest&&!verification.quality.ferry)delete latest.ferryChoice;
   }
+  const latest=puzzleHistory.at(-1);
+  if(latest&&!verification?.quality?.ferry)delete latest.ferryChoice;
   return {formatVersion: 2, seed: data.seed, index: data.index, room, current, startFact,
     entryPhrase: phrase(data.entryPhrase), latestPhrase: phrase(data.latestPhrase),
     recent: Array.isArray(data.recent) ? data.recent.filter(item => typeof item === 'string' && item.length < 5200).slice(-6) : [],

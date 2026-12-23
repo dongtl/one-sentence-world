@@ -72,7 +72,7 @@ export function verifyCargo(room,fact,graph,otherGraph,maxStates){
   if(!['water','power'].includes(field)||![2,3].includes(fact.value)||room.water?.length||room.timers.length)return;
   const two={...fact,value:2},three={...fact,value:3};
   const low=fact.value===2?graph:otherGraph(two),high=fact.value===3?graph:otherGraph(three);
-  if(!low.exhaustive||!high.exhaustive||high.distance[0]<4||low.distance[0]<high.distance[0]+2)return;
+  if(!low.exhaustive||!high.exhaustive||high.distance[0]<4)return;
   const early=departures(low),laden=departures(high);
   if(early.length!==1||laden.length!==2)return;
   const manual=early[0].action.id,fast=laden.find(e=>e.action.id!==manual),slow=laden.find(e=>e.action.id===manual);
@@ -90,8 +90,11 @@ export function verifyCargo(room,fact,graph,otherGraph,maxStates){
   }
   const solve=(board,token)=>findSolution(board,token,{maxStates}).actions;
   const regular=solve(room,two),direct=solve(room,three);
-  if(!regular||!direct||operations(direct)[0]?.id!==express||
-    operations(regular).length<operations(direct).length+2)return;
+  if(!regular||!direct||operations(direct)[0]?.id!==express)return;
+  // A long walk can hide a shorter sequence of operations. Check the
+  // minimum work after each manual opener, including the opener itself.
+  const minimum=operations(direct).length+2;
+  if(low.distanceWithoutReset[0]<minimum||1+high.distanceWithoutReset[slow.to]<minimum)return;
   const kept=replay(room,regular,three),ordinary=replay(room,regular,two);
   if(!kept.valid||!kept.state.won||kept.state.values[field]!==ordinary.state.values[field]+1)return;
   // Block the express operation but keep its tile solid. A faster manual

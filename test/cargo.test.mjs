@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Dong.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {ferryRun} from '../app/web/offline-demo.mjs';
+import {ferryRun,gardenRun} from '../app/web/offline-demo.mjs';
 import {advanceRun} from '../app/web/progression.mjs';
 import {loadSavedRun} from '../app/web/saves.mjs';
 import {captureFact} from '../app/game/facts.mjs';
@@ -10,7 +10,7 @@ import {advance,findSolution,findPlayableSolution,replay} from '../app/game/engi
 import {generateRoom} from '../app/game/harness.mjs';
 import {directorLabel,directorTarget,resourceRoute} from '../app/game/director.mjs';
 import {cargoGuide} from '../app/web/cargo-guide.mjs';
-import {inspectMarker} from '../app/web/presentation.mjs';
+import {inspectMarker,resetWarning} from '../app/web/presentation.mjs';
 import {paintDevice} from '../app/web/visuals.mjs';
 import {readPuzzleHistory,reviewPuzzle} from '../app/game/puzzle-quality.mjs';
 import {missingEnglish} from '../app/game/i18n.mjs';
@@ -159,6 +159,45 @@ test('a free ride, inaccessible manual route, false time saving or an express by
     assert.equal(result.status,'solved');
     assert.throws(()=>reviewPuzzle(room,body.remembered,result.actions,{target}),/捷径/);
   }
+});
+
+test('a long walk cannot disguise a full manual trip with as few operations as express',async()=>{
+  const {body}=delivery('water',3);
+  const level=await generateRoom(body),room=structuredClone(level.room);
+  const [fast,manual,,,wheel]=room.objects.slice(2);
+  const flag=key=>Object.keys(key)[0];
+  const ready=flag(fast.actions[0].set),leg=flag(manual.actions[0].set);
+  const dial=Object.keys(wheel.actions[0].add).find(id=>wheel.actions[0].add[id]===1);
+  manual.actions.push({when:[[ready,'=',1],[leg,'=',2],[dial,'=',0],['water','=',3]],
+    set:{[dial]:7},add:{water:-2},text:'Fill from lever'});
+  const alternative=structuredClone(room);
+  alternative.objects[2].actions=[];
+  const slow=findSolution(alternative,body.remembered).actions;
+  assert(slow.length>=level.solution.length+8);
+  assert.equal(visits(slow).length,visits(level.solution).length);
+  assert.throws(()=>reviewPuzzle(room,body.remembered,level.solution,{target:directorTarget(body)}),/捷径/);
+});
+
+test('a losing reset never teaches a false minimum in a model room that can actually win with one unit',async()=>{
+  const {body}=delivery('water',3);
+  const level=await generateRoom(body),room=structuredClone(level.room);
+  room.objects[3].actions[0].when.find(c=>c[0]==='water')[2]=1;
+  const quality=reviewPuzzle(room,body.remembered,level.solution,{target:directorTarget(body)});
+  assert(quality.cargo);
+  const check=(value,language)=>resetWarning(room,{...body.remembered,value},{source:'model',quality},language);
+  assert.equal(check(1,'en'),null);
+  assert.match(check(0,'en'),/cannot win/i);
+  assert.doesNotMatch(check(0,'en'),/at least 2/);
+  assert.doesNotMatch(check(0,'zh-CN'),/至少需要 2/);
+});
+
+test('a copied history flag cannot issue a shortcut in a non-ferry save',()=>{
+  const garden=gardenRun();
+  garden.puzzleHistory.at(-1).ferryChoice=true;
+  const {run}=loadSavedRun({getItem:()=>JSON.stringify(garden)},{freshRun:()=>assert.fail('discarded progress')});
+  assert.deepEqual(run.current,garden.current);
+  assert(run.puzzleHistory.at(-1).tradeChoice);
+  assert(!run.puzzleHistory.at(-1).ferryChoice);
 });
 
 test('saved ferry IDs and shortcut timings are recovered from the rules, while old unmarked saves keep their data',async()=>{
