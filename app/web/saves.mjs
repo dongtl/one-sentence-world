@@ -7,6 +7,7 @@ import { readState } from '../game/state.mjs';
 import { mergeAssetLibrary, validateAssetLibrary, validateCarriedFact, validateRoom } from '../game/schema.mjs';
 import { readResetRecord } from './presentation.mjs';
 import {plateChart} from '../game/puzzle-plate.mjs';
+import {convoyChart} from '../game/puzzle-convoy.mjs';
 import {skyChart} from '../game/puzzle-sky.mjs';
 import {checkDeliverySnapshots,devicePairEntry,lighthouseEntry,readPuzzleHistory,refreshDeliveryProof} from '../game/puzzle-quality.mjs';
 import {readUndo} from './undo.mjs';
@@ -54,8 +55,8 @@ function normalizeRun(data, greenhouse) {
     Number.isInteger(data.verification.impact?.moves) ? data.verification : null;
   const puzzleHistory=readPuzzleHistory(data.puzzleHistory);
   const input={room,startFact,index:data.index,seed:data.seed};
-  const plate=plateChart(input),instrument=plate??skyChart(input);
-  if(plate)room.translations={en:{...room.translations?.en,...plate.english}};
+  const instrument=convoyChart(input)??plateChart(input)??skyChart(input);
+  if(instrument?.english)room.translations={en:{...room.translations?.en,...instrument.english}};
   if(instrument&&verification)verification.brief=structuredClone(instrument.brief);
   const {current,undoHistory,recovered,graph}=checkDeliverySnapshots(room,startFact,saved,readUndo(room,data.undoHistory,saved),instrument);
   if(verification?.quality||verification?.factRoute==='exchange'||verification?.reserve==='sprint'){

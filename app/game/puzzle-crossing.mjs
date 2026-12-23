@@ -2,6 +2,49 @@
 // Copyright (c) 2026 Dong.
 import {validateCarriedFact} from './schema.mjs';
 const pair=(zh,en)=>({zh,en});
+// In a repeat device crossing the lift leaves 1/1. Convert before
+// crossing to keep charge, or bring condensed water back for a smaller trade.
+// Each order has a single exchange, even if the player revisits the shore.
+export function recoveryCrossing(context){
+  const draft=synthesizeCrossingPuzzle(context);
+  const [lift,far,shore]=draft.devices;
+  const route=draft.fields.route?[['route','=',1]]:[];
+  const operation=(built,water,power,add,zh,en)=>({
+    when:[['bridge','=',1],['built','=',built],['water','=',water],['power','=',power]],
+    set:{},add,text:pair(zh,en)
+  });
+  // While only one bank has acted the lift can recall the shipment.
+  // Recover exactly the post-opening reserves, with no extra income.
+  lift.hint=pair('开闸后，若只操作了兑换或校准其中一台，可回这里撤回这批货，重新选顺序。',
+    'Open the canal. After either exchange or calibration alone, recall the batch here to choose a different order.');
+  for(const [built,water,power] of [[0,0,3],[1,3,0]]){
+    const recall=operation(built,water,power,{},'已撤回，恢复到开闸后的 1 水 1 电。','Batch recalled. Restored 1 water and 1 charge.');
+    recall.set={built:0,inspected:0,water:1,power:1};
+    lift.actions.push(recall);
+  }
+  shore.hint=pair('只能兑换一次。校准前用 1 水换 2 电，校准后用 1 水换 1 电。',
+    'Exchange once. Spend 1 water for 2 charge before calibration or for 1 charge afterwards.');
+  shore.actions=[
+    operation(0,1,1,{water:-1,power:2},'已换到 2 电，去对岸校准回收水。','Gained 2 charge. Calibrate across the canal to recover water.'),
+    operation(1,3,0,{water:-1,power:1},'已换到 1 电，回对岸完成交付。','Gained 1 charge. Return across the canal to finish.')
+  ];
+  far.hint=pair('校准消耗 1 电。先校准回收 2 水，先兑换回收 1 水。'+(route.length?'需要 B 档。':''),
+    'Calibrate for 1 charge. Recover 2 water if you calibrate first, or 1 after exchanging.'+(route.length?' Requires B.':''));
+  far.actions=[
+    operation(0,1,1,{power:-1,water:2},'回收了 2 水。回近岸兑换一次。','Recovered 2 water. Return to the shore to exchange once.'),
+    operation(0,0,3,{power:-1,water:1},'回收了 1 水。交付后能留 1 电。','Recovered 1 water. Delivery will leave 1 charge.')
+  ];
+  for(const action of far.actions){
+    action.when.push(...route);
+    action.set.built=1;
+  }
+  draft.challenge=pair('5 号在近岸，只换一次。先兑换再去 4 号校准，交付后留 1 电。先校准再回来兑换，交付后留 1 水。'+
+    '中途可回 3 号撤回这批货。'+(route.length?'6 号控制信号，校准用 B 档，开渡口用 A 档。':''),
+    'Use #5 once. Exchange before calibrating at #4 to finish with 1 charge. Calibrate first and return to exchange to keep 1 water.'+
+    ' Recall at #3 after the first job.'+(route.length?' Use #6 to select B for calibration and A for delivery.':''));
+  return draft;
+}
+
 export function synthesizeCrossingPuzzle({index,seed,remembered,target,attempt=0}){
   const fact=validateCarriedFact(remembered),other=fact.definition.type==='resource'?fact.definition.field:'water',fund=other==='water'?'power':'water';
   const gated=Boolean(target.factRoute);

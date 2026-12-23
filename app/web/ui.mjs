@@ -18,6 +18,7 @@ import { advanceInWorker } from './generation-client.mjs';
 import { BACKUP_KEY, SAVE_KEY, loadSavedRun, persistSavedRun } from './saves.mjs';
 import { attachAudioControls } from './audio-ui.mjs';
 import {buildRunDiagnostic} from './diagnostics.mjs';
+import {convoyChart} from '../game/puzzle-convoy.mjs';
 import {plateChart} from '../game/puzzle-plate.mjs';
 import {skyChart} from '../game/puzzle-sky.mjs';
 import {bellStatus} from './bells-guide.mjs';
@@ -76,7 +77,7 @@ const arrows = {
 };
 
 const example = new URLSearchParams(location.search).get('demo');
-const demo = ['seedling','prism','depot','balance','echo','loom','tram','bells','sky','plate','kiln','tide','garden','pollen','winter','ferry','harbor','rain','aurora'].includes(example)
+const demo = ['seedling','prism','depot','balance','echo','loom','tram','bells','sky','plate','convoy','kiln','tide','garden','pollen','winter','ferry','harbor','rain','aurora'].includes(example)
   ? await (await import('./offline-demo.mjs'))[example+'Run']() : null;
 if (demo) {
   const back = document.createElement('a');
@@ -263,7 +264,8 @@ function meter(id, value) {
 function draw() {
   const boats=run.verification?.source==='offline'?run.verification.quality?.ferry:null;
   paintBoard(canvas,run.room,run.current,themeController.current(),routeOverlay,boats,cargoInstruments(run.verification),
-    prismRay(run.room,run.current,run.verification?.quality?.prism),run.verification?.quality?.kiln,run.verification?.quality?.bells,skyChart(run),plateChart(run));
+    prismRay(run.room,run.current,run.verification?.quality?.prism),run.verification?.quality?.kiln,run.verification?.quality?.bells,skyChart(run),plateChart(run),
+    convoyChart(run),selected);
 }
 
 function placeMarker(node, room, x, y) {
@@ -327,6 +329,7 @@ function tradeRate(object,route){
 function renderMarkers(room, current, target, inspectionId, routes) {
   boardWrap.toggleAttribute('data-prism',Boolean(run.verification?.quality?.prism));
   boardWrap.toggleAttribute('data-sky',Boolean(skyChart(run)));
+  boardWrap.toggleAttribute('data-convoy',Boolean(convoyChart(run)));
   boardWrap.toggleAttribute('data-plate',Boolean(plateChart(run)));
   boardWrap.toggleAttribute('data-bells',Boolean(run.verification?.quality?.bells));
   boardWrap.toggleAttribute('data-kiln',Boolean(run.verification?.quality?.kiln));
@@ -360,6 +363,7 @@ function renderMarkers(room, current, target, inspectionId, routes) {
     }else setText(status,field&&room.fields[field]?.max>1?current.values[field]+' / '+room.fields[field].max:inspectMarker(room,current,id).status??'可查看');
   }
   placeMarker(playerMarker, room, current.x, current.y);
+  playerMarker.classList.toggle('on-berth',current.x===4&&Boolean(convoyChart(run)));
   const location=room.id+'/'+current.x+'/'+current.y;
   if(location!==lastPlayerLocation){lastPlayerLocation=location;requestAnimationFrame(()=>keepMarkerInView(element('map-viewport'),playerMarker));}
   playerMarker.classList.toggle('player-at-exit', current.x === room.exit.at[0] && current.y === room.exit.at[1]);
@@ -681,7 +685,7 @@ function render() {
   indicator.textContent = indicators.map(translated).join(' · ');
   indicator.hidden = indicators.length === 0;
 
-  if(typeof note==='object')renderOperationNote(element('game-note'),room,note.before,current.values,translated(note.text),language);
+  if(typeof note==='object')renderOperationNote(element('game-note'),room,note.before,current.values,translated(note.text),language,convoyChart(run));
   else setText(element('game-note'), note || (storageWasBlocked ? '浏览器无法保存进度，保持此页开启即可继续。' : ''));
   setText(element('memory-title'), current.won ? '写给下一关' : '保留一句话');
   setText(element('open-memory'), current.won ? '写给下一关' : '保留一句话');
@@ -1002,6 +1006,7 @@ function showError(message) {
 const narrowLayout=()=>document.documentElement.dataset.playLayout==='narrow';
 function guidedRoom(){
   const quality=run.verification?.quality;
+  if(convoyChart(run))return 'convoy-tools';
   if(plateChart(run))return 'plate-tools';
   if(skyChart(run))return 'sky-tools';
   return quality?.bells?'bell-tools':quality?.kiln?'kiln-tools':quality?.prism?'prism-guide':quality?.beacon?'beacon-guide':quality?.pulse?'pulse-guide':null;
@@ -1010,7 +1015,7 @@ function revealGuide(focus=true){
   if(!guidedRoom()||run.current.won||!narrowLayout()||document.querySelector('dialog[open]'))return;
   if(focus||!selected)playPanels.close({restoreFocus:false});
   const guide=element(guidedRoom());
-  const fired=['bell-tools','kiln-tools','sky-tools','plate-tools'].includes(guide.id)&&testConditions(run.room.exit.when,run.current.values);
+  const fired=['bell-tools','kiln-tools','sky-tools','plate-tools','convoy-tools'].includes(guide.id)&&testConditions(run.room.exit.when,run.current.values);
   const target=guide.hidden||fired?boardWrap:guide;
   target.scrollIntoView({block:'start'});
   const next=guide.hidden||fired?boardWrap.querySelector('[data-kind="exit"]'):
@@ -1418,7 +1423,7 @@ const ferryComparison=attachFerryComparison(()=>{
   if(awaitingInput()||walking.active())return null;
   return {run,language};
 });
-for(const id of ['ferry-guide','cargo-guide','pulse-guide','beacon-guide','prism-guide','kiln-tools','bell-tools','sky-tools','plate-tools'])element(id).addEventListener('click',event=>{
+for(const id of ['ferry-guide','cargo-guide','pulse-guide','beacon-guide','prism-guide','kiln-tools','bell-tools','sky-tools','plate-tools','convoy-tools'])element(id).addEventListener('click',event=>{
   const button=event.target.closest('button[data-object-id]');
   if(button&&!button.hidden)selectDevice(button.dataset.objectId,button);
 });
@@ -1534,7 +1539,7 @@ window.addEventListener('resize',()=>{
   const narrow=narrowLayout();
   // Reflow between two phone widths can anchor the choice under the
   // sticky toolbar. Ignore height-only resizes from the soft keyboard.
-  const reshaped=(atBeaconChoice(run)||run.verification?.quality?.prism||run.verification?.quality?.kiln||run.verification?.quality?.bells||skyChart(run)||plateChart(run))&&window.innerWidth!==lastPlayWidth;
+  const reshaped=(atBeaconChoice(run)||run.verification?.quality?.prism||run.verification?.quality?.kiln||run.verification?.quality?.bells||skyChart(run)||plateChart(run)||convoyChart(run))&&window.innerWidth!==lastPlayWidth;
   if(narrow&&(!wasNarrow||reshaped)&&!walking.active())requestAnimationFrame(()=>revealGuide(false));
   lastPlayWidth=window.innerWidth;
   wasNarrow=narrow;

@@ -9,6 +9,8 @@ import {cargoGuide} from './cargo-guide.mjs';
 import {pulseGuide} from './pulse-guide.mjs';
 import {beaconGuide} from './beacon-guide.mjs';
 import {renderPlate} from './plate-guide.mjs';
+import {renderConvoy} from './convoy-guide.mjs';
+import {waterBerths} from '../game/puzzle-convoy.mjs';
 import {renderSky} from './sky-guide.mjs';
 import {bellForecast,renderBells} from './bells-guide.mjs';
 import {prismGuide} from './prism-guide.mjs';
@@ -22,9 +24,13 @@ function effectText(effect,en){
   if(effect.set!==undefined)return effect.label+' → '+effect.set;
   return effect.label+' '+(effect.add>0?'+':'')+effect.add+(effect.add>0?(en?' (cap '+effect.max+')':'（上限 '+effect.max+'）'):'');
 }
-export function renderOperationNote(container,room,before,after,message,locale){
-  const changes=Object.keys(before).filter(id=>before[id]!==after[id]).map(id=>
+export function renderOperationNote(container,room,before,after,message,locale,convoy){
+  const changes=Object.keys(before).filter(id=>before[id]!==after[id]&&!convoy?.slots.includes(id)).map(id=>
     fieldLabel(room,id,locale)+' '+before[id]+' → '+after[id]);
+  if(convoy){
+    const from=waterBerths(convoy,before),to=waterBerths(convoy,after);
+    if(from!==to)changes.unshift((locale==='en'?'Water boats ':'水船 ')+(from||'–')+' → '+to);
+  }
   const summary=changes.join('  ·  ');
   if(container.firstChild?.textContent===message&&container.lastElementChild?.textContent===summary)return;
   container.replaceChildren(message);
@@ -35,7 +41,7 @@ export function turnCost(steps,en){
   return steps+(en?(steps===1?' turn':' turns'):' 回合');
 }
 
-function renderForecast(forecast,rules,room,current,en,bell){
+function renderForecast(forecast,rules,room,current,en,bell,convoy){
   const {route,branches}=rules;
   const chosen=branches.find(b=>b.selected);
   const walking=Boolean(route?.actions.length);
@@ -59,6 +65,10 @@ function renderForecast(forecast,rules,room,current,en,bell){
       const label=room.timers.length===1?(en?'Clock':'倒计时'):fieldLabel(room,timer,en?'en':'zh-CN');
       forecast.append(node('span',label+' '+from+' → '+to,'forecast-clock'));
     }
+  }
+  if(convoy?.forecast){
+    forecast.append(node('span',convoy.forecast,'forecast-effect'));
+    return;
   }
   if(!branches.length)return;
   if(bell&&!chosen){
@@ -402,6 +412,7 @@ export function renderAssistance({run,locale,selected,busy,rules,routes}){
   renderBells(run,en,selected,busy,rules,routes);
   renderSky(run,en,selected,busy,routes);
   const plateStatus=renderPlate(run,en,selected,busy);
+  const convoy=renderConvoy(run,en,selected,busy);
   renderLoom(room,current,rules,en);
   renderTrades(run,rules,en);
   renderBloom(run,en);
@@ -429,7 +440,7 @@ export function renderAssistance({run,locale,selected,busy,rules,routes}){
     chip.append(node('span',r.label),node('strong',r.value+' / '+r.max+(r.timer?(en?' turns':' 回合'):'')));return chip;
   }));
   const goals=element('goal-conditions');goals.hidden=room.technique==='greenhouse';
-  if(plateStatus)goals.replaceChildren(node('li',plateStatus,'met'));
+  if(convoy||plateStatus)goals.replaceChildren(node('li',convoy?.goal??plateStatus,'met'));
   else goals.replaceChildren(...room.exit.when.map(c=>{
     const view=conditionView(room,current,c,locale);
     if(view.met&&view.currentText)return node('li','✓ '+view.text,'met');
@@ -439,7 +450,7 @@ export function renderAssistance({run,locale,selected,busy,rules,routes}){
   }));
   const details=element('device-rules'),forecast=element('operation-forecast'),content=element('rule-branches');
   details.hidden=!rules.branches.length;
-  renderForecast(forecast,rules,room,current,en,bellForecast(run,selected,en,rules.route));
+  renderForecast(forecast,rules,room,current,en,bellForecast(run,selected,en,rules.route),convoy);
   if(rules.branches.length){
     const arrival=Boolean(rules.route?.actions.length);
     const timing=arrival?(en?'on arrival ':'抵达时 '):(en?'now ':'当前 ');

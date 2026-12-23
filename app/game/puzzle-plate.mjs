@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (c) 2026 Dong.
-import {compilePuzzle} from './puzzle-program.mjs';
+import {compilePuzzle,programRules} from './puzzle-program.mjs';
 
 const pair=(zh,en)=>({zh,en});
 const eq=(id,n)=>[id,'=',n];
@@ -118,12 +118,6 @@ export function platePuzzle(context,settings=plateSettings(context)){
 // Reconstruct a circuit from live operations. A saved brief, a name or
 // a carried chart from a different room cannot activate the instrument.
 const cache=new WeakMap();
-function rules(room){
-  return JSON.stringify([room.grid,room.start,room.exit.at,room.exit.when,room.timers,room.water,
-    Object.entries(room.fields).map(([key,f])=>[key,f.start,f.max]),
-    room.objects.map(o=>[o.id,o.at,o.stateField,o.actions.map(a=>[a.when,a.set,a.add])]),
-    room.memoryFacts.map(f=>[f.id,f.objectId,f.subjectId,f.field,f.property])]);
-}
 function readPlate(room,ctx){
   const sample=compilePuzzle(platePuzzle(ctx),ctx),{aliases}=sample;
   const lamps=letters.map(c=>aliases[c]);
@@ -140,7 +134,7 @@ function readPlate(room,ctx){
     a.when.some(([k,op,n])=>k===lamps[i]&&op==='='&&n===1)).join(''));
   const spec={order,first,water:goals[0],power:goals[1]};
   const expected=compilePuzzle(platePuzzle(ctx,spec),ctx);
-  if(rules(room)!==rules(expected.room))return;
+  if(programRules(room)!==programRules(expected.room))return;
   return {...spec,lamps,controls:wiring(order),phase:aliases.phase,carrier:ctx.remembered.definition.field,
     brief:expected.brief,english:expected.room.translations.en};
 }

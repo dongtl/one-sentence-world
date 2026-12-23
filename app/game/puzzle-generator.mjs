@@ -3,6 +3,7 @@
 import {generateWithTeam} from './generation-team.mjs';
 import {compilePuzzle} from './puzzle-program.mjs';
 import {expandStarPlate} from './puzzle-plate.mjs';
+import {expandConvoy} from './puzzle-convoy.mjs';
 import {expandSkyRelay} from './puzzle-sky.mjs';
 import {synthesizePuzzle,synthesizeAlternative,proceduralDrawings} from './puzzle-synthesis.mjs';
 import {readPuzzleHistory,reviewPuzzle,puzzleFailureReport,visitStructure} from './puzzle-quality.mjs';
@@ -65,7 +66,7 @@ export async function generatePuzzleRoom(request,{provider,onProgress,signal,onD
     attempts.push({source,accepted:true,reason:source==='model'?'模型规则与玩法验收通过':'内置程序与玩法验收通过'});
     delivered={...level,source,protocolVersion:2,qualityVersion:1,attempts,collaboration,diagnosticId:diagnosticId??null,
       ...(request.director?{director:readDirectorContract(director)}:{}),
-      provenance:{source,model:source==='model'?String(provider?.modelName??'custom-provider'):null,promptVersion:'puzzle-director-v27'}};
+      provenance:{source,model:source==='model'?String(provider?.modelName??'custom-provider'):null,promptVersion:'puzzle-director-v28'}};
     return delivered;
   }
   try{
@@ -83,7 +84,8 @@ export async function generatePuzzleRoom(request,{provider,onProgress,signal,onD
             ?{...designContract,...lastEvidence}:lastEvidence;
           const proposal=await provider.planPuzzle({...context,attempt,feedback:feedback??seedFeedback,
             feedbackEvidence,previous},activeSignal);
-          const program=proposal&&Object.hasOwn(proposal,'starPlate')?expandStarPlate(proposal,context):
+          const program=proposal&&Object.hasOwn(proposal,'canalConvoy')?expandConvoy(proposal,context):
+            proposal&&Object.hasOwn(proposal,'starPlate')?expandStarPlate(proposal,context):
             proposal&&Object.hasOwn(proposal,'skyRelay')?expandSkyRelay(proposal,context):
             expandProgramPatch(proposal,previous);
           previous=program;const artifact={attempt:attempt+1,program};programs.push(artifact);

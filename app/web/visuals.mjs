@@ -5,6 +5,7 @@ import { testConditions,objectVisualActive } from '../game/engine.mjs';
 import { ASSET_PALETTE } from '../game/schema.mjs';
 import { resolveSceneColor } from './themes.mjs';
 import { plateFilm } from '../game/puzzle-plate.mjs';
+import { winches } from '../game/puzzle-convoy.mjs';
 const contextThemes=new WeakMap();
 const ink=(ctx,color)=>resolveSceneColor(color,contextThemes.get(ctx)??'forest');
 
@@ -523,7 +524,59 @@ function paintFaces(ctx,beam){
   }
 }
 
-export function paintBoard(canvas, room, state, theme='forest', route, boats, cargo, beam, kiln, bells, sky, plate) {
+// The lock occupies the five real water tiles. Cargo differs by silhouette
+// and hue. The letters stay at their berths while the boats trade places.
+function drawBerth(ctx,row,load,selected,occupied){
+  const water=load===2;
+  const hull=water?'#6ed5eb':'#ffc771';
+  const dark='#132e40',rim=selected?'#fff7d6':'#315c6c';
+  box(ctx,0,0,60,60,0,'#194353');
+  for(const y of [6,23,45,54]){
+    stripe(ctx,5+(y*7+row*3)%19,y,11,1,'#397285');
+    stripe(ctx,32+(y+row*6)%12,y+2,12,1,'#418198');
+  }
+  for(const x of [0,56]){
+    stripe(ctx,x,0,4,60,rim);
+    stripe(ctx,x,10,4,5,'#91b5b1');
+  }
+  if(load){
+    // Narrow prow, deck rail and two wakes.
+    ctx.save();
+    if(occupied)ctx.translate(5,0);
+    stripe(ctx,26,51,2,6,'#9ababf');stripe(ctx,45,51,2,5,'#9ababf');
+    ctx.fillStyle=dark;ctx.strokeStyle=selected?'#fff7d6':hull;ctx.lineWidth=2;
+    ctx.beginPath();ctx.moveTo(36,4);ctx.lineTo(52,14);ctx.lineTo(51,48);
+    ctx.lineTo(46,52);ctx.lineTo(26,52);ctx.lineTo(21,48);ctx.lineTo(20,14);ctx.closePath();ctx.fill();ctx.stroke();
+    box(ctx,24,15,24,27,5,hull);
+    ctx.fillStyle=dark;
+    ctx.beginPath();
+    if(water){
+      ctx.moveTo(36,18);ctx.bezierCurveTo(32,25,23,34,36,39);
+      ctx.bezierCurveTo(49,34,40,25,36,18);
+    }else{
+      ctx.moveTo(36,18);ctx.lineTo(28,30);ctx.lineTo(35,30);ctx.lineTo(32,40);
+      ctx.lineTo(44,26);ctx.lineTo(37,26);ctx.lineTo(41,18);
+    }
+    ctx.closePath();ctx.fill();
+    stripe(ctx,29,45,14,3,hull);
+    ctx.restore();
+  }
+  const top=occupied?2:19;
+  box(ctx,1,top,18,23,4,selected?'#fff7d6':dark);
+  ctx.font='bold 18px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.fillStyle=selected?dark:'#ffffff';ctx.fillText('ABCDE'[row],10,top+12);
+}
+
+function drawWinch(ctx,letters,ready){
+  const rope=ready?colors.gold:'#819399';
+  box(ctx,8,14,46,38,7,'#122d3c','#70959c');
+  for(const x of [12,41])stripe(ctx,x,8,8,19,rope);
+  for(let y=11;y<=24;y+=4)stripe(ctx,20,y,21,2,rope);
+  ctx.fillStyle=ready?'#fff4ce':'#bfcbcf';ctx.font='bold 22px sans-serif';
+  ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(letters,31,40);
+}
+
+export function paintBoard(canvas, room, state, theme='forest', route, boats, cargo, beam, kiln, bells, sky, plate, convoy, selected) {
   const width = room.grid[0].length * cell;
   const height = room.grid.length * cell;
   const pixelRatio = Math.min(window.devicePixelRatio || 1, 2.5);
@@ -547,7 +600,10 @@ export function paintBoard(canvas, room, state, theme='forest', route, boats, ca
       ctx.save();
       ctx.translate(x * cell, y * cell);
       if (symbol === '~') {
-        drawWater(ctx, waterOpen, timer, bridge);
+        if(convoy){
+          const pair=winches[room.objects.findIndex(o=>o.id===selected)-3];
+          drawBerth(ctx,y-1,state.values[convoy.slots[y-1]],pair?.includes('ABCDE'[y-1]),state.x===x&&state.y===y);
+        }else drawWater(ctx, waterOpen, timer, bridge);
       } else {
         const wall = symbol === '#';
         box(ctx, 1, 1, 58, 58, 3, wall ? colors.wall : colors.floor[(x + y) % 2]);
@@ -583,7 +639,9 @@ export function paintBoard(canvas, room, state, theme='forest', route, boats, ca
     }
     ctx.translate(object.at[0] * cell + 7, object.at[1] * cell + 1);
     ctx.scale(.76, .76);
-    paintDevice(ctx, room, object, state.values, undefined, boats, cargo, kiln, bells, sky, plate);
+    if(convoy&&winches[slot-3]){
+      drawWinch(ctx,winches[slot-3],object.actions.some(a=>testConditions(a.when,state.values)));
+    }else paintDevice(ctx, room, object, state.values, undefined, boats, cargo, kiln, bells, sky, plate);
     ctx.restore();
     if(beam&&slot===6){
       ctx.save();ctx.translate(object.at[0]*cell,object.at[1]*cell);
@@ -593,10 +651,13 @@ export function paintBoard(canvas, room, state, theme='forest', route, boats, ca
   }
 
   if(route?.tiles.length)paintRoute(ctx,state,route);
-  const px = state.x * cell + 30;
-  const py = state.y * cell + 24;
-  circle(ctx, px, py + 5, 16, '#11251c');
-  box(ctx, px - 13, py - 4, 26, 18, 7, '#62a482');
-  circle(ctx, px, py - 6, 10, colors.mint);
-  box(ctx, px - 6, py - 8, 12, 4, 2, '#223e32');
+  ctx.save();
+  const onboard=convoy&&state.x===4;
+  ctx.translate(state.x*cell+(onboard?12:30),state.y*cell+(onboard?38:24));
+  if(onboard)ctx.scale(.73,.73);
+  circle(ctx,0,5,16,'#11251c');
+  box(ctx,-13,-4,26,18,7,'#62a482');
+  circle(ctx,0,-6,10,colors.mint);
+  box(ctx,-6,-8,12,4,2,'#223e32');
+  ctx.restore();
 }

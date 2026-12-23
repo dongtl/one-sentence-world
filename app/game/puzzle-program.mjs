@@ -23,6 +23,13 @@ function checkPair(value,limit,enLimit){
     typeof value.en==='string'&&value.en.trim()&&value.en.length<=enLimit&&!/[\u3400-\u9fff]/u.test(value.en),'程序文案需要有界中英文');
 }
 
+// Compare compiled behavior independently of names, artwork and translations.
+export function programRules(room){
+  return JSON.stringify([room.grid,room.start,room.exit.at,room.exit.when,room.timers,room.water,
+    Object.entries(room.fields).map(([key,f])=>[key,f.start,f.max]),
+    room.objects.map(o=>[o.id,o.at,o.stateField,o.actions.map(a=>[a.when,a.set,a.add])]),
+    room.memoryFacts.map(f=>[f.id,f.objectId,f.subjectId,f.field,f.property])]);
+}
 export function compilePuzzle(input,{index,seed,remembered,library={}}) {
   requireValue(Number.isInteger(index)&&index>=1&&index<=1000000&&Number.isInteger(seed)&&seed>=0&&seed<=0xffffffff,'程序关卡参数无效');
   requireValue(record(input)&&input.programVersion===1&&JSON.stringify(input).length<=24000,'需要有界的 version-1 关卡程序');
@@ -127,6 +134,7 @@ export function compilePuzzle(input,{index,seed,remembered,library={}}) {
   // reuse a control drawing for it or reuse its drawing on a later switch.
   const bloom=outgoingDevice.kind==='plant'&&outgoing.property==='bloom';
   const art=outgoingDevice.kind==='lamp'&&outgoing.property==='beacon'?'回潮灯塔。':
+    active&&outgoing.property==='convoy'?'运河船队运单。':
     active&&outgoing.property==='charted'?'星图暗房底片。':
     active&&outgoing.property==='airlift'?'云帆空投箱。':
     outgoing.property==='duet'?'双钟八音盒。':

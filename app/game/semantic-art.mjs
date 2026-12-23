@@ -5,6 +5,7 @@ export function semanticRecipe(id,brief,{index,seed,attempt=0}){
   const text=(id+' '+brief.description).toLowerCase();let hash=(seed^Math.imul(index,2654435761)^Math.imul(attempt+1,2246822519))>>>0;
   for(const char of text)hash=Math.imul(hash^char.charCodeAt(0),16777619)>>>0;
   const family=brief.role==='other'&&text.includes('开花植物')?'flower':
+    brief.role==='other'&&text.includes('运河船队运单')?'convoy':
     brief.role==='other'&&text.includes('星图暗房底片')?'plate':
     brief.role==='other'&&text.includes('云帆空投箱')?'airlift':
     brief.role==='other'&&text.includes('双钟八音盒')?'duet':
@@ -17,6 +18,12 @@ export function semanticRecipe(id,brief,{index,seed,attempt=0}){
     /valve|regulat|阀|稳压/.test(text)?'valve':/water|tank|reservoir|水|冷凝/.test(text)?'reservoir':'console';
   function parts(active){const body=active?'lime':'steel',light=active?'ivory':hash%2?'amber':'water';let out;
     if(family==='prism')out=[['rect',24,6,12,6,body],['rect',18,12,24,8,body],['rect',12,20,36,12,body],['rect',18,32,24,8,body],['rect',24,40,12,8,body],['rect',26,18,8,16,light],...(active?[['rect',4,28,52,4,'ivory']]:[])];
+    else if(family==='convoy'){
+      out=[['rect',7,34,46,7,body],['rect',12,41,36,5,body],['rect',6,50,48,3,'water'],
+        ['rect',11,22,13,12,'water'],['rect',26,22,12,12,'amber'],['rect',40,9,3,25,'ivory'],
+        ['rect',43,10,11,8,active?'lime':'steel']];
+      if(active)out.push(['rect',11,12,13,8,'lime'],['rect',26,12,12,8,'ivory']);
+    }
     else if(family==='plate'){
       out=[['rect',9,7,42,46,active?'ivory':'steel'],['rect',13,11,34,30,'shadow'],
         ['rect',17,45,24,4,active?'amber':'shadow']];

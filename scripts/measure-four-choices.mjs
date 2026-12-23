@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import {depotRun,echoRun,balanceRun} from '../app/web/offline-demo.mjs';
 import {advanceRun,choiceHistory,pairedExit} from '../app/web/progression.mjs';
 import {plateChart} from '../app/game/puzzle-plate.mjs';
+import {convoyChart} from '../app/game/puzzle-convoy.mjs';
 import {skyChart} from '../app/game/puzzle-sky.mjs';
 import {directorTarget} from '../app/game/director.mjs';
 import {listMemoryFacts} from '../app/game/facts.mjs';
@@ -74,7 +75,7 @@ if(process.argv.includes('--long')){
     let run={...won(depotRun()),index:91};
     const before=totals[prefer];
     totals.maxRejected=0;
-    const flights=[],plates=[],stores=[];
+    const flights=[],plates=[],stores=[],crossings=[],manifests=new Set();
     let pairs=0;
     const recipes=[],patterns=new Set();
     const races=[],scores=new Set(),orders=new Set();
@@ -90,6 +91,18 @@ if(process.argv.includes('--long')){
       }
       const picked=offers.find(x=>x.special===prefer)??offers.filter(x=>x.f.definition.type==='boolean').at(n%2?-1:0);
       run=await play(run,picked.f);
+        if(run.verification.quality.journey==='spatial'){
+          const chart=convoyChart(run),q=run.verification.quality;
+          assert(!q.resets&&run.room.water.length);
+          assert.equal(run.room.objects[2].id,picked.f.definition.objectId);
+          if(chart){
+            assert.notEqual(crossings.at(-1),'convoy','Back-to-back convoys');
+            assert(q.minInteractions>=5);
+            manifests.add(JSON.stringify(chart.orders));
+          }
+          if(prefer==='sprint')assert(!/(.)\1\1/.test(q.pattern),'Three consecutive uses in crossing '+run.index);
+          crossings.push(chart?'convoy':'other');
+        }
       if(run.verification.quality.journey==='reset'){
         const chart=plateChart(run);
         assert(run.verification.quality.resetRequired);
@@ -120,7 +133,9 @@ if(process.argv.includes('--long')){
       }
     }
     assert.equal(run.index,136);
+    console.log(JSON.stringify({crossings:crossings.length,convoys:crossings.filter(c=>c==='convoy').length,manifests:manifests.size}));
     if(prefer==='sprint'){
+      assert(manifests.size>=2,'No variation in water berths or payouts');
       assert(plates.length>=2&&new Set(plates.map(p=>p[1])).size>=2,'No variety in storage circuits');
       console.log(JSON.stringify({stores:stores.length,plates}));
       assert(flights.length>0,'The synthetic late route no longer covers the flight offer');

@@ -11,6 +11,7 @@ import {loomPuzzle} from '../game/puzzle-loom.mjs';
 import {tideLockPuzzle} from '../game/puzzle-tide.mjs';
 import {gardenPuzzle} from '../game/puzzle-garden.mjs';
 import {ferryPuzzle} from '../game/puzzle-ferry.mjs';
+import {convoyPuzzle} from '../game/puzzle-convoy.mjs';
 import {platePuzzle} from '../game/puzzle-plate.mjs';
 import {skyPuzzle} from '../game/puzzle-sky.mjs';
 import {bellsPuzzle} from '../game/puzzle-bells.mjs';
@@ -43,6 +44,8 @@ export const echoRun=()=>demoRun(placeEcho,'echo-demo-v1',4);
 export const loomRun=()=>demoRun(placed(loomPuzzle),'loom-demo-v1',5,'resource_power');
 export const kilnRun=()=>demoRun(kilnPuzzle,'kiln-demo-v1',5,'resource_water',
   {factRoute:'exchange',reserve:'mix',useKiln:true,tags:['exchange','resource'],minDecisions:2},20261204,4);
+export const convoyRun=()=>demoRun(c=>convoyPuzzle(c,{start:'BD',water:'AB',power:'DE'}),
+  'convoy-demo-v1',5,'greenhouse_bloom',{journey:'spatial',factRoute:'spatial',tags:['spatial','resource'],minDecisions:2},20261204,9);
 export const plateRun=()=>demoRun(c=>platePuzzle(c,{order:'ABCD',water:'AD',power:'B',first:'water'}),
   'plate-demo-v1',5,'greenhouse_bloom',{journey:'reset',factRoute:'reset',tags:['reset','resource'],minDecisions:2},20261204,6);
 export function skyRun(){

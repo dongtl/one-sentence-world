@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (c) 2026 Dong.
 import {synthesizeResetPuzzle} from './puzzle-reset.mjs';
-import {synthesizeCrossingPuzzle} from './puzzle-crossing.mjs';
+import {recoveryCrossing,synthesizeCrossingPuzzle} from './puzzle-crossing.mjs';
 import {synthesizeRoutingPuzzle} from './puzzle-routing.mjs';
 import {balancePuzzle,scaleTitle} from './puzzle-balance.mjs';
 import {loomPuzzle,loomTitle} from './puzzle-loom.mjs';
@@ -52,6 +52,8 @@ function reserves(context){
   // Use separate attempts for prices and secondary rules. Otherwise
   // parity locks the same material to the same switch on every retry.
   const trial={...context,target:{...target,tags},attempt:Math.floor(attempt/4)};
+  if(target.journey==='spatial'&&context.director?.mode==='auto'&&target.tier>=3&&last&&
+    attempt<16&&tags.includes('exchange')&&!tags.includes('timed')&&target.minInteractions>=4)return recoveryCrossing(trial);
   return target.journey==='reset'?synthesizeResetPuzzle(trial):synthesizeCrossingPuzzle(trial);
 }
 

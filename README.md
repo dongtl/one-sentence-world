@@ -81,6 +81,26 @@ On ordinary four-card exits, automatic mode keeps both device jobs. If a resourc
 
 In v0.38, `npm run measure:four` replayed 72 branches at 18 exits. Resource and device tasks overlapped at 15 exits before this change and none afterward. Five exits still share an abstract visit order. Run `npm run measure:four -- --long` to replay two 45-room paths from a simulated late starting point. Run `npm run verify:four` to check four screen sizes, both languages, three themes and a missed tram with a reload.
 
+### Canal convoy
+
+Once the game is running, [try the canal convoy](http://127.0.0.1:4173/?demo=convoy). Use the seedling you carried in at #3 to launch five boats. Berths A through E run from top to bottom. Droplets mark water, bolts mark batteries. The two water boats start at B and D.
+
+You can sign one order. Move the water boats to **AB** to keep full water, or to **DE** to keep a full battery. Each winch from #4 to #7 swaps two neighboring boats with different cargo. Select a winch to preview the result. Use it twice to reverse the swap.
+
+![The water boats are at A and D. Selecting winch #6 previews the swap from AD to AC.](docs/images/ui-v043-convoy-en.png)
+
+<details>
+<summary>See both demo routes</summary>
+
+- For full water, launch at #3 and use #4, #6, then #5. The water boats move from BD to AD, AC and AB. Sign at #8 to finish with 3 water and 1 charge.
+- For full charge, launch at #3 and use #7, #5, then #6. The water boats move from BD to BE, CE and DE. Sign at #8 to finish with 1 water and 3 charge.
+
+You can change your mind until you sign. At exit #9 you can keep the full reserve or the signed waybill. Only one fact travels onward. The demo has its own save.
+
+</details>
+
+Later automatic crossing jobs include convoys. A model can set the starting berths and both orders through `canalConvoy`. Any two arrangements must be at least three adjacent swaps apart. The expanded program still goes through the engine checks. Run `npm run verify:convoy` to test touch controls and saves offline.
+
 ### Star darkroom
 
 [Open the offline darkroom](http://127.0.0.1:4173/?demo=plate) and make an exposure with the seedling you brought from the last room. Your one sentence determines which constellation you must print. The demo uses a separate save.

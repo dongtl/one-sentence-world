@@ -7,6 +7,7 @@ import {floorPlan} from '../game/puzzle-layout.mjs';
 import {pulseSites} from '../game/puzzle-pulse.mjs';
 import {bellSites} from '../game/puzzle-bells.mjs';
 import {plateOffer} from '../game/puzzle-plate.mjs';
+import {convoyOffer} from '../game/puzzle-convoy.mjs';
 import {skyOffer} from '../game/puzzle-sky.mjs';
 import {varietyEvidence} from '../game/puzzle-quality.mjs';
 import { envelopeValid } from '../swarm/tools.mjs';
@@ -239,6 +240,9 @@ export function modelFromEnvironment(env, request = fetch) {
           : '',
         variety.lastVisits&&!previous
           ? 'Compare with variety.lastVisits even across families. reset marks a one-fact reset in the preceding verified solution. returnVisit means revisiting a device after another station within one life. If the contract allows, vary one of these decisions. An extra station in a straight line or pressing the same button twice does not count. Preserve the requested challenge.'
+          : '',
+        convoyOffer({target,history,director,remembered})
+          ? 'For this repeat crossing you may return exactly {"canalConvoy":{"start":"BD","water":"AB","power":"DE"}} instead of a program or patch. Design the initial berths of two water boats and two alternate orders for them. Each string is two distinct letters from A to E, sorted north to south. Every pair of strings must require at least three adjacent swaps (sum of the two letter distances). A water order leaves 3 water and 1 charge, a power order leaves 1 water and 3 charge. Consider how the starting choices split. The inherited #3 launches the boats. Four winches swap unlike neighbors. Dispatch at #8 on the far bank.'
           : '',
         plateOffer({target,history,director,remembered})
           ? 'An alternative to a full design or patch on this repeat storage job is exactly {"starPlate":{"order":"ABCD","water":"AD","power":"B","first":"water"}}. Design two different chart puzzles. Choose a permutation of ABCD. The first switch inverts its first star, then each successive switch inverts a neighboring pair in your order. Starting dark after a one-fact reset, light exactly the listed stars for the stored resource. Choose sorted subsets of one to three letters. Require at least two flips per target, with at least two different switch presses between their solutions. Choose water or power as first. The compiler builds storage at the inherited #3, develops the plate at #8 and runs all standard checks.'
