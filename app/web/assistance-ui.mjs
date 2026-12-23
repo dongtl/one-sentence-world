@@ -90,16 +90,16 @@ function renderForecast(forecast,rules,room,current,en,bell){
 
 // Use actual field bounds and the branch the engine would execute on arrival.
 // A counter can be supplied by a model or by the offline composer.
-function renderCounter(room,readout,rules,en,current,kiln){
+function renderCounter(room,readout,rules,en,current,kiln,bells){
   const meter=element('counter-meter');
   const effects=room.objects.flatMap(o=>o.actions);
   // Exact positive beats need the value BEFORE operating. Preview the
   // actual arrival clock, not the zero left after a successful catch.
   const guards=effects.flatMap(a=>a.when).concat(room.exit.when);
-  const timer=readout.find(r=>r.timer&&guards.some(([key,op,n])=>key===r.field&&op==='='&&n>0));
+  const timer=bells?readout.find(r=>r.field===bells.clock):readout.find(r=>r.timer&&guards.some(([key,op,n])=>key===r.field&&op==='='&&n>0));
   // Show the mark that arms a countdown until dispatch. A missed trip
   // leaves that mark complete, but its original launch is no longer legal.
-  const departure=timer?.value===0?readout.find(r=>!r.timer&&!r.retained&&
+  const departure=!bells&&timer?.value===0?readout.find(r=>!r.timer&&!r.retained&&
     !['water','power'].includes(r.field)&&r.max>=2&&r.max<=12&&effects.some(a=>a.add[r.field]>0)&&
     effects.some(a=>a.set[timer.field]>0&&a.when.some(([key,op,n])=>key===r.field&&op==='='&&n===r.max)&&
       (r.value<r.max||testConditions(a.when,current.values)))):undefined;
@@ -108,7 +108,8 @@ function renderCounter(room,readout,rules,en,current,kiln){
     effects.some(a=>a.add[r.field]>0)&&effects.some(a=>a.add[r.field]<0));
   meter.hidden=!dial;
   if(!dial){meter.replaceChildren();meter.removeAttribute('aria-label');return;}
-  const {label,field,value,max}=dial;
+  const {field,value,max}=dial;
+  const label=bells?(en?'Beats left':'本趟余拍'):dial.label;
   const next=clock?rules.route?.arrival.values[field]:
     rules.branches.find(b=>b.selected)?.effects.find(e=>e.field===field)?.after;
   const changed=next!==undefined&&value!==next;
@@ -391,12 +392,12 @@ function renderChoices(bar,room,{phase,status,items},en,selected,busy){
   bar.hidden=false;
 }
 
-export function renderAssistance({run,locale,selected,busy,rules}){
+export function renderAssistance({run,locale,selected,busy,rules,routes}){
   const {room,current}=run,en=locale==='en',readout=roomReadout(room,current,locale);
   const kiln=run.verification?.quality?.kiln;
-  renderCounter(room,readout,rules,en,current,kiln);
+  renderCounter(room,readout,rules,en,current,kiln,run.verification?.quality?.bells);
   renderGlazes(run,kiln,en,selected,busy);
-  renderBells(run,en,selected,busy,rules);
+  renderBells(run,en,selected,busy,rules,routes);
   renderLoom(room,current,rules,en);
   renderTrades(run,rules,en);
   renderBloom(run,en);

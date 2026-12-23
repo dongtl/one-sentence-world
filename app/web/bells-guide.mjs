@@ -17,14 +17,15 @@ export function bellStatus(run,id,en,route){
   const i=run.room.objects.findIndex(o=>o.id===id),v=run.current.values;
   if(i<2)return;
   const both=v[p.blue]&&v[p.gold],any=v[p.blue]||v[p.gold];
+  const arrival=route?.arrival.values??v;
   if(v[p.done])return v[p.wound]?(en?'Saved':'已收曲'):(en?'Restart room':'请重开本关');
   if(i===2){
     if(both)return en?'Collect at #6':'去 6 号收曲';
-    if(v[p.clock])return en?'In progress':'本趟进行中';
-    const canStart=run.room.objects[i].actions.some(a=>testConditions(a.when,v));
+    if(arrival[p.clock])return en?'In progress':'本趟进行中';
+    const canStart=run.room.objects[i].actions.some(a=>testConditions(a.when,arrival));
     return canStart?(en?'Start · '+p.length:'起拍 · '+p.length+' 拍'):(en?'Restart room':'请重开本关');
   }
-  if(i===5)return both?(en?'Save duet':'可收曲'):!any||v[p.clock]?(en?'Both notes needed':'等待双钟'):(en?'Erase note':'可擦除');
+  if(i===5)return both?(en?'Save duet':'可收曲'):!any||arrival[p.clock]?(en?'Both notes needed':'等待双钟'):(en?'Erase note':'可擦除');
   const own=v[i===3?p.blue:p.gold];
   if(own)return en?'Recorded '+own:'已录 '+own+' 拍';
   if(!v[p.clock])return en?'Start at #3':'先去 3 号';
@@ -48,7 +49,7 @@ export function bellForecast(run,id,en,route){
 
 // Use the route the player actually selected, including turns spent walking.
 // No automatic waits. The earlier of the two readings is itself a choice.
-export function bellView(run,en,selected,route){
+export function bellView(run,en,selected,route,routes){
   const p=run.verification?.quality?.bells;
   if(!p)return;
   const {room,current}=run,v=current.values;
@@ -56,8 +57,9 @@ export function bellView(run,en,selected,route){
   const one=blue||gold,both=blue&&gold;
   const open=testConditions(room.exit.when,v);
   const devices=room.objects.slice(2);
-  const ready=devices.map(o=>o.actions.some(a=>testConditions(a.when,v)));
-  const erase=!both&&one&&!clock;
+  const arrival=o=>routes?.get(o.id)?.arrival.values??v;
+  const ready=devices.map(o=>(!routes||routes.has(o.id))&&o.actions.some(a=>testConditions(a.when,arrival(o))));
+  const erase=!both&&one&&!arrival(devices[3])[p.clock];
   const labels=en?['Start','Blue','Gold',erase?'Erase':both?'Save':'Box']:
     ['起拍','蓝钟','金钟',erase?'擦除':both?'收曲':'音盒'];
 
@@ -88,8 +90,8 @@ export function bellView(run,en,selected,route){
   return {ready,labels,devices,text,blue,gold,clock,beats,high:p.high,low:p.low,open};
 }
 
-export function renderBells(run,en,selected,busy,rules){
-  const view=bellView(run,en,selected,rules.route),bar=el('bell-tools'),guide=el('bell-guide');
+export function renderBells(run,en,selected,busy,rules,routes){
+  const view=bellView(run,en,selected,rules.route,routes),bar=el('bell-tools'),guide=el('bell-guide');
   bar.hidden=guide.hidden=!view;
   if(!view)return;
   const {devices,ready,labels,blue,gold,clock,high,low,beats,open}=view;

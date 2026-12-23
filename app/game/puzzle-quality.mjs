@@ -170,21 +170,32 @@ export function puzzleHistoryEntry(proof,brief={},room,startFact) {
 
 function graphFor(room,fact,maxStates){return buildPuzzleGraph(room,fact,maxStates,floorAreas);}
 
+// Validate the actual position even when a save has lost its guide. The
+// same graph serves both recovery and the optional concert display below.
+export function checkDuetSnapshots(room,fact,current,undoHistory){
+  if(fact?.definition?.field!=='power'||!duetField(room))return {current,undoHistory};
+  const graph=graphFor(room,fact,16000);
+  if(!graph.exhaustive)throw new Error('Incomplete concert state graph');
+  const reachable=state=>graph.indexOf(state)!==undefined;
+  const valid=undoHistory.filter(reachable),recovered=!reachable(current);
+  return {current:recovered?(valid.pop()??graph.nodes[0].state):current,undoHistory:valid,recovered,graph};
+}
+
 // These optional controls map IDs to actions and make numeric promises.
 // Neither a cached label nor a stale timing in a local save is evidence.
-export function refreshDeliveryProof(room,fact,quality,snapshots=[]){
-  const duet=fact?.definition?.field==='power'&&duetField(room);
+export function refreshDeliveryProof(room,fact,quality,snapshots=[],reserve,duetGraph){
+  const sprintRole=reserve==='sprint';
   const ceramic=fact?.definition?.field==='water'&&ceramicField(room);
   if(!quality?.ferry&&!quality?.cargo&&!quality?.pulse&&!quality?.beacon&&!quality?.prism&&
-    !quality?.kiln&&!quality?.tradeFinishes&&!ceramic&&!quality?.sprint&&!quality?.bells&&!duet)return quality;
+    !quality?.kiln&&!quality?.tradeFinishes&&!ceramic&&!quality?.sprint&&!quality?.bells&&!sprintRole)return quality;
   const {ferry,cargo,pulse,beacon,prism,kiln,tradeFinishes,sprint,bells,...rest}=quality??{};
-  if(fact?.definition?.type!==(prism?'boolean':'resource')||(room.timers.length&&!pulse&&!duet&&!sprint&&!bells))return rest;
+  if(fact?.definition?.type!==(prism&&!sprintRole?'boolean':'resource')||(room.timers.length&&!pulse&&!sprintRole))return rest;
   try{
-    const budget=16000,graph=graphFor(room,fact,budget);
+    const budget=16000,graph=duetGraph??graphFor(room,fact,budget);
     if(!graph.exhaustive)return rest;
-    if(duet||bells||sprint){
+    if(sprintRole){
       if(snapshots.some(state=>graph.indexOf(state)===undefined)||!verifySprint(room,graph))return rest;
-      if(duet||bells){
+      if(duetGraph){
         const verified=verifyBells(room,fact,graph);
         if(!verified)return rest;
         rest.bells=verified;
@@ -602,6 +613,8 @@ export function reviewPuzzle(room,fact,solution,{history=[],target,maxStates}={}
     deviceRoute:target?.deviceRoute,journey:target?.journey,bloomRoute:target?.usesBloom?target.factRoute:undefined});
   const fail=message=>{throw Object.assign(new Error(message),{quality:proof});};
   if(!proof.exhaustive)fail('玩法状态搜索超出预算，尚不能证明选择与难度');
+  if(!target?.useBells&&fact?.definition?.field==='power'&&duetField(room))
+    fail('本次任务没有安排双钟合奏。The duet recording is reserved for Twin bells. Design the requested challenge instead.');
   if(target?.reserve==='sprint'&&(!proof.sprint||proof.resets))
     fail('计时送达需要真正的行程和免费重发。Require one remote live delivery on every win. After expiry allow the same sender to restart without changing reserves or progress.');
   if(target?.useBells&&!proof.bells)

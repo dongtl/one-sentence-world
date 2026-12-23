@@ -6,7 +6,7 @@ import { assertInheritance } from '../game/facts.mjs';
 import { readState } from '../game/state.mjs';
 import { mergeAssetLibrary, validateAssetLibrary, validateCarriedFact, validateRoom } from '../game/schema.mjs';
 import { readResetRecord } from './presentation.mjs';
-import {devicePairEntry,lighthouseEntry,readPuzzleHistory,refreshDeliveryProof} from '../game/puzzle-quality.mjs';
+import {checkDuetSnapshots,devicePairEntry,lighthouseEntry,readPuzzleHistory,refreshDeliveryProof} from '../game/puzzle-quality.mjs';
 import {readUndo} from './undo.mjs';
 import {prismOpening,readDirectorContract} from '../game/director.mjs';
 
@@ -35,9 +35,9 @@ function normalizeRun(data, greenhouse) {
       data.seed < 0 || data.seed > 0xffffffff || !Number.isInteger(data.index) || data.index < 0 ||
       data.index > 1000000) throw new Error('Invalid save envelope');
   let room = validateRoom(data.room);
-  const current = readState(room, data.current);
-  if (!current || (current.won && (current.x !== room.exit.at[0] || current.y !== room.exit.at[1] ||
-      !testConditions(room.exit.when, current.values)))) throw new Error('Invalid saved state');
+  const saved = readState(room, data.current);
+  if (!saved || (saved.won && (saved.x !== room.exit.at[0] || saved.y !== room.exit.at[1] ||
+      !testConditions(room.exit.when, saved.values)))) throw new Error('Invalid saved state');
   const startFact = data.startFact == null ? null : validateCarriedFact(data.startFact);
   if (startFact?.version === 2) assertInheritance(room, startFact);
   if (data.formatVersion !== 2 && greenhouseShape(room) === greenhouseShape(greenhouse)) {
@@ -51,10 +51,9 @@ function normalizeRun(data, greenhouse) {
   const verification = data.verification && Array.isArray(data.verification.attempts) &&
     Number.isInteger(data.verification.impact?.moves) ? data.verification : null;
   const puzzleHistory=readPuzzleHistory(data.puzzleHistory);
-  const undoHistory=readUndo(room,data.undoHistory,current);
+  const {current,undoHistory,recovered,graph}=checkDuetSnapshots(room,startFact,saved,readUndo(room,data.undoHistory,saved));
   if(verification?.quality||verification?.factRoute==='exchange'||verification?.reserve==='sprint'){
-    if(verification.reserve==='sprint')verification.quality={...verification.quality,sprint:true};
-    verification.quality=refreshDeliveryProof(room,startFact,verification.quality??{},[current,...undoHistory]);
+    verification.quality=refreshDeliveryProof(room,startFact,verification.quality??{},[current,...undoHistory],verification.reserve,graph);
     if(verification.quality.prism&&!prismOpening(startFact,puzzleHistory.slice(0,-1),data.index))delete verification.quality.prism;
   }
   const latest=puzzleHistory.at(-1);
@@ -72,14 +71,15 @@ function normalizeRun(data, greenhouse) {
     delete latest.devicePair;
     Object.assign(latest,lighthouseEntry(room,verification?.quality),devicePairEntry(room,verification?.quality,startFact));
   }
-  return {formatVersion: 2, seed: data.seed, index: data.index, room, current, startFact,
-    entryPhrase: phrase(data.entryPhrase), latestPhrase: phrase(data.latestPhrase),
+  const run={formatVersion: 2, seed: data.seed, index: data.index, room, current, startFact,
+    entryPhrase: phrase(data.entryPhrase), latestPhrase: recovered?'':phrase(data.latestPhrase),
     recent: Array.isArray(data.recent) ? data.recent.filter(item => typeof item === 'string' && item.length < 5200).slice(-6) : [],
     puzzleHistory,undoHistory,
     verification:verification?{...verification,...(verification.director?{director:readDirectorContract(verification.director)}:{})}:null,
     assetLibrary: mergeAssetLibrary(library, room.assets),
     greenhouseExit: data.index === 1 ? readCheckpoint(greenhouse, data.greenhouseExit) : null,
-    resetRecord: readResetRecord(room, data.resetRecord)};
+    resetRecord: recovered?null:readResetRecord(room, data.resetRecord)};
+  return {run,recovered};
 }
 
 export function loadSavedRun(storage, {freshRun, greenhouse}) {
@@ -91,7 +91,9 @@ export function loadSavedRun(storage, {freshRun, greenhouse}) {
     const data = JSON.parse(originalRaw);
     if (future(data)) return {run: fresh(), originalRaw, needsBackup: false,
       warning: '此存档来自更新的版本。当前仅在内存中试玩，请使用新版打开原存档。'};
-    return {run: normalizeRun(data, greenhouse), originalRaw, needsBackup: data.formatVersion !== 2, warning: ''};
+    const {run,recovered}=normalizeRun(data,greenhouse);
+    return {run,originalRaw,needsBackup:recovered||data.formatVersion!==2,
+      warning:recovered?'双钟进度异常，已恢复到本关最近的有效状态。再次保存前会先备份原存档。':''};
   } catch {
     return {run: fresh(), originalRaw, needsBackup: originalRaw !== null,
       warning: '存档暂时无法读取，原文仍保留。当前在内存中试玩，保存前会先备份原文。'};

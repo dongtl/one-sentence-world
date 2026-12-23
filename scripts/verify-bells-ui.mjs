@@ -111,6 +111,31 @@ try{
     assert.equal((await values())[n===4?b.blue:b.gold],beat);
     assert.equal(await clock(),0);
   }
+  // A designer can encode an exact beat as two inclusive bounds. No
+  // positive equality remains for the generic counter to discover.
+  const intervals=structuredClone(demo);
+  for(const device of intervals.room.objects.slice(3,5))for(const a of device.actions){
+    a.when=a.when.flatMap(([k,op,n])=>k===b.clock&&n>0?[[k,'>=',n],[k,'<=',n]]:[[k,op,n]]);
+  }
+  const field=intervals.room.fields[b.clock],enLabels=intervals.room.translations.en;
+  delete enLabels[field.label];
+  field.label='超长名称的双钟合奏倒数计时器';
+  enLabels[field.label]='Remaining beats until the clock expires for this performance';
+  await dimensions(320,568);
+  await writeKey(key,JSON.stringify(intervals));await reload();
+  for(const lang of ['zh-CN','en']){
+    await select('#language',lang);await frame();
+    assert(await evaluate('document.querySelector("#save-warning").hidden'),'Interval fixture was rejected');
+    assert(await evaluate('document.querySelector("#bell-tools").checkVisibility()'),'Interval model lost its proof');
+    assert(await evaluate('document.querySelector("#counter-meter").checkVisibility()'),'Interval model lost its meter');
+    assert.equal(await read('#counter-meter strong'),lang==='en'?'Beats left':'本趟余拍');
+    assert.equal(await evaluate('document.querySelectorAll("#counter-meter .counter-tick").length'),b.length+1);
+    assert.equal(await evaluate('document.querySelectorAll("#counter-meter [data-mark=true]").length'),2);
+  }
+  await dimensions(1366,768);
+  await operate(3);
+  assert.equal(await read('#counter-meter .counter-reading'),String(b.length));
+  console.log('PASS model interval clock, marks and short labels');
   let checks=0;
   for(const lang of ['zh-CN','en']){
     const en=lang==='en',first=en?5:4;

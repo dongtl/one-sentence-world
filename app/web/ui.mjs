@@ -728,7 +728,7 @@ function render() {
   renderResetResult();
   inspectHint.disabled=busy;
   renderInspector(inspection,rules,inspectionId);
-  renderAssistance({run,locale:language,selected:inspectionId,busy,rules});
+  renderAssistance({run,locale:language,selected:inspectionId,busy,rules,routes});
   element('compare-ferry').disabled=busy||walking.active();
   if(previousInspection!==inspectionId||previousInspectionRoom!==room){
     document.querySelector('.inspector-body').scrollTop=0;

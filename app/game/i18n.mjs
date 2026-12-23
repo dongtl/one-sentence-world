@@ -78,6 +78,7 @@ const english = new Map(Object.entries({
   '导出旧备份': 'Export old backup',
   '没有可导出的存档。': 'There is no saved data to export.',
   '浏览器拒绝读取存档，请检查权限。': 'The browser denied access to saved data. Check its permissions.',
+  '双钟进度异常，已恢复到本关最近的有效状态。再次保存前会先备份原存档。': 'Invalid bell recording. Restored the last valid state in this room. Your original save will be backed up before saving again.',
   '此存档来自更新的版本。当前仅在内存中试玩，请使用新版打开原存档。': 'This save comes from a newer version. You are playing in memory only. Open the original save with the newer game.',
   '存档暂时无法读取，原文仍保留。当前在内存中试玩，保存前会先备份原文。': 'This save could not be read. The original is preserved. You are playing in memory; saving will first back up the original.',
   '另一个页面已更新存档。请刷新后继续，当前进度尚未写入。': 'Another tab updated this save. Reload before continuing. This tab’s progress has not been written.',

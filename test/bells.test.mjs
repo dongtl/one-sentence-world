@@ -225,6 +225,107 @@ test('the catalogue explains the wait before walking and names the correct beat 
   assert.equal(bellStatus(r,right.id,true),'Late · Retry #3');
 });
 
+test('reconstruct only reachable bell saves, retaining the room and valid undo without trusting cached proof',async()=>{
+  const {bellsRun}=await import('../app/web/offline-demo.mjs');
+  const {translate}=await import('../app/game/i18n.mjs');
+  const r=bellsRun(),won=finish(r),{room,current}=r,b=r.verification.quality.bells;
+  const before=walkDevices(room,current,[room.objects[2]]);
+  const note=strike(r,before,4,b.high);
+  const fake={...won.current,values:{...won.current.values,[b.blue]:0,[b.gold]:0,power:3,water:3}};
+  const beside={...fake,won:false,x:room.exit.at[0]-1,turn:fake.turn-1};
+  const recover=bad=>{
+    const raw=JSON.stringify(bad);
+    const result=loadSavedRun({getItem:()=>raw},{greenhouse:seedlingRun().room,
+      freshRun:()=>assert.fail('must preserve this room')});
+    assert.equal(result.run.current.won,false);
+    assert.equal(result.run.index,r.index);
+    assert.equal(result.run.room.id,room.id);
+    assert(result.needsBackup&&result.warning);
+    assert.equal(result.originalRaw,raw);
+    assert.match(translate(result.warning,'en'),/restored|recovered/i);
+    return result.run;
+  };
+  const corrected=recover({...r,current:fake,undoHistory:[before,note,beside]});
+  assert.deepEqual(corrected.current,note);
+  assert.deepEqual(corrected.undoHistory,[before]);
+  assert.deepEqual(corrected.verification.quality.bells,b);
+  const restart=recover({...r,current:beside,verification:null,undoHistory:[]});
+  assert.deepEqual(restart.current,current);
+  const safe=reload({...won,undoHistory:[note,beside]});
+  assert.deepEqual(safe.current,won.current);
+  assert.deepEqual(safe.undoHistory,[note]);
+  assert.deepEqual(safe.verification.quality.bells,b);
+});
+
+test('the simulated designer can compile the exact conductor and bell sites supplied on both attempts',async()=>{
+  const {modelFromEnvironment}=await import('../app/server/provider.mjs');
+  const {bellsPuzzle}=await import('../app/game/puzzle-bells.mjs');
+  const run=exit(2),req=request(run),contract=target(run),sites=[];
+  let guide;
+  const provider=modelFromEnvironment({OSW_MODEL_NAME:'mock',OSW_MODEL_URL:'https://fixture.invalid/mock'},async(_,init)=>{
+    guide=JSON.parse(JSON.parse(init.body).messages.at(-1).content).programGuide;
+    return new Response(JSON.stringify({choices:[{message:{content:'{}'}}]}));
+  });
+  for(const attempt of [0,1]){
+    await provider.planPuzzle({...req,target:contract,attempt,previous:attempt?{layout:'ford'}:null});
+    assert.equal(guide.floorPlan.layout,'open');
+    assert.deepEqual(guide.deviceSlots,guide.floorPlan.deviceSlots);
+    assert.deepEqual(guide.deviceSlots[0],[1,1]);
+    for(const at of guide.deviceSlots)assert(!guide.reservedFloor.some(p=>String(at)===String(p)));
+    const design=bellsPuzzle(req);
+    design.devices.forEach((d,i)=>{d.at=guide.deviceSlots[i]});
+    const {room}=compilePuzzle(design,req);
+    assert.deepEqual(room.grid,guide.floorPlan.grid);
+    const solution=findPlayableSolution(room,req.remembered);
+    assert(reviewPuzzle(room,req.remembered,solution.actions,{target:contract}).bells);
+    sites.push(guide.deviceSlots);
+  }
+  assert.deepEqual(...sites);
+});
+
+test('only an assigned duet can use the duet property and manual timed saves never gain an automatic history',async()=>{
+  const {next,body,level}=await follow(exit()),ordinary=target(exit(0,[])),manual=target(exit(),'timed');
+  assert.equal(ordinary.reserve,'sprint');
+  for(const other of [ordinary,manual]){
+    assert.throws(()=>reviewPuzzle(next.room,body.remembered,level.solution,{target:other}),/双钟/);
+  }
+  const attempt=structuredClone(next);
+  delete attempt.verification.reserve;
+  attempt.verification.director={version:1,mode:'timed'};
+  for(const cached of [true,false]){
+    if(!cached){
+      delete attempt.verification.quality.sprint;
+      delete attempt.verification.quality.bells;
+    }
+    const restored=reload(attempt);
+    assert(!restored.verification.quality.sprint&&!restored.verification.quality.bells);
+    assert(!restored.puzzleHistory.at(-1).sprint);
+    assert.deepEqual(restored.current,attempt.current);
+  }
+});
+
+test('the tool row never offers a late hit or conceals an erase on arrival',async()=>{
+  const {bellsRun}=await import('../app/web/offline-demo.mjs');
+  const {bellView,bellStatus}=await import('../app/web/bells-guide.mjs');
+  const {deviceRoutes}=await import('../app/game/navigation.mjs');
+  const r=bellsRun(),{room}=r,p=r.verification.quality.bells;
+  const [start,blue,,box]=room.objects.slice(2);
+  const sent=walkDevices(room,r.current,[start]);
+  r.current=wait(room,sent,p.length-p.low);
+  const row=()=>{
+    const routes=deviceRoutes(room,r.current);
+    return bellView(r,true,blue.id,routes.get(blue.id),routes);
+  };
+  assert.deepEqual(row().ready.slice(1,3),[false,false]);
+  const second=walkDevices(room,strike(r,sent,4,p.high),[start]);
+  r.current=wait(room,second,p.length-1);
+  const routes=deviceRoutes(room,r.current);
+  assert.equal(routes.get(box.id).arrival.values[p.clock],0);
+  assert.equal(bellStatus(r,box.id,true,routes.get(box.id)),'Erase note');
+  assert.equal(row().labels[3],'Erase');
+  assert.equal(row().ready[3],true);
+});
+
 test('a miss keeps the first note, a wrong beat is blocked and erasing reopens both choices',async()=>{
   const {next,level}=await follow(exit()),{room,current}=next;
   const b=level.quality.bells;
