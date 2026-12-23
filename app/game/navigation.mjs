@@ -1,0 +1,62 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// Copyright (c) 2026 Dong.
+import {advance, isBeside} from './engine.mjs';
+
+const steps = [[0,-1],[1,0],[0,1],[-1,0]].map(([dx,dy])=>({type:'move',dx,dy}));
+
+function unwind(node) {
+  const actions = [], tiles = [];
+  const arrival = node.state;
+  for (; node.parent; node = node.parent) {
+    actions.push(node.move);
+    tiles.push([node.state.x,node.state.y]);
+  }
+  return {actions:actions.reverse(),tiles:tiles.reverse(),arrival};
+}
+
+// Only position and clocks can vary during a walk. Clocks tick together
+// down to zero, so each tile has at most max(initial clocks) + 1 states.
+function* walkNodes(room,state) {
+  if (state.won) return;
+  const key = s => [s.x,s.y,...room.timers.map(id=>s.values[id])].join(',');
+  const queue = [{state}], visited = new Set([key(state)]);
+  yield queue[0];
+  for (const parent of queue) {
+    for (const move of steps) {
+      const {state:next,changed} = advance(room,parent.state,move);
+      // A collapsed bridge can return the player to spawn. This is not a
+      // walkable connection. Nor may approaching a device end the level.
+      if (!changed || next.x!==parent.state.x+move.dx || next.y!==parent.state.y+move.dy) continue;
+      const id = key(next);
+      if (visited.has(id)) continue;
+      visited.add(id);
+      const node = {state:next,move,parent};
+      yield node;
+      if (!next.won) queue.push(node);
+    }
+  }
+}
+
+export function planWalk(room,state,target,adjacent=false) {
+  for(const node of walkNodes(room,state)){
+    const s=node.state;
+    if(adjacent ? !s.won&&isBeside(s,target) : s.x===target[0]&&s.y===target[1])return unwind(node);
+  }
+  return null;
+}
+
+// One breadth-first traversal serves the catalogue and inspector together.
+export function deviceRoutes(room,state){
+  const pending=new Set(room.objects.filter(o=>o.actions.length));
+  const routes=new Map();
+  for(const node of walkNodes(room,state)){
+    if(node.state.won)continue;
+    for(const device of pending){
+      if(!isBeside(node.state,device.at))continue;
+      routes.set(device.id,unwind(node));
+      pending.delete(device);
+    }
+    if(!pending.size)break;
+  }
+  return routes;
+}

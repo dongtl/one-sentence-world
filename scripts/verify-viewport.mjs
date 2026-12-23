@@ -133,6 +133,23 @@ try{
     await command('Emulation.setDeviceMetricsOverride',{width:1024,height:576,deviceScaleFactor:1,mobile:false});await evaluate('document.querySelector("#room-title").textContent="LongUnbrokenRoomTitleThatMustRemainReadableWithoutConsumingTheGameSurface".repeat(2)');await frames();assert(await evaluate('document.querySelector(".layout").getBoundingClientRect().top<=120'),'Long heading occupies the game surface');await evaluate('document.querySelector("#room-title").focus({preventScroll:true})');assert(await evaluate('document.activeElement.id==="room-title"'),'Long heading cannot be read with the keyboard');const readingMove=[['ArrowUp',0,-1,38],['ArrowRight',1,0,39],['ArrowDown',0,1,40],['ArrowLeft',-1,0,37]].find(([,dx,dy])=>advance(saved.room,saved.current,{type:'move',dx,dy}).changed);assert(readingMove);await nativeKey(readingMove[0],readingMove[0],readingMove[3]);await nativeKey('ArrowDown','ArrowDown',40);await poll(()=>evaluate('document.querySelector("#room-title").scrollTop>0'),'Long title does not scroll');assert((await evaluate('localStorage.getItem("one-sentence-world/run/1")'))===before,'Reading the room title spent a turn');
     await evaluate('for(const id of ["translation-status","translation-retry"]){const n=document.getElementById(id);n.hidden=false;n.textContent="Translation requires attention"}');assert(await evaluate('!document.querySelector("#translation-status").closest("#room-details")&&!document.querySelector("#translation-retry").closest("#room-details")'));assert.equal(await evaluate('localStorage.getItem("one-sentence-world/run/1")'),before);
   });
+  await check('route start label fits a short desktop tile without truncation',async()=>{
+    await fresh(1024,576);await select('#language','en');await frames();
+    const label=await evaluate(`(()=>{const n=document.querySelector('#player-marker .map-caption');
+      return {word:n.textContent,ink:n.scrollWidth,available:n.clientWidth};})()`);
+    assert.equal(label.word,'You');assert(label.ink<=label.available,'Clipped player label '+JSON.stringify(label));
+  });
+  await check('route details on a phone use only the space their content needs',async()=>{
+    const saved={...run,index:0,room:greenhouse,current:makeState(greenhouse),startFact:null,entryPhrase:'',verification:null,assetLibrary:{}};
+    await fresh(390,844,saved);await select('#language','zh-CN');await frames();
+    await pointer('#map-markers [data-object-id="tank"]');
+    const blank=await evaluate('document.querySelector("#inspector").getBoundingClientRect().bottom-document.querySelector("#inspection-description").getBoundingClientRect().bottom');
+    assert(blank<40,'Empty space under the tank description covers '+Math.round(blank)+'px of gameplay');
+    await pointer('#inspection-close');
+    await pointer('#map-markers [data-object-id="pump"]');
+    await pointer('#device-rules>summary');assert(inView((await rects()).action,390,844));
+    await pointer('#inspection-close');
+  });
   await check('revision narrow resize retains catalogue navigation focus and cannot spend a turn',async()=>{
     await fresh(1365,550);await select('#language','en');await frames();await pointer('#catalogue-next');assert(await evaluate('document.activeElement.id==="catalogue-next"'),'Fixture needs an enabled focused next control');const before=await evaluate('localStorage.getItem("one-sentence-world/run/1")');await command('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});await frames();const focused=await evaluate('Boolean(document.activeElement.closest("#catalogue-panel"))');const move=[['ArrowUp',0,-1,38],['ArrowRight',1,0,39],['ArrowDown',0,1,40],['ArrowLeft',-1,0,37]].find(([,dx,dy])=>advance(run.room,run.current,{type:'move',dx,dy}).changed);assert(move);await nativeKey(move[0],move[0],move[3]);assert((await evaluate('localStorage.getItem("one-sentence-world/run/1")'))===before,'Hidden navigation focus let a reading key spend a turn');assert(focused,'Focus escaped the catalogue during narrow resize');
   });

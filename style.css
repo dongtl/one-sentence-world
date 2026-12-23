@@ -230,7 +230,8 @@ h1 { margin-block: 5px 4px; font-size: clamp(29px, 4vw, 42px); letter-spacing: -
 .map-marker[data-kind="battery"] .map-caption, .map-marker[data-kind="exit"] .map-caption { color: var(--map-gold); }
 .map-target .map-caption, .player-marker .map-caption { background: var(--mint); color: var(--mint-ink); border-color: var(--mint); }
 .map-marker.map-target .map-caption { color: var(--mint-ink); }
-.player-marker { pointer-events: none; }
+.player-marker { pointer-events: none; container-type: inline-size; }
+.player-marker .map-caption { max-width: 100%; font-size: clamp(9px, 30cqi, 12px); padding-inline: clamp(1px, 7cqi - 1px, 4px); }
 .player-at-exit { visibility: hidden; }
 .dense-map .map-caption { font-size: min(var(--map-font-size), 10px); padding-inline: 2px; }
 .board-wrap.restoring { animation: remember-flash .48s ease-out; }
@@ -412,7 +413,16 @@ dialog h2 { font-size: 23px; }
 .map-intention { margin-left: auto; }
 .key-hints { flex-basis: 100%; justify-content: flex-end; }
 .inspector { align-items: stretch; gap: 8px; }
-.operation-forecast { border-left: 2px solid var(--mint); padding-left: 9px; font-size: 12px; overflow-wrap: anywhere; color: var(--mint); }
+.operation-forecast {
+  border-left: 3px solid currentColor; background: var(--panel);
+  padding: 6px 9px; border-radius: 0 6px 6px 0; margin-bottom: 6px;
+  color: var(--mint); overflow-wrap: anywhere; line-height: 1.45; font-variant-numeric: tabular-nums;
+}
+.operation-forecast[data-blocked="true"] { color: var(--gold); }
+.operation-forecast strong, .operation-forecast span { display: block; }
+.operation-forecast .forecast-effect { color: var(--text); margin-top: 2px; }
+.operation-forecast .forecast-clock { font-weight: 600; }
+.game-note .effect-summary { display: block; color: var(--text); font-variant-numeric: tabular-nums; }
 #device-rules { font-size: 12px; border-top: 1px solid var(--line); padding-top: 7px; }
 #device-rules summary { cursor: pointer; color: var(--muted); }
 .rule-branch { border-top: 1px dashed var(--line); margin-top: 8px; padding-top: 5px; }
@@ -422,6 +432,7 @@ dialog h2 { font-size: 23px; }
 .met { color: var(--mint); }
 .unmet { color: var(--gold); }
 .goal-conditions { list-style: none; margin: 10px 0 0; padding: 0; font-size: 12px; overflow-wrap: anywhere; }
+.goal-current { margin-inline-start: 1em; color: var(--muted); }
 .live-state { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 5px; margin-top: 9px; }
 .state-chip { min-width: 0; background: var(--field); border: 1px solid var(--line); border-radius: 6px; padding: 4px 7px; font-size: 11px; }
 .state-chip span { display: block; color: var(--muted); overflow-wrap: anywhere; }
@@ -654,7 +665,12 @@ dialog h2 { font-size: 23px; }
 :root[data-play-layout="narrow"] .catalogue-body {display:block;height:auto;}
 :root[data-play-layout="narrow"] .room-details-body {left:12px;right:12px;top:var(--room-info-top,calc(var(--header-bottom,90px) + var(--viewport-offset-top,0px) + 8px));width:auto;max-height:var(--room-info-height,calc(var(--viewport-height) - var(--header-bottom,90px) - var(--feedback-height) - 24px));}
 :root[data-play-layout="narrow"] .room-details-heading .quiet {min-height:44px;}
-:root[data-play-layout="narrow"] #inspector {position:fixed;z-index:30;left:12px;right:12px;bottom:calc(var(--feedback-height) + var(--viewport-bottom-gap,0px) + 8px);width:auto;height:min(52dvh,calc(var(--viewport-height) - var(--header-bottom,90px) - var(--feedback-height) - 24px));overflow:hidden;box-shadow:0 5px 36px #0006;border-color:var(--mint);padding:12px;}
+:root[data-play-layout="narrow"] #inspector {
+  --sheet-limit:min(52dvh,calc(var(--viewport-height) - var(--header-bottom,90px) - var(--feedback-height) - 24px));
+  position:fixed;z-index:30;left:12px;right:12px;bottom:calc(var(--feedback-height) + var(--viewport-bottom-gap,0px) + 8px);
+  width:auto;height:auto;max-height:var(--sheet-limit);overflow:hidden;box-shadow:0 5px 36px #0006;border-color:var(--mint);padding:12px;
+}
+:root[data-play-layout="narrow"] .inspection-heading {max-height:max(30px,calc(var(--sheet-limit) * .28));}
 :root[data-play-layout="narrow"] #inspector[data-open="false"] {display:none;}
 :root[data-play-layout="narrow"] #inspection-close {display:block;position:sticky;top:0;min-height:30px;padding:4px 7px;font-size:11px;white-space:nowrap;}
 :root[data-play-layout="narrow"] .inspection-heading h3 {font-size:15px;}

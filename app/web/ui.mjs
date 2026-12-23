@@ -13,7 +13,9 @@ import { advanceInWorker } from './generation-client.mjs';
 import { BACKUP_KEY, SAVE_KEY, loadSavedRun, persistSavedRun } from './saves.mjs';
 import { attachAudioControls } from './audio-ui.mjs';
 import {buildRunDiagnostic} from './diagnostics.mjs';
-import {renderAssistance} from './assistance-ui.mjs';
+import {renderAssistance,renderOperationNote,turnCost} from './assistance-ui.mjs';
+import {deviceRules} from '../game/assistance.mjs';
+import {deviceRoutes,planWalk} from '../game/navigation.mjs';
 import {hintInWorker} from './hints.mjs';
 import {normalizeDirector,directorLabel} from '../game/director.mjs';
 import {rememberCommand,undoCommand} from './undo.mjs';
@@ -55,7 +57,6 @@ const arrows = {
   arrowup: [0, -1], w: [0, -1], arrowdown: [0, 1], s: [0, 1],
   arrowleft: [-1, 0], a: [-1, 0], arrowright: [1, 0], d: [1, 0]
 };
-const walkSteps = [arrows.arrowup, arrows.arrowdown, arrows.arrowleft, arrows.arrowright];
 
 function freshRun() {
   return { formatVersion: 2, index: 0, seed: crypto.getRandomValues(new Uint32Array(1))[0], room: greenhouse,
@@ -81,6 +82,9 @@ let lastPlayerLocation;
 let mapMarkers = [];
 let missionAction;
 let inspectionAction;
+let routeOverlay;
+let previousInspection;
+let previousInspectionRoom;
 let errorMessage = '';
 let translationTask;
 let refreshGenerationProgress = () => {};
@@ -203,7 +207,7 @@ function meter(id, value) {
 }
 
 function draw() {
-  paintBoard(canvas, run.room, run.current,themeController.current());
+  paintBoard(canvas, run.room, run.current,themeController.current(),routeOverlay);
 }
 
 function placeMarker(node, room, x, y) {
@@ -246,7 +250,11 @@ function makeMarker(room, { id, at, label, kind },ordinal) {
   return {id,button,entry,status};
 }
 
-function renderMarkers(room, current, target, inspectionId) {
+function arrivalStatus(ready){
+  return ready?(language==='en'?'Ready on arrival':'抵达可操作'):(language==='en'?'Blocked on arrival':'抵达不可操作');
+}
+
+function renderMarkers(room, current, target, inspectionId, routes) {
   if (room !== markerRoom) {
     markerRoom = room;
     mapMarkers = [...room.objects, { id: EXIT_MARKER, at: room.exit.at, label: '出口', kind: 'exit' }]
@@ -262,7 +270,12 @@ function renderMarkers(room, current, target, inspectionId) {
     button.setAttribute('aria-pressed', String(id === inspectionId));
     entry.setAttribute('aria-pressed',String(id===inspectionId));entry.disabled=busy;
     const object=room.objects.find(o=>o.id===id),field=object?.stateField;
-    setText(status,field&&room.fields[field]?.max>1?current.values[field]+' / '+room.fields[field].max:inspectMarker(room,current,id).status??'可查看');
+    const route=routes.get(id);
+    if(!current.won&&object?.actions.length&&!route){
+      status.textContent=language==='en'?'Out of reach':'暂时无法靠近';
+    }else if(route?.actions.length&&room.timers.some(t=>current.values[t]>0)){
+      status.textContent=arrivalStatus(object.actions.some(a=>testConditions(a.when,route.arrival.values)));
+    }else setText(status,field&&room.fields[field]?.max>1?current.values[field]+' / '+room.fields[field].max:inspectMarker(room,current,id).status??'可查看');
   }
   placeMarker(playerMarker, room, current.x, current.y);
   const location=room.id+'/'+current.x+'/'+current.y;
@@ -292,20 +305,33 @@ function renderMission(mission) {
   actionButton(missionButton, missionAction);
 }
 
-function renderInspector(inspection) {
+function renderInspector(inspection,rules) {
   setText(element('inspection-name'), inspection.name);
   setText(element('inspection-description'), inspection.description);
   const status = element('inspection-status');
   status.hidden = !inspection.status;
   status.dataset.tone = inspection.tone ?? 'neutral';
   setText(status, inspection.status ?? '');
-  inspectionAction = inspection.action;
+  inspectionAction = rules.route===null ? null : inspection.action;
   actionButton(inspectionButton, inspectionAction);
+  if(rules.route?.actions.length){
+    const ready=rules.branches.length?rules.branches.some(b=>b.selected):rules.route.arrival.won;
+    status.dataset.tone=ready?'ready':'blocked';
+    if(rules.branches.length&&run.room.technique!=='greenhouse'){
+      status.textContent=arrivalStatus(ready);
+    }
+  }else if(rules.route===null){
+    status.dataset.tone='blocked';
+    status.textContent=language==='en'?'Out of reach':'暂时无法靠近';
+  }
+  if(inspectionAction?.type==='walk')inspectionButton.setAttribute('aria-describedby','operation-forecast');
+  else inspectionButton.removeAttribute('aria-describedby');
   if(inspectionAction){
     if(run.room.technique!=='greenhouse'){
-      if(inspectionAction.type==='walk')setText(inspectionButton,inspection.name==='出口'?'走到出口':'走到设备旁');
+      if(inspectionAction.type==='walk')setText(inspectionButton,inspectionAction.adjacent?'走到设备旁':'走到出口');
       else if(inspectionAction.type==='operate')setText(inspectionButton,'操作设备');
     }
+    if(inspectionAction.type==='walk')inspectionButton.textContent+=' · '+turnCost(rules.route.actions.length,language==='en');
     const visible=inspectionButton.textContent.trim(),detail=translated(inspectionAction.label);
     inspectionButton.setAttribute('aria-label',visible===detail?visible:visible+' · '+detail);
   }else inspectionButton.removeAttribute('aria-label');
@@ -495,6 +521,18 @@ function render() {
   const open = testConditions(room.exit.when, current.values);
   const mission = missionFor(room, current);
   const inspectionId = selected ?? mission.target ?? room.objects.find(o=>o.actions.some(a=>testConditions(a.when,current.values)))?.id;
+  const inspection=inspectMarker(room,current,inspectionId);
+  const routes=deviceRoutes(room,current);
+  const rules=deviceRules(room,current,inspectionId,language,routes);
+  if(mission.action?.type==='walk'&&!mission.action.adjacent){
+    const exitRoute=planWalk(room,current,room.exit.at);
+    if(inspectionId===EXIT_MARKER)rules.route=exitRoute;
+    if(!exitRoute?.arrival.won){
+      mission.action=null;
+      mission.description=exitRoute?'抵达时出口已锁定，请检查倒计时。':'现在没有可通行的路线。';
+      if(inspectionId===EXIT_MARKER)inspection.description=mission.description;
+    }
+  }
   const brief=run.verification?.brief;
   const challenge=brief?.challenge?.[language==='en'?'en':'zh'];
   element('mission-brief').hidden=!challenge||current.won;
@@ -546,7 +584,8 @@ function render() {
   indicator.textContent = indicators.map(translated).join(' · ');
   indicator.hidden = indicators.length === 0;
 
-  setText(element('game-note'), note || (storageWasBlocked ? '浏览器无法保存进度，保持此页开启即可继续。' : ''));
+  if(typeof note==='object')renderOperationNote(element('game-note'),room,note.before,current.values,translated(note.text),language);
+  else setText(element('game-note'), note || (storageWasBlocked ? '浏览器无法保存进度，保持此页开启即可继续。' : ''));
   setText(element('memory-title'), current.won ? '写给下一关' : '保留一句话');
   setText(element('open-memory'), current.won ? '写给下一关' : '保留一句话');
   setText(element('memory-sheet-title'), current.won ? '写给下一关' : '保留一句话');
@@ -575,14 +614,22 @@ function render() {
   element('branch-return-hint').hidden = rewind.hidden;
   renderMission(mission);
   renderResetResult();
-  renderInspector(inspectMarker(room, current, inspectionId));
-  renderAssistance({run,locale:language,selected:inspectionId,busy});
+  renderInspector(inspection,rules);
+  renderAssistance({run,locale:language,selected:inspectionId,busy,rules});
+  if(previousInspection!==inspectionId||previousInspectionRoom!==room){
+    document.querySelector('.inspector-body').scrollTop=0;
+    document.querySelector('.inspection-heading').scrollTop=0;
+    previousInspection=inspectionId;
+    previousInspectionRoom=room;
+  }
+  routeOverlay=walking.active()?{tiles:walkCommand.tiles.slice(walkCommand.cursor)}
+    :rules.route&&{tiles:rules.route.tiles,blocked:rules.branches.length?!rules.branches.some(b=>b.selected):!rules.route.arrival.won};
   if(room.technique==='generated'&&!open&&!current.won){
     setText(element('mission-title'),'完成这项挑战');
     if(brief?.goal?.[language==='en'?'en':'zh'])element('mission-description').textContent=brief.goal[language==='en'?'en':'zh'];
     else setText(element('mission-description'),'下方是出口真正需要的状态。查看设备的条件和后果，再决定操作顺序。');
   }
-  renderMarkers(room, current, mission.target, inspectionId);
+  renderMarkers(room, current, mission.target, inspectionId,routes);
   setText(element('generation-mode'), stateOfModel === 'model' ? 'AI 已配置' : '内置生成');
   const chooser=element('next-generation-mode');
   chooser.querySelector('[value=ai]').disabled=stateOfModel!=='model';chooser.disabled=busy;
@@ -659,7 +706,7 @@ function act(action) {
   const before = run.current;
   const result = advance(run.room, run.current, action);
   run.current = result.state;
-  note = result.note;
+  note = result.changed&&action.type==='interact'?{text:result.note,before:before.values}:result.note;
   if (result.changed){rememberCommand(run,before);persist();refreshHint();}
   audio.feedback(run.room, before, action, result);
   if(result.changed&&action.type==='interact')flashBoard(currentFeedback(result));
@@ -681,31 +728,6 @@ function operateNearby() {
   act({ type: 'interact', id: current.id });
 }
 
-function shortestWalk(target, adjacent) {
-  const { room, current } = run;
-  const finish = state => adjacent ? isBeside(state, target) : (state.x === target[0] && state.y === target[1]);
-  if (finish(current)) return [];
-  const queue = [{ state: current, actions: [] }];
-  const visited = new Set();
-  const positionKey = state => [state.x, state.y, ...room.timers.map(id => state.values[id])].join(',');
-  visited.add(positionKey(current));
-  for (let index = 0; index < queue.length && index < 1500; index++) {
-    const item = queue[index];
-    for (const [dx, dy] of walkSteps) {
-      const action = { type: 'move', dx, dy };
-      const next = advance(room, item.state, action);
-      if (!next.changed) continue;
-      const key = positionKey(next.state);
-      if (visited.has(key)) continue;
-      const actions = [...item.actions, action];
-      if (finish(next.state)) return actions;
-      visited.add(key);
-      if (!next.state.won) queue.push({ state: next.state, actions });
-    }
-  }
-  return null;
-}
-
 let walkCommand;
 const walking=createWalkController({
   delay:()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches?0:110,
@@ -714,7 +736,7 @@ const walking=createWalkController({
     const before=run.current,result=advance(run.room,before,action);
     if(!result.changed)return false;
     run.current=result.state;
-    if(walkCommand.first){rememberCommand(run,walkCommand.before);walkCommand.first=false;}
+    if(walkCommand.cursor++===0)rememberCommand(run,walkCommand.before);
     note=result.note||'';persist();audio.feedback(run.room,before,action,result);render();
     if(run.current.won){flashBoard('won');missionButton.focus();return false;}
     return true;
@@ -728,15 +750,15 @@ function flashBoard(kind){
 function walkTo(at, adjacent = false) {
   walking.cancel();
   if (awaitingInput() || run.current.won) return;
-  const path = shortestWalk(at, adjacent);
+  const path = planWalk(run.room,run.current,at,adjacent);
   if (!path) {
     note = '现在没有可通行的路线。';
     render();
     return;
   }
-  walkCommand={before:run.current,first:true};
-  if(!path.length){note=adjacent?'已到设备旁。':'';render();return;}
-  walking.play(path);
+  if(!path.actions.length){note=adjacent?'已到设备旁。':'';render();return;}
+  walkCommand={before:run.current,cursor:0,tiles:path.tiles};
+  walking.play(path.actions);
 }
 
 function routeClick(event) {

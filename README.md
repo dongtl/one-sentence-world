@@ -4,9 +4,9 @@ English · [简体中文](README.zh-CN.md)
 
 A browser puzzle game where one true sentence survives a reset. Carry a fact into the next room and let AI agents turn it into a new puzzle, with device drawings and a verified solution.
 
-![Compact room header, complete numbered catalogue and persistent feedback](docs/images/ui-v014-graphite-en.png)
+![A route to the far bank and the effect of operating the calibrator](docs/images/ui-v015-route-en.png)
 
-*Actual v0.14.0 offline-generated crossing room after opening the canal. The compact header gives more space to the map and numbered devices; Room info contains source and diagnostics.*
+*An offline crossing puzzle in v0.15.0. The dotted line leads to the next stop. Walking takes two turns. Operating the calibrator afterwards will cost one power.*
 
 **Explore → keep one true fact → reset → enter a puzzle shaped by that fact.**
 
@@ -38,7 +38,11 @@ At a completed room, open **Direct the AI designer** in the memory panel:
 4. Confirm the fact, generation method and challenge together. The panel shows the current task and elapsed time. **Cancel and stay here** preserves the current room and save.
 5. Inspect the new room's actual source. A model room uses AI-written rules and, when needed, new device drawings. Procedural recovery fulfils the mechanic but does not use the inspiration.
 
-**Experiment without losing your work.** Expand **Devices and clocks** above the map for the full state; active clocks also appear beside the mission resources. Select a device for its current effects, resource caps, unmet requirements, and first-matching operation; expand **Exact rules** for all branches. Moving still costs turns, so a forecast made before approaching is based on the current values. **Undo last command** reverses one command, including an entire click-to-walk path; up to40 commands survive reload. It cannot cross a fact reset, room transition, restart or checkpoint return. **A little hint** gradually reveals the current obstacle, a useful device, and one concrete step. It uses the actual current state and never moves the player.
+**Check the route before you move.** Select an interactive device to see a dotted path to the tile where you will stand. An exclamation mark in the diamond means you can get there, but the device will be blocked on arrival. The forecast counts each step. With five turns on the clock, a four-step walk leaves one turn to use the switch. Previewing costs nothing. Walking stops beside the device so you can decide whether to operate it.
+
+Expand **Exact rules** for the conditions, priority and resource caps of each branch on arrival. After you operate a device, **Feedback and hints** shows what actually changed. The inspector updates to preview the next operation. Expand **Devices and clocks** above the map to check the current state.
+
+**Undo last command** reverses one command, including an entire walk. Up to 40 commands survive a reload. A fact reset, room transition, restart or checkpoint return clears the undo history. **A little hint** gradually reveals the current obstacle, a useful device and one concrete step. It uses the actual current state and never moves the player.
 
 Clicking a floor tile now plays **one real engine move at a time**. Each tile consumes its actual turn and clock ticks and saves the completed prefix. Press **Esc**, **Stop walking**, a manual movement key, or open the memory form to stop. Undo reverses the whole completed walking command, including after a reload. Reduced-motion mode removes decorative flashes and schedules steps without a visual delay.
 

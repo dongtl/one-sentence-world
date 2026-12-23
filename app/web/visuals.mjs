@@ -187,7 +187,36 @@ function drawWater(ctx, open, countdown, bridge) {
   }
 }
 
-export function paintBoard(canvas, room, state, theme='forest') {
+function paintRoute(ctx,state,{tiles,blocked}) {
+  const color=blocked?colors.gold:colors.mint;
+  ctx.save();
+  ctx.lineCap='round';
+  ctx.lineJoin='round';
+  ctx.beginPath();
+  ctx.moveTo((state.x+.5)*cell,(state.y+.5)*cell);
+  for(const [x,y] of tiles)ctx.lineTo((x+.5)*cell,(y+.5)*cell);
+  ctx.strokeStyle=ink(ctx,color);
+  ctx.lineWidth=3;
+  ctx.setLineDash([3,9]);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  for(const [x,y] of tiles){
+    circle(ctx,(x+.5)*cell,(y+.5)*cell,6,colors.ink);
+    circle(ctx,(x+.5)*cell,(y+.5)*cell,4,color);
+  }
+  const [x,y]=tiles.at(-1);
+  ctx.translate((x+.5)*cell,(y+.5)*cell);
+  ctx.rotate(Math.PI/4);
+  box(ctx,-10,-10,20,20,3,colors.ink,color);
+  if(blocked){
+    ctx.rotate(-Math.PI/4);
+    stripe(ctx,-1.5,-7,3,9,color);
+    circle(ctx,0,6,1.8,color);
+  }else box(ctx,-4,-4,8,8,1,color);
+  ctx.restore();
+}
+
+export function paintBoard(canvas, room, state, theme='forest', route) {
   const width = room.grid[0].length * cell;
   const height = room.grid.length * cell;
   const pixelRatio = Math.min(window.devicePixelRatio || 1, 2.5);
@@ -244,6 +273,7 @@ export function paintBoard(canvas, room, state, theme='forest') {
     ctx.restore();
   }
 
+  if(route?.tiles.length)paintRoute(ctx,state,route);
   const px = state.x * cell + 30;
   const py = state.y * cell + 24;
   circle(ctx, px, py + 5, 16, '#11251c');

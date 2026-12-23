@@ -12,7 +12,25 @@ export async function ownedBrowser(){
   if(!executable)throw Error('Set BROWSER_PATH to an installed Chromium executable.');
   const profile=await mkdtemp(join(tmpdir(),'osw-ui-owned-'));
   let browser,socket;const errors=[];
-  async function close(){socket?.close();if(browser){browser.kill();await Promise.race([once(browser,'exit').catch(()=>{}),delay(3000)])}const path=resolve(profile);if(path.startsWith(resolve(tmpdir())+sep)&&path.includes('osw-ui-owned-'))await rm(path,{recursive:true,force:true,maxRetries:5,retryDelay:100}).catch(()=>{});}
+  async function close(){
+    // Edge can relaunch itself on Windows. The process handle then belongs to
+    // the launcher, while the private debugging socket still reaches our browser.
+    if(socket?.readyState===WebSocket.OPEN){
+      const closed=once(socket,'close',{signal:AbortSignal.timeout(4000)}).catch(()=>{});
+      socket.send(JSON.stringify({id:0,method:'Browser.close'}));
+      await closed;
+    }
+    socket?.close();
+    if(browser?.pid&&browser.exitCode===null&&browser.signalCode===null){
+      const exited=once(browser,'exit',{signal:AbortSignal.timeout(3000)}).catch(()=>{});
+      browser.kill();
+      await exited;
+    }
+    const path=resolve(profile);
+    if(path.startsWith(resolve(tmpdir())+sep)&&path.includes('osw-ui-owned-')){
+      await rm(path,{recursive:true,force:true,maxRetries:5,retryDelay:100});
+    }
+  }
   try{
     browser=spawn(executable,['--headless=new','--disable-gpu','--disable-background-networking','--no-first-run','--mute-audio','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{windowsHide:true,stdio:'ignore'});
     const endpoint=await poll(async()=>{try{const[port]=(await readFile(join(profile,'DevToolsActivePort'),'utf8')).split(/\r?\n/);return(await fetch('http://127.0.0.1:'+port+'/json/list').then(r=>r.json())).find(t=>t.type==='page')?.webSocketDebuggerUrl}catch{return null}},'Browser startup failed');

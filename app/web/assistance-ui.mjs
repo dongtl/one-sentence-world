@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (c) 2026 Dong.
-import {roomReadout,deviceRules,conditionView} from '../game/assistance.mjs';
+import {roomReadout,conditionView,fieldLabel} from '../game/assistance.mjs';
 import {directorLabel} from '../game/director.mjs';
 const element=id=>document.getElementById(id);
 function node(tag,text,className){const n=document.createElement(tag);if(text!=null)n.textContent=text;if(className)n.className=className;return n}
@@ -10,7 +10,53 @@ function effectText(effect,en){
   if(effect.set!==undefined)return effect.label+' → '+effect.set;
   return effect.label+' '+(effect.add>0?'+':'')+effect.add+(effect.add>0?(en?' (cap '+effect.max+')':'（上限 '+effect.max+'）'):'');
 }
-export function renderAssistance({run,locale,selected,busy}){
+export function renderOperationNote(container,room,before,after,message,locale){
+  const changes=Object.keys(before).filter(id=>before[id]!==after[id]).map(id=>
+    fieldLabel(room,id,locale)+' '+before[id]+' → '+after[id]);
+  const summary=changes.join('  ·  ');
+  if(container.firstChild?.textContent===message&&container.lastElementChild?.textContent===summary)return;
+  container.replaceChildren(message);
+  if(summary)container.append(node('span',summary,'effect-summary'));
+}
+
+export function turnCost(steps,en){
+  return steps+(en?(steps===1?' turn':' turns'):' 回合');
+}
+
+function renderForecast(forecast,rules,room,current,en){
+  const {route,branches}=rules;
+  const chosen=branches.find(b=>b.selected);
+  const walking=Boolean(route?.actions.length);
+  const blocked=branches.length?!chosen:!route?.arrival.won;
+  forecast.hidden=!branches.length&&route===undefined;
+  forecast.dataset.blocked=String(blocked);
+  forecast.replaceChildren();
+  if(forecast.hidden)return;
+  if(!route){
+    forecast.append(node('strong',en?'No walkable route yet.':'目前没有可通行的路线。'));
+    return;
+  }
+  if(walking){
+    const outcome=branches.length
+      ? (chosen?(en?'Ready on arrival':'抵达后可操作'):(en?'Blocked on arrival':'抵达时无法操作'))
+      : (route.arrival.won?(en?'Reach the exit':'可以离开房间'):(en?'Exit closes before arrival':'抵达时出口已锁定'));
+    forecast.append(node('strong',turnCost(route.actions.length,en)+' · '+outcome));
+    for(const timer of room.timers){
+      const from=current.values[timer],to=route.arrival.values[timer];
+      if(from===to)continue;
+      const label=room.timers.length===1?(en?'Clock':'倒计时'):fieldLabel(room,timer,en?'en':'zh-CN');
+      forecast.append(node('span',label+' '+from+' → '+to,'forecast-clock'));
+    }
+  }
+  if(!branches.length)return;
+  const missing=branches.map(b=>b.conditions.filter(c=>!c.met)).reduce((a,b)=>b.length<a.length?b:a);
+  const prefix=chosen?(walking?(en?'Then operate: ':'再操作：'):(en?'Operate now: ':'现在操作：'))
+    :(en?'Still needs: ':'还需要：');
+  const copy=chosen?chosen.effects.map(e=>effectText(e,en)):missing.map(c=>c.text+' ('+(c.currentText??c.current)+')');
+  forecast.append(node('span',prefix+(copy.join(en?', ':'，')||(en?'No value changes.':'数值不变。')),'forecast-effect'));
+}
+
+export function renderAssistance({run,locale,selected,busy,rules}){
   const {room,current}=run,en=locale==='en',readout=roomReadout(room,current,locale);
   const live=element('live-state');live.hidden=room.technique==='greenhouse';
   element('room-status').hidden=live.hidden;
@@ -20,22 +66,25 @@ export function renderAssistance({run,locale,selected,busy}){
     chip.append(node('span',r.label),node('strong',r.value+' / '+r.max+(r.timer?(en?' turns':' 回合'):'')));return chip;
   }));
   const goals=element('goal-conditions');goals.hidden=room.technique==='greenhouse';
-  goals.replaceChildren(...room.exit.when.map(c=>{const view=conditionView(room,current,c,locale);const item=node('li',(view.met?'✓ ':'○ ')+view.text+' · '+
-    (en?'now ':'当前 ')+view.current,view.met?'met':'unmet');return item}));
+  goals.replaceChildren(...room.exit.when.map(c=>{
+    const view=conditionView(room,current,c,locale);
+    if(view.met&&view.currentText)return node('li','✓ '+view.text,'met');
+    const item=node('li',(view.met?'✓ ':'○ ')+(en?'Goal · ':'目标 · ')+view.text,view.met?'met':'unmet');
+    item.append(node('span',(en?'Now · ':'当前 · ')+(view.currentText??view.current),'goal-current'));
+    return item;
+  }));
   const details=element('device-rules'),forecast=element('operation-forecast'),content=element('rule-branches');
-  const rules=deviceRules(room,current,selected,locale);details.hidden=!rules.branches.length;forecast.hidden=!rules.branches.length;
+  details.hidden=!rules.branches.length;
+  renderForecast(forecast,rules,room,current,en);
   if(rules.branches.length){
-    const chosen=rules.branches.find(b=>b.selected),blocked=rules.branches.reduce((a,b)=>
-      b.conditions.filter(c=>!c.met).length<a.conditions.filter(c=>!c.met).length?b:a);
-    forecast.textContent=chosen?(en?'If operated now: ':'现在操作：')+chosen.effects.map(e=>effectText(e,en)).join(en?'; ':'；'):
-      (en?'Still needs: ':'还需要：')+blocked.conditions.filter(c=>!c.met).map(c=>c.text+' ('+c.current+')').join(en?'; ':'；');
-    if(!rules.nearby)forecast.textContent=(en?'Approach first. Moving consumes turns; these effects use current values. ':'需先靠近。移动会消耗回合，下列效果按当前数值预览。')+forecast.textContent;
-    element('device-rules-title').textContent=en?'Exact rules · '+rules.branches.length+' operation(s)':'真实规则 · '+rules.branches.length+' 种操作';
+    const arrival=Boolean(rules.route?.actions.length);
+    const timing=arrival?(en?'on arrival ':'抵达时 '):(en?'now ':'当前 ');
+    element('device-rules-title').textContent=(en?'Exact rules':'真实规则')+(arrival?(en?' · on arrival':' · 抵达时'):'')+' · '+rules.branches.length+(en?' operation(s)':' 种操作');
     content.replaceChildren(...rules.branches.map(b=>{
       const block=node('section',null,'rule-branch');block.dataset.selected=String(b.selected);
       block.append(node('h4',(en?'Operation ':'操作 ')+(b.index+1)+' · '+(b.selected?(en?'executes first':'优先执行'):b.eligible?
-        (en?'matches; higher branch takes priority':'满足条件，上方操作优先'):(en?'requirements unmet':'条件未满足'))));
-      const list=node('ul');list.append(...b.conditions.map(c=>node('li',(c.met?'✓ ':'○ ')+c.text+' · '+(en?'now ':'当前 ')+c.current,c.met?'met':'unmet')));
+        (!rules.route?(en?'out of reach':'目前无法靠近'):(en?'another operation takes priority':'满足条件，上方操作优先')):(en?'requirements unmet':'条件未满足'))));
+      const list=node('ul');list.append(...b.conditions.map(c=>node('li',(c.met?'✓ ':'○ ')+c.text+' · '+timing+(c.currentText??c.current),c.met?'met':'unmet')));
       block.append(list,node('p',b.effects.map(e=>effectText(e,en)).join(en?'; ':'；')||
         (en?'No numeric change at the current values.':'当前数值不会改变。')));return block;
     }));

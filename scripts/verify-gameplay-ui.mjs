@@ -88,6 +88,86 @@ try{
       await route();await command('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape'});await command('Input.dispatchKeyEvent',{type:'keyUp',key:'Escape'});const stopped=(await saved()).current;await evaluate('new Promise(resolve=>setTimeout(resolve,250))');assert.deepEqual((await saved()).current,stopped);
     }finally{scene=level;remembered=fact;await load()}
   });
+  const timed=JSON.parse(await readFile(new URL('../test/fixtures/puzzle-timer-choice.json',import.meta.url),'utf8'));
+  const up={type:'move',dx:0,dy:-1},right={type:'move',dx:1,dy:0};
+  const clockStart=[up,right,right,right,right,right,up,{type:'interact',id:'o_gqnp_5_2'}];
+  const consoleMarker='#map-markers [data-object-id="o_gqnp_5_3"]';
+  const forecast=()=>evaluate('document.querySelector("#operation-forecast").innerText');
+  const rawSave=()=>evaluate('localStorage.getItem("one-sentence-world/run/1")');
+  const settled=()=>poll(()=>evaluate('document.querySelector("#stop-walk").hidden'),'Walk did not finish');
+  await check('the catalogue accounts for travel before selection and changes status when a route becomes viable',async()=>{
+    scene=timed;remembered=timed.fact;
+    const late=replay(scene.room,[...clockStart,up],remembered).state;
+    await load(late);
+    const status=()=>evaluate('document.querySelector(\'#device-catalog [data-object-id="o_gqnp_5_3"] .device-status\').innerText');
+    assert.match(await status(),/抵达.*(不可|无法)/);
+    await click(consoleMarker);assert.match(await status(),/抵达.*(不可|无法)/);
+    await select('#language','en');assert.match(await status(),/blocked on arrival/i);
+    await load(replay(scene.room,clockStart,remembered).state);
+    assert.match(await status(),/抵达.*可操作/);
+  });
+  await check('exit conditions distinguish the desired fact from the currently true sentence',async()=>{
+    scene=timed;remembered=timed.fact;
+    await load();
+    const goal=()=>evaluate('document.querySelector("#goal-conditions").innerText');
+    assert.match(await goal(),/出口仍锁着/);assert.match(await goal(),/出口已打开/);
+    await select('#language','en');
+    assert.match(await goal(),/the exit is still locked/i);assert.match(await goal(),/the exit is open/i);
+    const won=replay(scene.room,findPlayableSolution(scene.room,remembered).actions,remembered).state;
+    await load(won);
+    assert.doesNotMatch(await goal(),/出口仍锁着/);
+    assert.match(await goal(),/✓.*出口已打开/);
+  });
+  await check('travel time changes the forecast without changing the saved room or scrolling the page',async()=>{
+    scene=timed;remembered=timed.fact;
+    const late=replay(scene.room,[...clockStart,up],remembered).state;
+    for(const [width,height,locale] of [[1366,768,'zh-CN'],[1024,576,'en'],[320,568,'zh-CN'],[390,844,'en']]){
+      await load(late,width,height);await select('#language',locale);
+      const before=await rawSave(),y=await evaluate('scrollY');
+      await click(consoleMarker);
+      const copy=await forecast();
+      assert.match(copy,/5 (回合|turns)/);
+      assert.match(copy,/4 → 0/);
+      assert.match(copy,locale==='en'?/blocked|too late/i:/无法操作|赶不上/);
+      assert.equal(await evaluate('scrollY'),y);
+      assert.equal(await rawSave(),before);
+      assert(await evaluate(`(()=>{
+        const body=document.querySelector('.inspector-body').getBoundingClientRect();
+        const label=document.querySelector('#operation-forecast strong').getBoundingClientRect();
+        const action=document.querySelector('#inspection-action'),r=action.getBoundingClientRect();
+        return label.top>=body.top-1&&label.bottom<=body.bottom+1&&action.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));
+      })()`),'Cost or walk button out of view');
+      await capture(join(out,'clock-'+width+'.png'));
+      await click('#inspection-action');await settled();
+      const arrived=(await saved()).current;
+      assert.equal(arrived.turn,14);
+      assert.equal(arrived.values[scene.room.timers[0]],0);
+      assert.equal(await evaluate('document.querySelector("#inspection-action").hidden'),true);
+      assert.doesNotMatch(await forecast(),/5 (回合|turns)/);
+      await click('#undo-turn');assert.deepEqual((await saved()).current,late);
+      assert.match(await forecast(),/4 → 0/);
+    }
+  });
+  await check('right-on-time walk stops before operation and feedback reports the real change in either language',async()=>{
+    scene=timed;remembered=timed.fact;
+    await load(replay(scene.room,clockStart,remembered).state);await click(consoleMarker);
+    assert.match(await forecast(),/5 → 1/);
+    await capture(join(out,'clock-ready.png'));
+    await click('#inspection-action');await settled();
+    const before=await saved();assert.equal(before.current.turn,12);assert.equal(before.current.values.s_gqnp_5_4,0);
+    assert.match(await forecast(),/1 → 0/);
+    await click('#inspection-action');const after=await saved();
+    assert.equal(after.current.turn,13);assert.equal(after.current.values.s_gqnp_5_4,1);
+    const note=()=>evaluate('document.querySelector("#game-note").innerText');
+    assert.match(await note(),/0 → 1/);assert.match(await note(),/1 → 0/);
+    await select('#language','en');assert.match(await note(),/Run phase one/);assert.doesNotMatch(await note(),/[\u3400-\u9fff]/u);
+    await capture(join(out,'clock-operated-en.png'));
+    await click('#undo-turn');assert.doesNotMatch(await note(),/0 → 1/);
+    assert.deepEqual((await saved()).current,before.current);
+    await click('#map-markers [data-object-id="tank_gqnp_5"]');
+    assert.equal(await evaluate('document.querySelector("#operation-forecast").hidden'),true);
+  });
+  scene=level;remembered=fact;
   const artifact=process.argv.find(a=>a.startsWith('--replay-model='))?.slice('--replay-model='.length);
   if(artifact)await check('previously accepted real-model rules and drawings replay without new model calls',async()=>{
     const data=JSON.parse(await readFile(artifact,'utf8'));scene=data.level;remembered=data.request.remembered;assert.equal(scene.source,'model');await playScene();await load();await capture(join(out,'historical-model-zh.png'));await select('#language','en');await capture(join(out,'historical-model-en.png'));

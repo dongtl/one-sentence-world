@@ -12,6 +12,7 @@ const english = new Map(Object.entries({
   '资源状态':'Resources',
   '关卡信息':'Room info','收起信息':'Close info','向上查看设备':'Show earlier devices','向下查看设备':'Show later devices',
   '走到设备旁':'Approach device','操作设备':'Operate device',
+  '抵达时出口已锁定，请检查倒计时。':'The exit will close before you arrive. Check the clock.',
   '收起详情':'Close details','目标与关卡说明':'Objective and room briefing','设备说明与规则':'Device description and rules',
   '操作反馈与提示':'Feedback and hints','当前反馈':'Current feedback','操作结果和提示会显示在这里。':'Operation results and hints appear here.',
   '正在根据当前状态分析…':'Analyzing the current state…',

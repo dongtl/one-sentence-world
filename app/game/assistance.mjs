@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Dong.
 // Player-facing evidence comes from the same rules that execute the puzzle.
 import {advance,findPlayableSolution,isBeside,testConditions} from './engine.mjs';
+import {planWalk} from './navigation.mjs';
 import {translate} from './i18n.mjs';
 import {captureFact,factSentence} from './facts.mjs';
 
@@ -35,13 +36,14 @@ export function fieldLabel(room,id,locale='zh-CN'){
 export function conditionView(room,state,condition,locale='zh-CN'){
   const [field,op,value]=condition,label=fieldLabel(room,field,locale),current=state.values[field];
   const fact=room.memoryFacts?.find(f=>f.field===field),en=english(locale);
-  let meaning=label+' '+(op==='>='?'≥':op==='<='?'≤':'=')+' '+value;
+  let currentText,meaning=label+' '+(op==='>='?'≥':op==='<='?'≤':'=')+' '+value;
   if(op==='='&&fact?.type==='boolean'){
     const owner=room.objects.find(o=>o.id===fact.objectId),name=owner?text(room,owner.label,locale,'Device '+(room.objects.indexOf(owner)+1)):label;
     meaning=name+' · '+text(room,fact.statements[value],locale,label+' = '+value);
+    currentText=text(room,fact.statements[current],locale,label+' = '+current);
   }else if(op==='='&&room.fields[field].max===1&&!reversible(room,field)&&!room.timers.includes(field))
     meaning=value===1?label:(en?'Not yet: ':'尚未：')+label;
-  return {field,label,current,op,value,met:testConditions([condition],state.values),
+  return {field,label,current,currentText,op,value,met:testConditions([condition],state.values),
     text:meaning};
 }
 
@@ -51,14 +53,17 @@ export function roomReadout(room,state,locale='zh-CN'){
     goal:room.exit.when.some(c=>c[0]===field),retained:room.memoryFacts?.some(f=>f.field===field)??false}));
 }
 
-export function deviceRules(room,state,id,locale='zh-CN'){
-  const object=room.objects.find(o=>o.id===id);if(!object)return {branches:[],nearby:false};
-  const first=object.actions.findIndex(a=>testConditions(a.when,state.values));
-  return {nearby:isBeside(state,object.at),branches:object.actions.map((action,index)=>{
+export function deviceRules(room,current,id,locale='zh-CN',routes){
+  const object=room.objects.find(o=>o.id===id);
+  if(!object?.actions.length||current.won)return {branches:[],nearby:false};
+  const route=routes ? routes.get(id)??null : planWalk(room,current,object.at,true);
+  const state=route?.arrival??current;
+  const first=route?object.actions.findIndex(a=>testConditions(a.when,state.values)):-1;
+  return {route,nearby:isBeside(current,object.at),branches:object.actions.map((action,index)=>{
     const eligible=testConditions(action.when,state.values),selected=index===first;
     // Only the first matching branch is an executable forecast. Other branches
     // show their nominal effects, never pretend to have executed.
-    const result=selected?advance(room,{...state,x:object.at[0]-1,y:object.at[1],won:false},{type:'interact',id}):null;
+    const result=selected?advance(room,state,{type:'interact',id}):null;
     const changed=new Set([...Object.keys(action.set),...Object.keys(action.add),...(selected?room.timers:[])]);
     const effects=[...changed].map(field=>({field,label:fieldLabel(room,field,locale),before:state.values[field],
       ...(selected?{after:result.state.values[field],wasted:Math.max(0,(action.set[field]??state.values[field])+(action.add[field]??0)-room.fields[field].max)}:{}),
