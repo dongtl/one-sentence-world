@@ -16,6 +16,19 @@ import {compilePuzzle} from '../game/puzzle-program.mjs';
 import {puzzleHistoryEntry,reviewPuzzle} from '../game/puzzle-quality.mjs';
 import {projectVerification} from '../game/diagnostic-data.mjs';
 
+// Start at the actual tutorial exit. The checkpoint, reset and all three
+// possible memories come from the same play, with no preselected branch.
+export function seedlingRun(seed=29011){
+  const {actions}=findPlayableSolution(greenhouse);
+  const reset=actions.findIndex(a=>a.type==='restore');
+  const before=replay(greenhouse,actions.slice(0,reset)).state;
+  const fact=captureFact(greenhouse,before,'resource_'+actions[reset].fact.field);
+  return {formatVersion:2,index:0,seed,room:greenhouse,current:replay(greenhouse,actions).state,
+    startFact:null,entryPhrase:'',latestPhrase:factSentence(fact),recent:[],puzzleHistory:[],
+    undoHistory:[],verification:null,assetLibrary:{},greenhouseExit:null,
+    resetRecord:{roomId:greenhouse.id,fact,before:before.values}};
+}
+
 // Fix the recipe, not the solution. Use the real greenhouse fact, floor plan,
 // renderer and acceptance gates, without fabricating a previous play history.
 const placed=build=>context=>placePuzzle(build(context),context);

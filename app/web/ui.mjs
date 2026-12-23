@@ -9,7 +9,7 @@ import { LANGUAGE_KEY, languageFor, memorySentence, missingEnglish, translate } 
 import { greenhouse, ROOM_NAMES } from '../game/rooms.mjs';
 import { factLabel, validateCarriedFact, validateRoom } from '../game/schema.mjs';
 import { EXIT_MARKER, factImpactText, inspectMarker, missionFor, previewFactChange, readResetRecord, resetConsequence, resetWarning } from './presentation.mjs';
-import { paintBoard } from './visuals.mjs';
+import { paintBoard, paintDevice } from './visuals.mjs';
 import {cargoInstruments} from './cargo-guide.mjs';
 import {attachFerryComparison} from './ferry-comparison-ui.mjs';
 import {nextHarbor} from './ferry-tradeoff.mjs';
@@ -53,7 +53,10 @@ const memoryError = element('memory-error');
 const generationProgress = element('generation-progress');
 const languagePicker = element('language');
 let themeStorage;try{themeStorage=localStorage}catch{}
-const themeController=createThemeController({storage:themeStorage,document,onChange:()=>draw()});
+const themeController=createThemeController({storage:themeStorage,document,onChange:()=>{
+  draw();
+  if(atGreenhouseExit())renderMemoryChoices();
+}});
 element('theme').value=themeController.current();
 element('theme').addEventListener('change',()=>themeController.set(element('theme').value));
 let facts = [];
@@ -66,7 +69,7 @@ const arrows = {
 };
 
 const example = new URLSearchParams(location.search).get('demo');
-const demo = ['depot','balance','echo','loom','tide','garden','pollen','winter','ferry','harbor','rain','aurora'].includes(example)
+const demo = ['seedling','depot','balance','echo','loom','tide','garden','pollen','winter','ferry','harbor','rain','aurora'].includes(example)
   ? await (await import('./offline-demo.mjs'))[example+'Run']() : null;
 if (demo) {
   const back = document.createElement('a');
@@ -716,6 +719,13 @@ function render() {
   chooser.querySelector('[value=ai]').disabled=stateOfModel!=='model';chooser.disabled=busy;
   if(stateOfModel!=='model')chooser.value='offline';
   const withModel=chooser.value==='ai';
+  if(atGreenhouseExit()){
+    const en=language==='en';
+    element('memory-sheet-title').textContent=en?'Which fact goes to the next room?':'下一关留哪一句？';
+    element('memory-description').textContent=withModel
+      ?(en?'Choose a card to preview. Confirming may incur model charges.':'点卡片预览，确认后按模型用量计费。')
+      :(en?'Offline generation. Pick a fact to preview. You can come back and try another.':'离线生成。点一句预览，下一关还能回来换一句。');
+  }
   setText(element('next-generation-note'),withModel?'AI 将设计规则和素材，需要等待，并使用你配置的模型账户计费。未通过验关时会明确切换为内置生成。':'按内置规则生成关卡，无需调用模型。');
   for(const node of [element('director-inspiration'),element('director-note'),document.querySelector('label[for="director-inspiration"]')])
     node.hidden=!withModel;
@@ -749,12 +759,12 @@ function challengePreview(fact,mode='auto') {
       {label:interactions+(interactions===1?' operation':' operations'),description:'One finish · '+water+' water · '+power+' charge'}:
       {label:interactions+' 次操作',description:'一种结局 · 水 '+water+' · 电 '+power};
   }
-  const flower=mode==='auto'&&bloomRoute(fact,run.puzzleHistory,run.seed);
+  const flower=mode==='auto'&&bloomRoute(fact,run.puzzleHistory,run.seed,run.index+1);
   if(flower){
     const timed=flower==='timed',en=language==='en';
     return {flower:true,label:en?(timed?'Pollination':'Overwintering'):(timed?'限时授粉':'霜夜留种'),
-      description:timed?(en?'Gather pollen from this flower and deliver it before it fades.':'从这株花采粉，在花粉过期前完成授粉。'):
-        (en?'Harvest seeds from this flower. Keep one fact through winter.':'让这株花结出种子，靠一句话越冬。')};
+      description:timed?(en?'Gather pollen from this flower and deliver it before it fades.':'从这株花采粉，趁新鲜完成授粉。'):
+        (en?'Harvest seeds from this flower. Keep one fact through winter.':'收下种子，靠一句话越冬。')};
   }
   const route=mode==='auto'?resourceRoute(fact,run.puzzleHistory):mode;
   if (!route) return null;
@@ -770,7 +780,7 @@ function challengePreview(fact,mode='auto') {
     reset:['必须在关内保留一句再重置。','Keep one fact through a required reset.'],
     spatial:['打通水道，到对岸完成任务。','Open a crossing and work on the far bank.'],
     routing:['来回换向，让不同线路协作。','Switch between routes to make them work together.'],
-    timed:['算好路程，在倒计时结束前完成操作。','Plan your walk and act before the timer runs out.'],
+    timed:['算好路程，在倒计时内完成操作。','Plan your walk and act before the timer runs out.'],
     exchange:mode==='auto'?
       ['水多还是电多？用不同的兑换方式决定通关余量。','More water or charge? Trade to choose which reserve to keep at the exit.']:
       ['用一种资源换另一种，留够出口所需。','Trade one resource for the other and budget for the exit.']
@@ -802,7 +812,30 @@ function factSource(fact){
   return deviceReference(run.room,fact.definition.objectId,language)||translated(fact.subject?.label??fact.definition.label);
 }
 
+function atGreenhouseExit(){
+  return run.index===0&&run.room.technique==='greenhouse'&&run.current.won;
+}
+
+function choiceArt(fact){
+  const id=fact.definition.objectId??(fact.definition.field==='water'?'tank':'battery');
+  const obj=run.room.objects.find(o=>o.id===id);
+  if(!obj)return null;
+  const art=document.createElement('canvas');
+  art.width=art.height=120;
+  art.setAttribute('aria-hidden','true');
+  const ctx=art.getContext('2d');
+  ctx.scale(2,2);
+  paintDevice(ctx,run.room,obj,run.current.values,themeController.current());
+  return art;
+}
+
 function renderMemoryChoices() {
+  const opening=atGreenhouseExit(),list=element('memory-choices');
+  memorySheet.classList.toggle('opening',opening);
+  // Match reading and tab order. In regular rooms keep the original form.
+  if(opening&&list.parentElement!==memoryPanel)element('director-panel').before(list);
+  if(!opening&&list.parentElement!==element('memory-form'))element('memory-form').prepend(list);
+  const focused=list.contains(document.activeElement)?document.activeElement:null;
   const candidates = listMemoryFacts(run.room, run.current);
   const choices=currentResetChoices();
   const old = new Map(facts.map(button => [button.dataset.fact,button]));
@@ -824,7 +857,7 @@ function renderMemoryChoices() {
     title.textContent = factSentence(fact,language,run.room);
     const detail = document.createElement('span');
     const branch=challengePreview(fact,element('director-mode').value);
-    if (branch && (fact.definition.type==='resource'||branch.flower)) {
+    if (branch && (fact.definition.type==='resource'||branch.flower||opening)) {
       const label=document.createElement('span');
       label.className='challenge-name';
       if(choices){
@@ -841,12 +874,17 @@ function renderMemoryChoices() {
         :(language==='en'?'Source · ':'来源 · ')+factSource(fact);
       button.replaceChildren(title,detail);
     }
+    if(opening){
+      const art=choiceArt(fact);
+      if(art)button.prepend(art);
+    }
     button.dataset.type = fact.definition.type;
     return button;
   });
-  element('memory-choices').replaceChildren(...facts);
-  element('memory-choices').classList.toggle('branch-choices', true);
-  element('memory-choices').classList.toggle('reset-choices',Boolean(choices));
+  list.replaceChildren(...facts);
+  list.classList.add('branch-choices');
+  list.classList.toggle('reset-choices',Boolean(choices));
+  if(focused?.isConnected)focused.focus({preventScroll:true});
 }
 
 function factChangeRows(state, fact) {
@@ -949,6 +987,7 @@ function focusMemory() {
   audioMenu.open=false;
   memoryPanel.open = true;
   if(!memorySheet.open)memorySheet.showModal();
+  if(atGreenhouseExit()&&!phraseField.value)memorySheet.scrollTop=0;
   if (run.current.won && !phraseField.value) facts[0].focus();
   else phraseField.focus();
 }
@@ -1022,7 +1061,7 @@ function revealPreview(record) {
   const { phrase, fact } = record;
   const won = run.current.won;
   const branch = challengePreview(fact,record.director?.mode);
-  preview = record;
+  preview = {...record,fromSheet:memorySheet.open};
   setText(element('preview-title'), won ? '预览下一关的记忆' : '预览保留后的世界');
   element('preview-phrase').textContent = '「' + phrase + '」';
   const compare = !won && run.room.technique === 'greenhouse';
@@ -1056,6 +1095,7 @@ function revealPreview(record) {
   element('director-preview').hidden=!won;
   if(won)element('director-preview').textContent=(language==='en'?'Next challenge: ':'下一关挑战：')+
     (branch?.label??directorLabel('auto',language))+' · '+translated(record.generationMode==='offline'?'快速内置生成':'AI 设计')+
+    (record.generationMode==='ai'?(language==='en'?' · Model charges may apply':' · 确认后使用模型账户计费'):'')+
     (record.director?.inspiration&&record.generationMode!=='offline'?(language==='en'?' · Creative inspiration attached.':' · 已附上你的灵感。'):'');
   element('preview-carry').hidden = !won;
   element('preview-reset').hidden = won;
@@ -1172,6 +1212,9 @@ previewDialog.addEventListener('close', async () => {
   preview = null;
   if (!saved) return;
   if (previewDialog.returnValue === 'edit') {
+    // The sheet can be dismissed before this queued close event. A direct
+    // tutorial preview, in contrast, still needs to open it for editing.
+    if(saved.fromSheet&&!memorySheet.open)return;
     phraseField.value = saved.phrase;
     focusMemory();
     return;
@@ -1300,6 +1343,7 @@ restartDialog.addEventListener('close', () => {
   clearError();
   persist();
   render();
+  if(example==='seedling')focusMemory();
 });
 
 element('greenhouse-replay').addEventListener('click', () => {
@@ -1404,6 +1448,7 @@ element('export-diagnostics').addEventListener('click',()=>{
 });
 staticLanguage();
 render();
+if(example==='seedling'&&atGreenhouseExit())focusMemory();
 if (!demo) fetch('/api/health').then(response => response.json()).then(data => {
   stateOfModel = data.mode;
   if(!generationChoiceTouched)element('next-generation-mode').value=data.mode==='model'?'ai':'offline';

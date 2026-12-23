@@ -516,6 +516,32 @@ dialog h2 { font-size: 23px; }
 #memory-sheet .memory-panel>summary {display:none;}
 #memory-sheet .branch-choices {grid-template-columns:repeat(2,minmax(0,1fr));}
 #memory-sheet .director-panel {margin-bottom:12px;}
+/* The three tutorial outcomes use the board's own art and live values. */
+#memory-sheet.opening {width:min(760px,calc(100vw - 24px));}
+#memory-sheet.opening .branch-choices {grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-block:14px;}
+.opening .branch-choices button {
+  --accent:var(--mint);
+  grid-template-columns:minmax(0,1fr);justify-items:start;
+  padding:14px;gap:5px;border-radius:10px;
+  background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 9%,transparent),transparent 80%),var(--surface);
+}
+.opening .branch-choices [data-fact="resource_water"] {--accent:var(--water);}
+.opening .branch-choices [data-fact="resource_power"] {--accent:var(--gold);}
+.opening .branch-choices button:is(:hover,:focus-visible) {border-color:var(--accent);}
+.opening .branch-choices canvas {width:50px;height:50px;display:block;margin-left:-4px;}
+.opening .branch-choices button strong {color:var(--text);font-size:15px;}
+.opening .branch-choices .challenge-name {color:var(--accent);}
+.opening .branch-choices span:last-child {font-size:13px;text-wrap:balance;}
+@media (max-width:680px) {
+  #memory-sheet.opening {padding:14px;}
+  #memory-sheet.opening .sheet-heading {gap:6px;margin-bottom:8px;}
+  #memory-sheet.opening h2 {font-size:18px;}
+  #memory-sheet.opening .branch-choices {grid-template-columns:1fr;gap:7px;margin-block:9px;}
+  .opening .branch-choices button {grid-template-columns:40px minmax(0,1fr);gap:2px 8px;padding:9px;}
+  .opening .branch-choices canvas {grid-area:1/1/4/2;align-self:center;width:42px;height:42px;margin:0;}
+  .opening .branch-choices button strong {font-size:14px;}
+  .opening .branch-choices .challenge-name,.opening .branch-choices span:last-child {font-size:12px;}
+}
 .audio-menu {position:relative;}
 .audio-menu>summary {list-style:none;border:1px solid var(--line);background:var(--surface);border-radius:7px;padding:7px 11px;font-size:12px;min-height:36px;cursor:pointer;}
 .audio-menu>summary::-webkit-details-marker {display:none;}

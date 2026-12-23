@@ -3,12 +3,9 @@
 // Runs only its own headless browser, temporary profile and ephemeral local server.
 import assert from 'node:assert/strict';
 import {once} from 'node:events';
-import {existsSync} from 'node:fs';
-import {mkdir,mkdtemp,readFile,writeFile,rm} from 'node:fs/promises';
-import {spawn} from 'node:child_process';
-import {tmpdir} from 'node:os';
+import {mkdir,readFile,writeFile} from 'node:fs/promises';
 import {join,resolve} from 'node:path';
-import {setTimeout as delay} from 'node:timers/promises';
+import {ownedBrowser,poll} from './helpers/owned-browser.mjs';
 import {createGameServer} from '../server.mjs';
 import {findSolution,findPlayableSolution,makeState} from '../app/game/engine.mjs';
 import {captureFact} from '../app/game/facts.mjs';
@@ -19,36 +16,16 @@ import {missingEnglish} from '../app/game/i18n.mjs';
 import {inspectPuzzleLevel} from './verify-puzzles.mjs';
 import {puzzleHistoryEntry} from '../app/game/puzzle-quality.mjs';
 
-const candidates=[process.env.BROWSER_PATH,'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
-  'C:/Program Files/Google/Chrome/Application/chrome.exe','/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-  '/usr/bin/chromium','/usr/bin/google-chrome'].filter(Boolean);
-const executable=candidates.find(path=>existsSync(path));
-if(!executable)throw new Error('Set BROWSER_PATH to an installed Chromium browser executable.');
 const output=resolve('work/browser-checks'); await mkdir(output,{recursive:true});
-const profile=await mkdtemp(join(tmpdir(),'osw-v080-owned-'));
 const server=createGameServer({provider:{async translate(room){return {en:{...room.translations?.en,
   ...Object.fromEntries(missingEnglish(room).map(text=>[text,'Migration fixture']))}}}}})
   .listen(0,'127.0.0.1'); await once(server,'listening');
 const base='http://127.0.0.1:'+server.address().port;
-let browser,socket;
-async function poll(check,message){for(let i=0;i<140;i++){const result=await check();if(result)return result;await delay(100)}throw new Error(message)}
+let page;
 try {
-  browser=spawn(executable,['--headless=new','--disable-gpu','--disable-background-networking','--no-first-run',
-    '--remote-debugging-port=0','--user-data-dir='+profile,'--window-size=1440,1000','about:blank'],{windowsHide:true,stdio:'ignore'});
-  const endpoint=await poll(async()=>{try{const [port]=(await readFile(join(profile,'DevToolsActivePort'),'utf8')).split(/\r?\n/);
-    return (await fetch('http://127.0.0.1:'+port+'/json/list').then(r=>r.json())).find(t=>t.type==='page')?.webSocketDebuggerUrl}catch{return null}},'Owned browser did not start');
-  socket=new WebSocket(endpoint); await once(socket,'open');
-  const pending=new Map(),errors=[];let seq=0;
-  socket.addEventListener('message',event=>{const msg=JSON.parse(event.data);
-    if(msg.method==='Runtime.exceptionThrown')errors.push(msg.params.exceptionDetails);
-    const waiting=pending.get(msg.id);if(!waiting)return;pending.delete(msg.id);clearTimeout(waiting.timeout);
-    if(msg.error)waiting.reject(new Error(msg.error.message));else waiting.resolve(msg.result)});
-  const command=(method,params={})=>new Promise((resolve,reject)=>{const id=++seq;
-    const timeout=setTimeout(()=>{pending.delete(id);reject(new Error('Timed out: '+method))},10000);
-    pending.set(id,{resolve,reject,timeout});socket.send(JSON.stringify({id,method,params}))});
-  const evaluate=async expression=>{const r=await command('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});
-    if(r.exceptionDetails)throw new Error(r.exceptionDetails.exception?.description??r.exceptionDetails.text);return r.result.value};
-  const click=selector=>evaluate('document.querySelector('+JSON.stringify(selector)+').click()');
+  page=await ownedBrowser();
+  const {command,evaluate,click,errors}=page;
+  await command('Emulation.setDeviceMetricsOverride',{width:1440,height:1000,deviceScaleFactor:1,mobile:false});
   const key=async name=>{await command('Input.dispatchKeyEvent',{type:'keyDown',key:name});await command('Input.dispatchKeyEvent',{type:'keyUp',key:name})};
   const saved=()=>evaluate('JSON.parse(localStorage.getItem("one-sentence-world/run/1"))');
   const ready=()=>poll(()=>evaluate('document.querySelector("#room-title")?.textContent&&document.querySelectorAll("#memory-choices [data-fact]").length>=2'),'Game did not become interactive');
@@ -67,7 +44,7 @@ try {
     else {await choose(action.fact.definition?.id??'resource_'+action.fact.field);
       await poll(()=>evaluate('document.querySelector("#memory-dialog").open'),'Reset preview absent');await confirm()}
   }};
-  await command('Runtime.enable');await command('Page.enable');await command('Page.navigate',{url:base});await ready();
+  await command('Page.navigate',{url:base});await ready();
   assert.equal(await evaluate('document.querySelectorAll("#memory-choices [data-fact]").length'),2);
   await play(greenhouse,null);
   assert.equal((await saved()).current.won,true,JSON.stringify({save:await saved(),errors,mission:await evaluate('document.querySelector("#mission-title").textContent'),note:await evaluate('document.querySelector("#game-note").textContent')}));
@@ -82,6 +59,10 @@ try {
     await choose(id);await confirm();
     const stage=await saved();assert.equal(stage.index,1);assert.equal(stage.startFact.definition.id,id);
     assert.equal(stage.verification.qualityVersion,1,'The shipped browser must adopt the new quality protocol');
+    if(id==='greenhouse_bloom'){
+      assert(['timed','reset'].includes(stage.verification.quality.bloomRoute));
+      assert(stage.room.objects.some(o=>o.id===stage.startFact.definition.objectId&&o.actions.length));
+    }
     assert(stage.verification.quality.minInteractions>=3);assert.equal(stage.puzzleHistory.length,1);
     assert.deepEqual(stage.greenhouseExit.state,JSON.parse(wonRaw).current);
   }
@@ -181,9 +162,8 @@ try {
   console.log('PASS | owned headless browser: tutorial, three choices, new quality protocol/history, diagnostic download, cancel, checkpoint return, binary carry, disconnect fallback, refresh, wait key/button, direct IDs with ambiguous English, no migration write on load, zh/en at 1440/390/320');
   console.log('Screenshots: '+output);
 } finally {
-  socket?.close();if(browser){browser.kill();await Promise.race([once(browser,'exit').catch(()=>{}),delay(3000)])}
-  await new Promise(resolve=>server.close(resolve));
-  const checked=resolve(profile);if(checked.startsWith(resolve(tmpdir())+ (process.platform==='win32'?'\\':'/'))&&checked.includes('osw-v080-owned-')){
-    await rm(checked,{recursive:true,force:true,maxRetries:5,retryDelay:100}).catch(()=>{});
+  try{await page?.close()}finally{
+    server.closeAllConnections();
+    await new Promise(resolve=>server.close(resolve));
   }
 }

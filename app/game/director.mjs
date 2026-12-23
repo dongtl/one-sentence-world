@@ -47,13 +47,22 @@ export function resourceRoute(remembered,history){
   }
   return pair[index];
 }
+// The tutorial predates generated gardens. Its fixed identity uses
+// "blooming", never infer a plant just from a field, label or truth value.
+function greenhouseFlower(fact){
+  const d=fact.definition;
+  return fact.sourceRoomId==='greenhouse'&&d.id==='greenhouse_bloom'&&d.subjectId==='last_seedling'&&
+    d.objectId==='flower'&&d.property==='blooming'&&d.field==='bloom'&&fact.subject.kind==='plant';
+}
+
 // A seed chooses the first use of a flower. Only a verified use consumes
 // that choice. Neither last round's reserves nor free text enter the draw.
-export function bloomRoute(remembered,history,seed){
+export function bloomRoute(remembered,history,seed,nextIndex){
   const {definition,value,subject}=remembered??{};
-  if(definition?.type!=='boolean'||definition.property!=='bloom'||value!==1||!subject)return;
+  if(definition?.type!=='boolean'||value!==1||!subject)return;
   const rows=readPuzzleHistory(history);
-  if(!rows.at(-1)?.tradeChoice)return;
+  const opening=nextIndex===1&&!rows.length&&greenhouseFlower(remembered);
+  if(!opening&&!(definition.property==='bloom'&&rows.at(-1)?.tradeChoice))return;
   const order=seed%2?['reset','timed']:['timed','reset'];
   const profiles={timed:'resource+routing+timed',reset:'ordering+reset+resource+routing'};
   return order.find(route=>!rows.some(h=>h.bloomRoute===route)&&!crowdedProfile(rows,profiles[route]));
@@ -61,7 +70,8 @@ export function bloomRoute(remembered,history,seed){
 export function directorTarget(context){
   const target=puzzleTarget(context),{mode}=normalizeDirector(context.director);
   if(mode==='auto'){
-    const flower=bloomRoute(context.remembered,context.history,context.seed);
+    // Older clients without a director never offered the tutorial branch.
+    const flower=bloomRoute(context.remembered,context.history,context.seed,context.director?context.index:undefined);
     if(flower)return {...target,factRoute:flower,usesBloom:true,tags:[flower,'resource'],
       ...(flower==='timed'?{requiresTimeWindow:true}:{})};
     const factRoute=resourceRoute(context.remembered,context.history);

@@ -6,6 +6,27 @@ A browser puzzle game where one true sentence survives a reset. Carry a fact int
 
 **Explore → keep one true fact → reset → enter a puzzle shaped by that fact.**
 
+[Start on a computer](#start-on-a-computer) · [Play on a phone](#play-on-a-phone) · [First puzzle](#controls-and-the-first-puzzle)
+
+## Which fact survives?
+
+Run `npm start` and open [the greenhouse exit](http://127.0.0.1:4173/?demo=seedling). You just coaxed the last seedling into bloom. Your tank and battery are both full. The world can remember only one of those three facts.
+
+![Three facts at the greenhouse exit lead to a river crossing, a race against the clock or a winter seed vault.](docs/images/ui-v032-seedling-en.png)
+
+Try **“This seedling is blooming.”** Harvest seeds at station 3 and store them in the vault at station 4. Your tank is empty. Spring soaking needs a full tank. Which sentence will you keep through winter?
+
+Use **Choose another memory** to try a water crossing or a timed charge challenge from the same exit. The demo runs offline with a separate save. In the campaign, automatic selection can also send the seedling on a pollen run. The card tells you which story to expect. Picking a challenge manually takes priority.
+
+<details>
+<summary>How we tested the opening</summary>
+
+In 5 of 16 offline openings on the previous version, keeping the flower and keeping the charge led to identical sequences of device operations. Now every flower route requires using the seedling. Six openings led to pollination and ten to winter. A second sample of 12 split evenly. All 84 rooms across the three choices were solvable. Disabling the plant's actions made all 28 flower rooms unsolvable.
+
+Run `npm run measure:seedling` and `npm run measure:seedling -- --holdout` to replay both samples on this version. Run `npm run verify:seedling` for three themes, both languages, pollen expiry, winter saves and returning to the greenhouse. Model tests use simulated responses.
+
+</details>
+
 ## One river, two different calls
 
 Run `npm start` and open [the two-harbor demo](http://127.0.0.1:4173/?demo=harbor). Select a ferry to inspect it. Walk up and operate it to commit. **Water #3 heads to the near harbor. Charge #4 heads to the far harbor.** After the first job, decide whether you would go back for a full load, then use **Compare** to check your guess.
@@ -363,7 +384,7 @@ Try the first greenhouse puzzle in this order:
 1. Follow the objective to find the pump and fill the tank. Pumping drains the battery.
 2. Write “The water tank is full”. Preview that only the water level is kept and that the reset restores the battery's starting charge.
 3. Use the restored charge and retained water to complete the lighting and growing objective, then walk to the exit.
-4. Choose a true fact at the exit: the tank level, battery charge, or flowering seedling. Each becomes input to the puzzle director, which designs a new resource, routing, order, conversion or timing challenge. “Choose another memory” returns from the second room to the same greenhouse ending.
+4. Preview a fact at the exit. On automatic selection, water leads to a crossing, charge starts a timed challenge and the blooming plant leads to pollination or winter. “Choose another memory” returns from the second room to the same greenhouse ending.
 
 Timed devices count game turns. Clicking a distant tile can move several tiles in one action, consuming a turn for each step. Chinese and English facts work locally, including “The battery has 2 units of charge”. The sentence must match the current state.
 

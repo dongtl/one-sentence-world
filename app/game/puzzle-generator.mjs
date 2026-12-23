@@ -13,7 +13,7 @@ export async function generatePuzzleRoom(request,{provider,onProgress,signal,onD
   if(!Number.isInteger(designAttempts)||designAttempts<1||designAttempts>4)throw Error('设计尝试次数必须为一至四次');
   const {index,seed,remembered,library={},recent=[]}=request;
   const director=normalizeDirector(request.director);
-  const history=readPuzzleHistory(request.history),target=directorTarget({index,seed,remembered,history,director});
+  const history=readPuzzleHistory(request.history),target=directorTarget({index,seed,remembered,history,director:request.director});
   const context={index,seed,remembered,library,history,target,director};
   const designContract=target.tags.includes('reset')&&!target.preferResetFork&&!target.usesBloom?{...engineRepairEvidence({program:null,plan:null,fact:remembered,target,
     error:{message:'Build the required reset around an explicit recovery budget.',quality:{tags:[]}}}),kind:'design-contract'}:null;
@@ -63,7 +63,7 @@ export async function generatePuzzleRoom(request,{provider,onProgress,signal,onD
     attempts.push({source,accepted:true,reason:source==='model'?'模型规则与玩法验收通过':'内置程序与玩法验收通过'});
     delivered={...level,source,protocolVersion:2,qualityVersion:1,attempts,collaboration,diagnosticId:diagnosticId??null,
       ...(request.director?{director:readDirectorContract(director)}:{}),
-      provenance:{source,model:source==='model'?String(provider?.modelName??'custom-provider'):null,promptVersion:'puzzle-director-v17'}};
+      provenance:{source,model:source==='model'?String(provider?.modelName??'custom-provider'):null,promptVersion:'puzzle-director-v18'}};
     return delivered;
   }
   try{
