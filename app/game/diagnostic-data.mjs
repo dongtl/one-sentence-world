@@ -37,7 +37,9 @@ const brief=shape({title:pair,goal:pair,challenge:pair});
 const difference=shape({step:integer,action:text(240),kept:text(640),removed:text(640)});
 const choice=shape({values,area:text(32),options:array(shape({objectId:text(64),operation:integer,from:position,before:values,
   travel:array(shape({type:text(12),dx:integer,dy:integer}),64),canWin:boolean,remainingInteractions:nullable(integer),after:values,resetField:text(64)}),6)});
+const reserves=shape({water:integer,power:integer});
 const quality=shape({version:integer,exhaustive:boolean,states:integer,interactions:integer,decisions:integer,
+  tradeFinishes:shape({water:reserves,power:reserves}),
   choiceWitness:nullable(choice),choiceSamples:array(choice,8),tags:array(text(16),8),mechanics:text(16),strategy:text(16),pattern:readInteractionPattern,
   tier:integer,minInteractions:integer,timers:integer,reversibleRoutes:integer,raceWindows:integer,dependencyDepth:integer,productionChain:boolean,
   resets:integer,resetRequired:boolean,resetAnalysis:text(12),family:text(16)});

@@ -7,6 +7,7 @@ import {synthesizeRoutingPuzzle} from './puzzle-routing.mjs';
 import {semanticRecipe} from './semantic-art.mjs';
 import {synthesizeResetPuzzle} from './puzzle-reset.mjs';
 import {tideLockPuzzle} from './puzzle-tide.mjs';
+import {gardenPuzzle} from './puzzle-garden.mjs';
 import {synthesizeCrossingPuzzle} from './puzzle-crossing.mjs';
 import {floorPlan} from './puzzle-layout.mjs';
 import {pressPuzzle} from './puzzle-press.mjs';
@@ -33,6 +34,7 @@ function alternateFamily(context){
 // to return to a switch. Charge leaves us free to vary the reset itself.
 export function synthesizeAlternative(context,visits,variant){
   const {target,history=[],remembered}=context;
+  if(target.factRoute==='exchange')return placePuzzle(gardenPuzzle(context),context);
   // The beacon offers a real deadline without a second large timed search.
   // Sending adds one charge, so its last-beat full battery needs at least two.
   if(variant===1&&target.factRoute==='timed'&&visits.reset&&remembered.value>=2&&
@@ -85,6 +87,7 @@ function placeLoom(context,beats){
   return loom;
 }
 export function synthesizePuzzle(context){
+  if(context.target?.factRoute==='exchange')return placePuzzle(gardenPuzzle(context),context);
   if(context.target?.preferResetFork&&!context.attempt)return placePuzzle(tideLockPuzzle(context),context);
   const program=buildProgram(context);
   // Keep specialist proposals and the original fallback budget. Only interrupt

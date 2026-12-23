@@ -4,11 +4,19 @@
 export function semanticRecipe(id,brief,{index,seed,attempt=0}){
   const text=(id+' '+brief.description).toLowerCase();let hash=(seed^Math.imul(index,2654435761)^Math.imul(attempt+1,2246822519))>>>0;
   for(const char of text)hash=Math.imul(hash^char.charCodeAt(0),16777619)>>>0;
-  const family=/prism|mirror|棱镜|折光|镜/.test(text)?'prism':/coil|energy|storage|线圈|储能|蓄能/.test(text)?'coil':
+  const family=brief.role==='other'&&text.includes('开花植物')?'flower':
+    /prism|mirror|棱镜|折光|镜/.test(text)?'prism':/coil|energy|storage|线圈|储能|蓄能/.test(text)?'coil':
     /gate|seal|bridge|闸|封印|桥/.test(text)||brief.role==='bridge'?'gate':/chamber|cool|冷却|腔/.test(text)?'chamber':
     /valve|regulat|阀|稳压/.test(text)?'valve':/water|tank|reservoir|水|冷凝/.test(text)?'reservoir':'console';
   function parts(active){const body=active?'lime':'steel',light=active?'ivory':hash%2?'amber':'water';let out;
     if(family==='prism')out=[['rect',24,6,12,6,body],['rect',18,12,24,8,body],['rect',12,20,36,12,body],['rect',18,32,24,8,body],['rect',24,40,12,8,body],['rect',26,18,8,16,light],...(active?[['rect',4,28,52,4,'ivory']]:[])];
+    else if(family==='flower'){
+      const size=12+hash%4;
+      out=[['rect',27,18,5,27,'lime'],['ellipse',12,28,17,10,'lime'],['ellipse',30,32,16,9,'lime'],['rect',16,41,27,12,'clay']];
+      if(active)out.push(['ellipse',22,2,size,18,'water'],['ellipse',22,15,size,17,'water'],
+        ['ellipse',10,10,20,size,'amber'],['ellipse',29,10,20,size,'amber'],['ellipse',24,12,11,11,'ivory']);
+      else out.push(['ellipse',21,10,17,18,'steel'],['ellipse',25,12,8,9,light]);
+    }
     else if(family==='coil')out=[['rect',10,44,40,6,body],['rect',24,10,12,34,'shadow'],...Array.from({length:4},(_,i)=>['ellipse',12,9+i*8,36,12,i%2?body:light]),['rect',26,14,8,28,active?'ivory':'shadow']];
     else if(family==='gate')out=[['rect',8,8,6,44,body],['rect',46,8,6,44,body],['rect',8,8,44,7,body],['rect',10,48,40,5,body],...(active?[['ellipse',8,20,6,8,'ivory'],['ellipse',46,20,6,8,'ivory']]:[['rect',20,16,4,30,light],['rect',29,16,4,30,light],['rect',38,16,4,30,light]])];
     else if(family==='chamber')out=[['ellipse',8,12,44,36,body],['ellipse',14,16,32,28,'shadow'],['ellipse',22,20,16,20,light],['rect',12,46,8,7,body],['rect',40,46,8,7,body],['rect',4,27,8,6,light],['rect',48,27,8,6,light]];

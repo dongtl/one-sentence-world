@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (c) 2026 Dong.
-import {puzzleTarget,readPuzzleHistory} from './puzzle-quality.mjs';
+import {historyFamily,puzzleTarget,readPuzzleHistory} from './puzzle-quality.mjs';
 import {tideLockTitle} from './puzzle-tide.mjs';
 export const DIRECTOR_MODES=['auto','exchange','routing','timed','reset','spatial'];
 export function normalizeDirector(input){
@@ -17,16 +17,24 @@ export function readDirectorContract(input){
 }
 const routes={water:['reset','spatial'],power:['routing','timed']};
 export function readFactRoute(value){
-  return routes.water.includes(value)||routes.power.includes(value)?value:undefined;
+  return value==='exchange'||routes.water.includes(value)||routes.power.includes(value)?value:undefined;
 }
 export function resourceRoute(remembered,history){
   const {definition,value}=remembered??{};
   if(definition?.type!=='resource'||!Object.hasOwn(routes,definition.field)||
     !Number.isInteger(value)||value<0||value>3)return;
   const pair=routes[definition.field],index=value<2?0:1;
-  const recent=readPuzzleHistory(history).slice(-2);
-  return recent.length===2&&recent.every(item=>item.profile.split('+').includes(pair[index]))?
-    pair[1-index]:pair[index];
+  const rows=readPuzzleHistory(history),recent=rows.slice(-2);
+  if(recent.length===2&&recent.every(item=>item.profile.split('+').includes(pair[index])))return pair[1-index];
+  // A reset between crossings used to defeat the two-room repeat guard.
+  // Look at actual families, including older histories that only have tags.
+  if(pair[index]==='spatial'){
+    const last=historyFamily(rows.at(-1)),prior=rows.slice(-3,-1);
+    if(last==='reset'&&prior.some(row=>historyFamily(row)==='crossing')&&
+        !rows.slice(-5).some(row=>row.tradeChoice))return 'exchange';
+    if(last==='crossing'&&prior.some(row=>row.tradeChoice))return 'reset';
+  }
+  return pair[index];
 }
 export function directorTarget(context){
   const target=puzzleTarget(context),{mode}=normalizeDirector(context.director);

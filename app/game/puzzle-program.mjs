@@ -108,7 +108,10 @@ export function compilePuzzle(input,{index,seed,remembered,library={}}) {
   requireValue(input.timers==null||(Array.isArray(input.timers)&&input.timers.every(value=>typeof value==='string')),
     'timers must contain names only, e.g. ["clock"]. Declare clock:{start:0,max:12} in fields, not an object in timers.');
   const outgoingField=resolve(outgoing.field),outgoingObject=deviceIds.get(outgoing.device);
-  const reuse=index%3!==1?Object.entries(effectiveLibrary).reverse().find(([kind,recipe])=>kind!==fact.subject?.kind&&recipe.role==='control'):null;
+  // A flower keeps its recipe when carried into the next room. Do not
+  // reuse a control drawing for it or reuse its drawing on a later switch.
+  const bloom=outgoingDevice.kind==='plant'&&outgoing.property==='bloom';
+  const reuse=!bloom&&index%3!==1?Object.entries(effectiveLibrary).reverse().find(([kind,recipe])=>kind!==fact.subject?.kind&&recipe.role==='control'):null;
   const customKind=reuse?.[0]??allocate('a_'+namespace);
   const briefs={};
   const objects=[];
@@ -133,7 +136,7 @@ export function compilePuzzle(input,{index,seed,remembered,library={}}) {
       })};
     if(device.stateField!=null)object.stateField=resolve(device.stateField);
     if(device.key===outgoing.device){object.stateField=outgoingField;object.visualWhen=[[outgoingField,'=',1]];
-      if(!reuse)briefs[customKind]={role:'control',description:(label+'。'+hint).slice(0,180)};
+      if(!reuse)briefs[customKind]={role:bloom?'other':'control',description:((bloom?'开花植物。':'')+label+'。'+hint).slice(0,180)};
     }
     objects.push(object);
   }

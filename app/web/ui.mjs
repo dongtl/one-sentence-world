@@ -60,7 +60,7 @@ const arrows = {
 };
 
 const example = new URLSearchParams(location.search).get('demo');
-const demo = ['depot','balance','echo','loom','tide'].includes(example)
+const demo = ['depot','balance','echo','loom','tide','garden'].includes(example)
   ? (await import('./offline-demo.mjs'))[example+'Run']() : null;
 if (demo) {
   const back = document.createElement('a');
@@ -280,6 +280,18 @@ function arrivalStatus(ready){
   return ready?(language==='en'?'Ready on arrival':'抵达可操作'):(language==='en'?'Blocked on arrival':'抵达不可操作');
 }
 
+// These converters have a single fixed rate. Do not imply a nominal
+// exchange when the actual operation would set or clip a resource.
+function tradeRate(object,route){
+  if(!route||object?.actions.length!==1)return;
+  const {when,set,add}=object.actions[0];
+  if(Object.keys(set).length||!(add.water*add.power<0))return;
+  const ready=testConditions(when,route.arrival.values);
+  const en=language==='en',water=Math.abs(add.water)+(en?' water':' 水'),power=Math.abs(add.power)+(en?' charge':' 电');
+  if(ready&&['water','power'].some(k=>route.arrival.values[k]+add[k]>3||route.arrival.values[k]+add[k]<0))return;
+  return {ready,label:(ready?'✓ ':'× ')+(add.water<0?water+' → '+power:power+' → '+water)};
+}
+
 function renderMarkers(room, current, target, inspectionId, routes) {
   if (room !== markerRoom) {
     markerRoom = room;
@@ -297,7 +309,12 @@ function renderMarkers(room, current, target, inspectionId, routes) {
     entry.setAttribute('aria-pressed',String(id===inspectionId));entry.disabled=busy;
     const object=room.objects.find(o=>o.id===id),field=object?.stateField;
     const route=routes.get(id);
-    if(!current.won&&object?.actions.length&&!route){
+    const rate=run.verification?.quality?.tradeFinishes&&!current.won&&tradeRate(object,route);
+    if(!rate)delete status.dataset.trade;
+    if(rate){
+      status.textContent=rate.label;
+      status.dataset.trade=rate.ready?'ready':'blocked';
+    }else if(!current.won&&object?.actions.length&&!route){
       status.textContent=language==='en'?'Out of reach':'暂时无法靠近';
     }else if(route?.actions.length&&room.timers.some(t=>current.values[t]>0)){
       status.textContent=arrivalStatus(object.actions.some(a=>testConditions(a.when,route.arrival.values)));
@@ -712,7 +729,9 @@ function challengePreview(fact,mode='auto') {
     spatial:['打通水道，到对岸完成任务。','Open a crossing and work on the far bank.'],
     routing:['来回换向，让不同线路协作。','Switch between routes to make them work together.'],
     timed:['算好路程，在倒计时结束前完成操作。','Plan your walk and act before the timer runs out.'],
-    exchange:['用一种资源换另一种，留够出口所需。','Trade one resource for the other and budget for the exit.']
+    exchange:mode==='auto'?
+      ['水多还是电多？用不同的兑换方式决定通关余量。','More water or charge? Trade to choose which reserve to keep at the exit.']:
+      ['用一种资源换另一种，留够出口所需。','Trade one resource for the other and budget for the exit.']
   };
   return {label:directorLabel(route,language),description:consequences[route][language==='en'?1:0]};
 }

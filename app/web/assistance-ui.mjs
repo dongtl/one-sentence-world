@@ -4,6 +4,7 @@ import {roomReadout,conditionView,fieldLabel} from '../game/assistance.mjs';
 import {loomGuide} from '../game/loom-guide.mjs';
 import {directorLabel,readFactRoute} from '../game/director.mjs';
 import {translate} from '../game/i18n.mjs';
+import {testConditions} from '../game/engine.mjs';
 const element=id=>document.getElementById(id);
 function node(tag,text,className){const n=document.createElement(tag);if(text!=null)n.textContent=text;if(className)n.className=className;return n}
 function effectText(effect,en){
@@ -145,10 +146,49 @@ function renderLoom(room,state,rules,en){
   }
 }
 
+// Only use bounded, locally verified reserves. Older saves have no pairs.
+function renderTrades(run,rules,en){
+  const strip=element('trade-guide'),{room,current,verification}=run;
+  const ends=verification?.quality?.tradeFinishes;
+  const valid=n=>Number.isInteger(n)&&n>=0&&n<=3;
+  strip.hidden=verification?.factRoute!=='exchange'||![ends?.water,ends?.power].every(p=>valid(p?.water)&&valid(p?.power))||
+    ends.water.water<2||ends.water.power>1||ends.power.power<2||ends.power.water>1;
+  strip.replaceChildren();
+  if(strip.hidden)return;
+  const chosen=rules.branches.find(b=>b.selected);
+  const now=current.values,next={water:now.water,power:now.power};
+  for(const e of chosen?.effects??[])if(e.field==='water'||e.field==='power')next[e.field]=e.after;
+  const garden=room.objects.find(o=>o.label.startsWith('花冠台 ')&&o.actions.length===2);
+  const matching=garden?.actions.find(a=>testConditions(a.when,now));
+  const ready=testConditions(room.exit.when,now)||Boolean(matching);
+  const names=garden?(en?['Rain','Light']:['雨花','光花']):(en?['Water','Power']:['高水','高电']);
+  function group(id,label,values,preview){
+    const box=node('span',null,'trade-pair'),active=id!=='now'&&ready&&
+      now.water===values.water&&now.power===values.power;
+    box.dataset.pair=id;
+    box.dataset.matched=String(active);
+    box.dataset.amount=values.water+','+values.power;
+    if(preview)box.dataset.next=preview.water+','+preview.power;
+    if(garden&&id!=='now')box.append(node('span',null,'garden-petal'));
+    box.append(node('strong',(active?'✓ ':'')+label));
+    for(const field of ['water','power']){
+      const change=preview&&preview[field]!==values[field]?'→'+preview[field]:'';
+      const name=field==='water'?(en?'water':'水'):(en?'charge':'电');
+      const amount=values[field]+change;
+      box.append(node('span',en?amount+' '+name:name+' '+amount,field));
+    }
+    strip.append(box);
+  }
+  group('now',en?'Now':'当前',now,chosen?next:null);
+  group('water',names[0],ends.water);
+  group('power',names[1],ends.power);
+}
+
 export function renderAssistance({run,locale,selected,busy,rules}){
   const {room,current}=run,en=locale==='en',readout=roomReadout(room,current,locale);
   renderCounter(room,readout,rules,en);
   renderLoom(room,current,rules,en);
+  renderTrades(run,rules,en);
   const live=element('live-state');live.hidden=room.technique==='greenhouse';
   element('room-status').hidden=live.hidden;
   live.replaceChildren(...readout.filter(r=>!['water','power'].includes(r.field)).map(r=>{

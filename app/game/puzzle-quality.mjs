@@ -77,7 +77,8 @@ export function readPuzzleHistory(input) {
     Number.isInteger(item.interactions)&&item.interactions>=0&&item.interactions<=200&&
     Number.isInteger(item.decisions)&&item.decisions>=0&&item.decisions<=10000&&
     Number.isInteger(item.tier)&&item.tier>=1&&item.tier<=4&&typeof item.title==='string'&&item.title.length<=100)
-    .map(({v,mechanics,strategy,profile,interactions,decisions,tier,title,family,pattern,productionChain})=>({v,mechanics,strategy,profile,interactions,decisions,tier,title,...patternEntry(pattern),...chainEntry(productionChain),
+    .map(({v,mechanics,strategy,profile,interactions,decisions,tier,title,family,pattern,productionChain,tradeChoice})=>({v,mechanics,strategy,profile,interactions,decisions,tier,title,...patternEntry(pattern),...chainEntry(productionChain),
+      ...(tradeChoice===true?{tradeChoice:true}:{}),
       ...(FAMILIES.includes(family)?{family}:{} )}));
 }
 
@@ -96,6 +97,7 @@ export function puzzleTarget({index=1,seed=0,history=[]}={}) {
 
 export function puzzleHistoryEntry(proof,brief={}) {
   return {v:1,mechanics:proof.mechanics,strategy:proof.strategy,profile:proof.tags.join('+'),...patternEntry(proof.pattern),...chainEntry(proof.productionChain),
+    ...(proof.tradeFinishes?{tradeChoice:true}:{}),
     interactions:Math.min(200,proof.interactions),decisions:Math.min(10000,proof.decisions),tier:proof.tier??1,
     title:String(brief.title?.en??brief.title??brief.goal?.en??'Puzzle').slice(0,100),family:proof.family??familyFor(proof.tags)};
 }
@@ -218,7 +220,35 @@ function floorAreas(room,values) {
   return areas;
 }
 
-export function analyzePuzzle(room,fact,solution,{maxStates=16000}={}) {
+// Follow paid and unpaid paths separately. A trade on a detour cannot
+// excuse a direct win. Only consider what the player can carry out on
+// foot at first unlock, before any reset or post-unlock manipulation.
+function verifyTrades(room,graph){
+  if(room.timers.length||room.grid.some(row=>row.includes('~')))return null;
+  const seen=[new Set([0]),new Set()],queue=[[0,0]],ends={};
+  for(const [index,paid] of queue){
+    const {state,edges}=graph.nodes[index],{water,power}=state.values;
+    if(testConditions(room.exit.when,state.values)){
+      if(edges.some(e=>e.action.type==='interact'))return null;
+      if(!state.won&&!edges.some(e=>e.action.type==='move'&&graph.nodes[e.to].state.won))continue;
+      if(!paid)return null;
+      if(water>=2&&power<=1)ends.water??={water,power};
+      if(power>=2&&water<=1)ends.power??={water,power};
+      continue;
+    }
+    for(const edge of edges){
+      if(edge.action.type==='restore')continue;
+      const after=graph.nodes[edge.to].state.values;
+      const trade=paid||Number((after.water-water)*(after.power-power)<0);
+      if(seen[trade].has(edge.to))continue;
+      seen[trade].add(edge.to);
+      queue.push([edge.to,trade]);
+    }
+  }
+  return ends.water&&ends.power?ends:null;
+}
+
+export function analyzePuzzle(room,fact,solution,{maxStates=16000,checkTrades=false}={}) {
   if(!Number.isInteger(maxStates)||maxStates<1||maxStates>16000)fail('玩法分析预算无效');
   let terrainUsed=false;
   const witness=replay(room,solution,fact,result=>{if(room.grid[result.state.y][result.state.x]==='~')terrainUsed=true;});
@@ -367,6 +397,7 @@ export function analyzePuzzle(room,fact,solution,{maxStates=16000}={}) {
     operation.when.some(([id])=>id===fact.definition.field))&&
     selectedOperations.some(({object,delta})=>object.kind==='console'&&(delta.water<0||delta.power<0));
   return {version:1,exhaustive:true,states:graph.nodes.length,interactions,decisions:decisions.length,productionChain,
+    ...(checkTrades?{tradeFinishes:verifyTrades(room,graph)}:{}),
     choiceWitness:decisions[0]??null,choiceSamples:decisions.slice(0,8),tags,mechanics:exact.signature,strategy:hash(selected.join('|')),tier,
     ...patternEntry(interactionPattern(solution)),
     minInteractions:graph.distance[0],timers:usedTimers.length,reversibleRoutes,raceWindows,dependencyDepth,
@@ -376,9 +407,12 @@ export function analyzePuzzle(room,fact,solution,{maxStates=16000}={}) {
 }
 
 export function reviewPuzzle(room,fact,solution,{history=[],target,maxStates}={}) {
-  const proof=analyzePuzzle(room,fact,solution,{maxStates});
+  const checkTrades=target?.factRoute==='exchange';
+  const proof=analyzePuzzle(room,fact,solution,{maxStates,checkTrades});
   const fail=message=>{throw Object.assign(new Error(message),{quality:proof});};
   if(!proof.exhaustive)fail('玩法状态搜索超出预算，尚不能证明选择与难度');
+  if(checkTrades&&(!proof.tradeFinishes||proof.resets))
+    fail('资源博弈需要两种余量。无需重置，在无水道、无计时的房间完成真实兑换，开门时能留高水低电或低水高电，之后停止操作。');
   const minimum=target?.minInteractions??3;
   if(proof.minInteractions<minimum)fail('需要至少 '+minimum+' 次必要交互，检测器接门闩不能算新挑战');
   if(proof.decisions<(target?.minDecisions??1))fail('没有找到足够的真实资源、顺序或状态选择及其后果');

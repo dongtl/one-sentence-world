@@ -10,6 +10,21 @@ A browser puzzle game where one true sentence survives a reset. Carry a fact int
 
 **Explore → keep one true fact → reset → enter a puzzle shaped by that fact.**
 
+## Try Rainlight garden
+
+Run `npm start` and open [Rainlight garden](http://127.0.0.1:4173/?demo=garden). The demo has its own save and makes no model requests.
+
+1. Sow at **station 3, the seed bed**. Your three units of inherited water become two water and two charge.
+2. Pick a flower. **Rain** needs 3 water and 1 charge. **Light** needs 0 water and 3 charge. The catalogue shows three exchange rates. Each resource caps at three. A trade needs space for its full yield.
+3. Select a machine to preview the change above the board. Match a pair and bloom at **station 7**. You can change your mind until you bloom. Blooming locks the reserves.
+4. Reach the exit. Keep one fact about your water, your charge or the blooming plant. Choosing the plant carries its appearance into the next room.
+
+![Light has bloomed. The board shows zero water and three charge at the open exit.](docs/images/ui-v025-garden-en.png)
+
+The rates and targets vary in regular play. For this automatic trade challenge the AI can invent a different setting. The engine checks two wins from the same start without a reset. One opens the exit with water to spare and little charge, the other with charge to spare and little water. A trade after unlocking cannot count as a second finish.
+
+In v0.25 we replayed both branches of 28 previous tide locks. Taking the water branch and carrying water onward used to lead to 28 crossings. Now 16 lead to gardens and 12 to crossings. In a separate 360-room offline sample, canal lift openings fell from 80 to 60. Back-to-back lift openings fell from 11 to 5. We replayed both finishes in all 15 gardens. These figures describe offline samples only. Use `npm run verify:garden` for the UI and `npm run verify:variety -- --all` plus `npm run verify:variety -- --holdout` for the two sample groups.
+
 ## Try Twin tide lock
 
 Run `npm start` and open [Twin tide lock](http://127.0.0.1:4173/?demo=tide). Use the **Tide splitter** and choose **Reset with water or charge**. You now have two units of each resource but can keep only one fact. Would you like to leave with water, or take one extra action to recharge the battery?
@@ -73,7 +88,7 @@ Leave the lighthouse with **1 water and 3 charge**. With **Choose automatically*
 | Water | Memory reset | Terrain crossing |
 | Charge | Reversible routes | Timed challenge |
 
-These are preferences. When both previous rooms already used the preferred mechanic, the other one in the row takes over. The preview shows the resulting challenge. A manual selection takes priority. Device facts keep their object and let recent play guide the next challenge. A reset before reaching the exit still stays in the same room.
+These are starting preferences. When both previous rooms used the preferred mechanic, the other one in the row takes over. After a recent crossing followed by a reset, two or three water can also lead to a tradeoff with two verified finishes. The game leaves at least five other rooms between these automatic trades and spaces out crossings afterward. The preview shows the resulting challenge. A manual selection takes priority. Device facts keep their object and let recent play guide the next challenge. A reset before reaching the exit still stays in the same room.
 
 In v0.20, all four lighthouse endings produced different water and charge solutions in offline play. We replayed all eight paths and none worked without the retained fact. The same check runs on 80 recorded resource choices. These are sample results. Mechanics can recur. Run `npm run verify:fact-routes` to test the bilingual previews and saved results with an isolated Chromium profile.
 

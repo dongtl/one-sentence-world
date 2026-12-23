@@ -565,6 +565,25 @@ dialog h2 { font-size: 23px; }
 .room-status summary {cursor:pointer;}
 .room-status .live-state {margin-bottom:7px;}
 .loom-guide {display:flex;flex-wrap:wrap;flex:0 0 auto;align-items:center;gap:5px 8px;margin-top:6px;font-size:12px;}
+.trade-guide {display:flex;flex-wrap:wrap;align-items:center;flex:0 0 auto;gap:6px;margin-top:6px;font-size:12px;font-variant-numeric:tabular-nums;}
+.trade-pair {display:flex;align-items:center;gap:7px;min-height:30px;border:1px solid var(--line);background:var(--field);border-radius:7px;padding:4px 8px;white-space:nowrap;}
+.trade-pair[data-pair="now"] {background:var(--surface);}
+.trade-pair .water {color:var(--water);}
+.trade-pair .power {color:var(--gold);}
+.trade-pair[data-matched="true"] {color:var(--mint);border-color:var(--mint);background:var(--success-surface);}
+.garden-petal {color:var(--water);width:4px;height:4px;margin:0 5px;background:var(--text);box-shadow:0 -4px,0 4px,4px 0,-4px 0;}
+.trade-pair[data-pair="power"] .garden-petal {color:var(--gold);transform:rotate(45deg);}
+.device-status[data-trade="ready"] {color:var(--mint);font-weight:700;}
+@media(max-width:1150px) {
+  .trade-guide {gap:4px;font-size:11px;}
+  .trade-pair {gap:4px;padding:3px 5px;}
+}
+@media(max-width:620px) {
+  .trade-guide {display:grid;grid-template-columns:1fr 1fr;}
+  .trade-pair {justify-content:center;padding:3px 2px;}
+  .trade-pair[data-pair="now"] {grid-column:1/-1;}
+  .garden-petal {display:none;}
+}
 .weave-pattern {display:inline-flex;gap:4px;align-items:center;padding:4px 7px;border-radius:7px;border:1px solid var(--line);background:var(--field);color:var(--text);}
 .weave-pattern strong {margin-right:3px;}
 .weave-pattern[data-pattern="now"],.weave-pattern[data-pattern="power"] {--lit:var(--gold);color:var(--lit);}
