@@ -59,6 +59,25 @@ test('a real offline continuation keeps Moonflower and the newly authored Dew be
   assert.equal(replay(room,level.solution,remembered).state.won,true);
   assert.equal(findPlayableSolution(room).status,'unsolved');
   assert.deepEqual(level.design.devices[1].label,{zh:'露花床',en:'Dew bed'});
+  const dew=room.objects.findIndex(o=>o.label==='露花床（B）')+1;
+  assert(dew);
+  assert(level.brief.challenge.zh.includes(dew+' 号'));
+  assert(level.brief.challenge.en.includes('#'+dew));
+});
+
+test('timed directions name the correct bed by map number even when the original flower is called Sun bed',()=>{
+  const room=compile(()=>{},'日花床','Sun bed');
+  const sun=room.objects.findIndex(o=>o.label==='日花床（B）')+1;
+  assert(sun);
+  const arrival=room.objects.find(o=>o.label==='露花床').actions[0].text;
+  assert(arrival.includes(sun+' 号'));
+  assert(translate(arrival,'en',room).includes('#'+sun));
+});
+
+test('a v0.26 program with punctuation beside a generated name still compiles on replay',()=>{
+  const room=compile(d=>{d.outgoing.statements.zh=['花灯','花灯（新装置 2）。']},'花灯');
+  const statements=room.memoryFacts.at(-1).statements;
+  assert.deepEqual(statements.map(s=>translate(s,'en',room)),pollen.verification.design.outgoing.statements.en);
 });
 
 test('per-language names survive case, spacing, suffix conflicts, resources and reserved exit',()=>{

@@ -19,18 +19,20 @@ function pollen({index,seed,attempt=0}){
   const fresh=['pollen','>=',1],done=[eq('dew',1),eq('sun',1),eq('sealed',0)];
   const pick=id=>act([inherited,eq('pollen',0),eq(id,0)],{pollen:turns},{},
     '花粉能保鲜 '+turns+' 回合。趁新鲜给花床授粉。','Pollen lasts '+turns+' turns. Pollinate a bed before it fades.');
+  // The two gauges precede this fixed cast. Use their map numbers in
+  // timed directions so an inherited namesake cannot misdirect a player.
   const devices=[
     {key:'flower',kind:'memory',hint:pair('采集花粉。过期后可免费再采，已经授粉的花床不受影响。',
       'Gather pollen. Pick more for free when it expires. Pollinated beds stay pollinated.'),actions:[pick('dew'),pick('sun')]},
     {key:'dew',kind:'plant',at:[3,3],stateField:'dew',label:pair('露花床','Dew bed'),
       hint:pair('先来这里消耗 1 水，花粉还能继续用。第二站免费。','First costs 1 water and preserves pollen. Second is free.'),
       actions:[act([fresh,eq('dew',0),eq('sun',0),['water','>=',1]],{dew:1},{water:-1},
-        '露花已开，趁花粉还在去日花床。','Dew bloomed. Reach the sun bed before the pollen fades.'),
+        '露花已开，趁花粉新鲜去 5 号花床。','Dew bloomed. Reach bed #5 before the pollen fades.'),
         act([fresh,eq('dew',0),eq('sun',1)],{dew:1,pollen:0},{},'两床花都开了。','Both beds are in bloom.')]},
     {key:'sun',kind:'plant',at:[6,3],stateField:'sun',label:pair('日花床','Sun bed'),
       hint:pair('先来这里消耗 1 电，用完花粉，需要再采。第二站免费。','First costs 1 charge and uses all pollen. Pick more. Second is free.'),
       actions:[act([fresh,eq('sun',0),eq('dew',0),['power','>=',1]],{sun:1,pollen:0},{power:-1},
-        '日花开了，回原来的花上再采一次。','Sun bloomed. Gather pollen again at the original flower.'),
+        '日花开了，回 3 号再采一次花粉。','Sun bloomed. Gather fresh pollen at #3.'),
         act([fresh,eq('sun',0),eq('dew',1)],{sun:1,pollen:0},{},'两床花都开了。','Both beds are in bloom.')]},
     {key:'nectar',kind:'crank',at:[3,5],stateField:'mixed',label:pair('蜜露轮','Nectar wheel'),
       hint:pair('两床都开花后，可选一次。花 1 格较多的资源，把较少的补满。','Optional after both beds bloom. Spend 1 of the larger reserve to fill the smaller one.'),
@@ -42,8 +44,8 @@ function pollen({index,seed,attempt=0}){
   ];
   return {programVersion:1,title,layout:'open',resources:{water:2,power:2},timers:['pollen'],
     intro:pair('从上一关的花采粉，给两床花授粉，再封蜜。','Gather pollen from your saved flower, pollinate both beds and seal the honey.'),
-    challenge:pair('花粉保鲜 '+turns+' 回合。先去露花床消耗 1 水，可以一趟完成。先去日花床消耗 1 电，要再采一次。封蜜前可用蜜露轮调整余量。',
-      'Each batch lasts '+turns+' turns. Dew first costs 1 water and can finish in one trip. Sun first costs 1 charge and needs a second batch. The nectar wheel is optional before sealing.'),
+    challenge:pair('花粉保鲜 '+turns+' 回合。先去 4 号花床耗 1 水，能一趟完成。先去 5 号花床耗 1 电，要再采一次。封蜜前可转动 6 号轮调配余量。',
+      'Pollen lasts '+turns+' turns. Bed #4 first costs 1 water for a single trip. Bed #5 first costs 1 charge and needs a second batch. Wheel #6 can rebalance supplies before sealing.'),
     fields:{dew:bit('露花已开','Dew in bloom'),sun:bit('日花已开','Sun in bloom'),mixed:bit('已调配蜜露','Nectar mixed'),
       sealed:bit('已封蜜','Honey sealed'),pollen:{start:0,max:turns,label:pair('花粉保鲜','Fresh pollen')}},
     devices,exit:[eq('sealed',1)],outgoing:{device:'jar',field:'sealed',property:'honey',label:pair(name+'状态',jar+' state'),

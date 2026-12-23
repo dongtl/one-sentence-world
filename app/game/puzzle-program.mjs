@@ -169,6 +169,7 @@ export function compilePuzzle(input,{index,seed,remembered,library={}}) {
     outgoing.statements.zh.length===2&&outgoing.statements.en.length===2,'出关事实需要真与假两种中英文句子');
   const sentences=outgoing.statements.zh.map((text,i)=>pair({zh:text,en:outgoing.statements.en[i]},120,240));
   const inheritedSentences=new Set(inherited.statements.map(sentenceKey));
+  const reservedPhrases=new Set([...inheritedSentences,...sentences.map(sentenceKey)]);
   for(let value=0;value<2;value++){
     const original=sentences[value];
     if(!inheritedSentences.has(sentenceKey(original))&&!objects.some(o=>o.label===original))continue;
@@ -177,7 +178,8 @@ export function compilePuzzle(input,{index,seed,remembered,library={}}) {
       const tag=attempt===1?String(index):index+'-'+attempt;
       const suffix='（新装置 '+tag+'）';
       const candidate=original.length+suffix.length<=120?original+suffix:label+' · '+tag+' = '+value;
-      if(Object.hasOwn(en,candidate)||inheritedSentences.has(sentenceKey(candidate)))continue;
+      if(Object.hasOwn(en,candidate)||reservedPhrases.has(sentenceKey(candidate)))continue;
+      reservedPhrases.add(sentenceKey(candidate));
       sentences[value]=candidate;
       en[candidate]=outgoing.statements.en[value].trim();
       break;
