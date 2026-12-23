@@ -11,6 +11,7 @@ import {loomPuzzle} from '../game/puzzle-loom.mjs';
 import {tideLockPuzzle} from '../game/puzzle-tide.mjs';
 import {gardenPuzzle} from '../game/puzzle-garden.mjs';
 import {ferryPuzzle} from '../game/puzzle-ferry.mjs';
+import {tramPuzzle} from '../game/puzzle-tram.mjs';
 import {placePuzzle,placeEcho,proceduralDrawings} from '../game/puzzle-synthesis.mjs';
 import {compilePuzzle} from '../game/puzzle-program.mjs';
 import {puzzleHistoryEntry,reviewPuzzle} from '../game/puzzle-quality.mjs';
@@ -36,6 +37,8 @@ export const depotRun=()=>demoRun(placed(pressPuzzle),'depot-demo-v1',5);
 export const balanceRun=()=>demoRun(placed(balancePuzzle),'balance-demo-v1',7);
 export const echoRun=()=>demoRun(placeEcho,'echo-demo-v1',4);
 export const loomRun=()=>demoRun(placed(loomPuzzle),'loom-demo-v1',5,'resource_power');
+export const tramRun=()=>demoRun(tramPuzzle,'tram-demo-v1',4,'resource_power',
+  {factRoute:'timed',reserve:'sprint',tags:['timed','resource'],requiresTimeWindow:true,minDecisions:2},20261204,4);
 export const tideRun=()=>demoRun(placed(tideLockPuzzle),'tide-demo-v1',4,'resource_water',
   {tags:['reset','resource'],minDecisions:2});
 export const gardenRun=seed=>demoRun(placed(gardenPuzzle),'garden-demo-v1',4,'resource_water',
@@ -94,6 +97,7 @@ function demoRun(build,promptVersion,minInteractions,carry='greenhouse_bloom',ch
   const quality=reviewPuzzle(room,remembered,solution,{target:{...target,minInteractions}});
   const verification=projectVerification({source:'offline',qualityVersion:1,quality,brief:plan.brief,
     ...(target.factRoute?{factRoute:target.factRoute}:{}),
+    ...(target.reserve?{reserve:target.reserve}:{}),
     provenance:{source:'offline',model:null,promptVersion},design:plan.program,
     impact,factProof,assetProof,attempts:[],collaboration:[]});
   return {formatVersion:2,index,seed,room,current:makeState(room,remembered),

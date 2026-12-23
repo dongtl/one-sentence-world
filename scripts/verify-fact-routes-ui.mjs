@@ -58,7 +58,8 @@ try {
     await select('#language',lang);
     const label=mode=>directorLabel(mode,lang);
     await click('#open-memory');
-    assert((await text(card('water'))).includes(label('reset')),'No reset forecast');
+    const recipe=lang==='en'?'Two recipes':'雨电配方';
+    assert((await text(card('water'))).includes(recipe),'No recipe forecast');
     assert((await text(card('power'))).includes(label('timed')),'No timer forecast');
     for(const theme of ['forest','paper','graphite']){
       await select('#theme',theme);
@@ -74,7 +75,7 @@ try {
     await edit();
     await select('#director-mode','auto');
     await click(card('water'));await preview();
-    assert((await text('#director-preview')).includes(label('reset')));
+    assert((await text('#director-preview')).includes(recipe));
     const consequence=await text('#preview-consequence');
     await edit();
     await evaluate(`document.querySelector('#memory-phrase').value=document.querySelector('[data-fact=resource_power] strong').textContent;
@@ -83,10 +84,11 @@ try {
     assert((await text('#director-preview')).includes(label('timed')));
     assert.notEqual(await text('#preview-consequence'),consequence);
     if(lang==='zh-CN'){await edit();await click(card('water'));await preview()}
-    const expected=lang==='en'?'timed':'reset';
+    const expected=lang==='en'?'timed':'exchange';
     await click('#preview-confirm');
     await poll(async()=> (await saved()).index===2,'No verified room',30000);
     assert.equal((await saved()).verification.factRoute,expected);
+    assert.equal((await saved()).verification.reserve,lang==='en'?undefined:'mix');
     await command('Page.reload');await ready();
     await click('#room-details summary');
     assert(await evaluate('document.querySelector("#director-fulfilled").checkVisibility()'));
@@ -94,6 +96,7 @@ try {
     await click('#room-details-close');
     await click('#open-memory');
     assert(!(await text(card('water'))).includes(label('reset')));
+    assert(!(await text(card('water'))).includes(recipe));
     await click(card('water'));await preview();
     assert(await evaluate('document.querySelector("#director-preview").hidden'));
     console.log('PASS',lang,expected,'after edits, confirmation, reload and in-room reset preview');

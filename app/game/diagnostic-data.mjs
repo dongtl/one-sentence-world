@@ -12,6 +12,7 @@ const integer=value=>Number.isInteger(value)?value:undefined;
 const boolean=value=>typeof value==='boolean'?value:undefined;
 const deviceRoute=value=>['tune','echo'].includes(value)?value:undefined;
 const journey=value=>['reset','spatial','routing'].includes(value)?value:undefined;
+const reserve=value=>['mix','sprint'].includes(value)?value:undefined;
 const nullable=project=>value=>value===null?null:project(value);
 const array=(project,max=128)=>value=>Array.isArray(value)?value.slice(0,max).map(project).filter(item=>item!==undefined):undefined;
 const shape=spec=>value=>object(value)?Object.fromEntries(Object.entries(spec).flatMap(([key,project])=>{
@@ -57,14 +58,14 @@ const factBinding=shape({definitionId:text(64),subjectId:text(64),objectId:nulla
 const factProof=shape({carried:factBinding,next:nullable(factBinding),difference});
 const assetProof=array(shape({kind:text(64),label:text(120),step:integer,mode:text(16),wasActive:boolean,active:boolean,opensCrossing:boolean}),3);
 export const projectVerification=shape({source:text(12),provenance,qualityVersion:integer,quality,brief,design:projectProgram,director:readDirectorContract,
-  factRoute:readFactRoute,impact,factProof,assetProof,diagnosticId:nullable(text(64)),diagnosticSaved:nullable(boolean),attempts,collaboration:stages});
+  factRoute:readFactRoute,reserve,impact,factProof,assetProof,diagnosticId:nullable(text(64)),diagnosticSaved:nullable(boolean),attempts,collaboration:stages});
 export function projectRoom(value){try{const room=validateRoom(value);if(room.translations)room.translations.en=Object.fromEntries(roomTexts(room)
   .filter(key=>Object.hasOwn(room.translations.en,key)).map(key=>[key,room.translations.en[key]]));return room;}catch{return undefined;}}
 export function projectFact(value){try{const fact=validateCarriedFact(value);if(fact.translations){const keys=[fact.subject?.label,fact.definition.label,...fact.definition.statements];
   fact.translations.en=Object.fromEntries(keys.filter(key=>key&&Object.hasOwn(fact.translations.en,key)).map(key=>[key,fact.translations.en[key]]));}return fact;}catch{return undefined;}}
 export const projectGenerationRecord=shape({id:nullable(text(64)),index:integer,seed:integer,qualityVersion:integer,director:readDirectorContract,
   source:text(12),model:nullable(text(120)),target:shape({tier:integer,tags:array(text(16),5),minInteractions:integer,minDecisions:integer,requiresReversibleRouting:boolean,requiresTimeWindow:boolean,factRoute:readFactRoute,usesBloom:boolean,usesPulse:boolean,preferFerry:boolean,
-    usesPrism:boolean,deviceRoute,journey,crossing:value=>['beacon','ferry'].includes(value)?value:undefined}),
+    usesPrism:boolean,deviceRoute,journey,reserve,crossing:value=>['beacon','ferry'].includes(value)?value:undefined}),
   history:readPuzzleHistory,remembered:projectFact,brief:nullable(brief),quality:nullable(quality),
   programs:array(shape({attempt:integer,program:projectProgram,compiled:boolean,rejection:text(900)}),4),
   design:nullable(projectProgram),room:nullable(projectRoom),attempts,searchFailures:array(shape({attempt:integer,reason:text(900)}),512),

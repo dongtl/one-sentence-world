@@ -25,6 +25,7 @@ import {makeState,isBeside} from './engine.mjs';
 import {planWalk} from './navigation.mjs';
 import {sharesOperatingTile} from './device-return.mjs';
 import {journeyPuzzle} from './puzzle-journey.mjs';
+import {tramPuzzle} from './puzzle-tram.mjs';
 
 function randomFor(seed,index,attempt){let state=(seed^Math.imul(index,2654435761)^Math.imul(attempt+1,2246822519))>>>0;
   return maximum=>{state^=state<<13;state^=state>>>17;state^=state<<5;return (state>>>0)%maximum;};}
@@ -41,6 +42,7 @@ function alternateFamily(context){
 // Keep its advertised challenge. Water fixes the family, so vary the need
 // to return to a switch. Charge leaves us free to vary the reset itself.
 export function synthesizeAlternative(context,visits,variant){
+  if(context.target?.reserve)return synthesizePuzzle(context);
   if(context.target?.journey)return journeyPuzzle(context,placePuzzle);
   if(context.target?.deviceRoute)return instrumentPuzzle(context);
   if(context.target?.usesPrism)return prismPuzzle(context);
@@ -100,6 +102,7 @@ function placeLoom(context,beats){
   return loom;
 }
 export function synthesizePuzzle(context){
+  if(context.target?.reserve==='sprint')return tramPuzzle(context);
   if(context.target?.journey)return journeyPuzzle(context,placePuzzle);
   if(context.target?.deviceRoute)return instrumentPuzzle(context);
   if(context.target?.usesPrism)return prismPuzzle(context);
@@ -249,12 +252,21 @@ export function placePuzzle(program,context){
   return {...program,layout};
 }
 
-function buildProgram({index,seed,remembered,history=[],target=puzzleTarget({index,seed,history}),attempt=0}) {
+function buildProgram({index,seed,remembered,history=[],director,target=puzzleTarget({index,seed,history}),attempt=0}) {
+  // Once both flower introductions have been played, the ordinary reset
+  // can repeat two exhausted designs. Keep both first tries, then combine
+  // the existing reservoir with a switch, a trade, or both.
+  const varyAmounts=attempt>=2&&director?.mode==='auto'&&history.at(-1)?.tradeChoice&&remembered.definition.type==='boolean'&&
+    !target.factRoute&&!target.secondaryPacks&&target.tags.includes('reset');
+  if(varyAmounts){
+    target={...target,secondaryPacks:[['routing'],['exchange'],['routing','exchange'],[]]};
+    attempt-=2;
+  }
   if(target.secondaryPacks?.length){
     const packs=target.secondaryPacks;target={...target,tags:[...new Set([...target.tags,...packs[attempt%packs.length]])]};
     attempt=Math.floor(attempt/packs.length);
   }
-  if(target.tags.includes('reset'))return synthesizeResetPuzzle({index,seed,remembered,target,attempt});
+  if(target.tags.includes('reset'))return synthesizeResetPuzzle({index,seed,remembered,target,attempt,varyAmounts});
   if(target.tags.includes('spatial'))return synthesizeCrossingPuzzle({index,seed,remembered,target,attempt});
   const offerScale=attempt===0&&!target.tags.includes('timed')&&remembered.definition.type==='boolean'&&
     varietyEvidence(history).singleVisitSequences>=2&&

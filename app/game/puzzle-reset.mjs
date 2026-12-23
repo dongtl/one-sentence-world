@@ -3,12 +3,12 @@
 import {validateCarriedFact} from './schema.mjs';
 const pair=(zh,en)=>({zh,en});
 const names={water:['水','water'],power:['电','power']};
-export function synthesizeResetPuzzle({index,seed,remembered,target,attempt=0}){
+export function synthesizeResetPuzzle({index,seed,remembered,target,attempt=0,varyAmounts=false}){
   const fact=validateCarriedFact(remembered),resource=fact.definition.type==='resource';
   const pocket=resource?fact.definition.field:((seed+index+attempt)%2?'water':'power'),fund=pocket==='water'?'power':'water';
   // Flipping the material and the amount in lockstep would exhaust a
   // repeated pair of jobs after eight dry puzzles. Try both amounts for each.
-  const amountTrial=target.journey?attempt^(attempt>>>1):attempt;
+  const amountTrial=target.journey||varyAmounts?attempt^(attempt>>>1):attempt;
   let value=resource?1+((fact.value+attempt+1)%3):2+((seed+amountTrial)%2);
   if(resource&&value===fact.value)value=value%3+1;
   const [pocketZh,pocketEn]=names[pocket],[fundZh,fundEn]=names[fund];

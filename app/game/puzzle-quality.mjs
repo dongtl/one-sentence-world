@@ -10,6 +10,7 @@ import {verifyBeacon} from './beacon-proof.mjs';
 import {verifyPrism} from './prism-proof.mjs';
 import {verifiesReturn} from './device-return.mjs';
 import {verifiedJourney} from './journey-proof.mjs';
+import {verifySprint} from './sprint-proof.mjs';
 
 const DIRECTIONS=[[0,-1],[1,0],[0,1],[-1,0]];
 const TAGS=['resource','exchange','routing','ordering','timed','reset','spatial'];
@@ -54,6 +55,9 @@ const shortHash=value=>typeof value==='string'&&/^[a-f0-9]{16}$/.test(value);
 export function deviceKey({sourceRoomId,definition:d,subject}){
   return hash(JSON.stringify([sourceRoomId,d.id,d.objectId,d.subjectId,d.field,d.property,subject?.kind]));
 }
+export function reserveKey(fact){
+  return hash(JSON.stringify([deviceKey(fact),fact.value]));
+}
 function pairEntry(pair){
   const {older,earned}=pair??{};
   return shortHash(older)&&shortHash(earned)&&older!==earned?{devicePair:{older,earned}}:{};
@@ -62,7 +66,7 @@ function pairEntry(pair){
 // identity and role, never text or the state of the other apparatus.
 function choiceEntry(choice){
   const {key,role,index}=choice??{};
-  return shortHash(key)&&['older','earned'].includes(role)&&Number.isInteger(index)&&index>=2&&index<=1000000?
+  return shortHash(key)&&['older','earned','reserve'].includes(role)&&Number.isInteger(index)&&index>=2&&index<=1000000?
     {deviceChoice:{key,role,index}}:{};
 }
 export function devicePairEntry(room,proof,startFact){
@@ -400,7 +404,7 @@ function verifiedBeacon(room,fact,graph){
     graph.nodes[e.to].state.values.water===proof.water))return proof;
 }
 
-export function analyzePuzzle(room,fact,solution,{maxStates=16000,checkTrades=false,checkCargo=false,bloomRoute,deviceRoute,journey,checkPulse=false,checkBeacon=false,checkPayment=false,checkPrism=false}={}) {
+export function analyzePuzzle(room,fact,solution,{maxStates=16000,checkTrades=false,checkSprint=false,checkCargo=false,bloomRoute,deviceRoute,journey,checkPulse=false,checkBeacon=false,checkPayment=false,checkPrism=false}={}) {
   if(!Number.isInteger(maxStates)||maxStates<1||maxStates>16000)fail('玩法分析预算无效');
   let terrainUsed=false;
   const witness=replay(room,solution,fact,result=>{if(room.grid[result.state.y][result.state.x]==='~')terrainUsed=true;});
@@ -563,6 +567,7 @@ export function analyzePuzzle(room,fact,solution,{maxStates=16000,checkTrades=fa
     ...(journey&&verifiedJourney(room,fact,graph,journey,relevant,terrainUsed,resets,reversibleRoutes)?{journey}:{}),
     ...(ferry?{ferry}:{}),
     ...(checkTrades?{tradeFinishes:verifyTrades(room,graph)}:{}),
+    ...(checkSprint?{sprint:verifySprint(room,graph)}:{}),
     ...(bloomRoute&&verifiedBloom(room,fact,graph,bloomRoute,positiveTimers)?{bloomRoute}:{}),
     choiceWitness:decisions[0]??null,choiceSamples:decisions.slice(0,8),tags,mechanics:exact.signature,strategy:hash(selected.join('|')),tier,
     ...patternEntry(interactionPattern(solution)),
@@ -575,11 +580,15 @@ export function analyzePuzzle(room,fact,solution,{maxStates=16000,checkTrades=fa
 export function reviewPuzzle(room,fact,solution,{history=[],target,maxStates}={}) {
   const checkTrades=target?.factRoute==='exchange';
   const checkCargo=target?.factRoute==='cargo';
-  const proof=analyzePuzzle(room,fact,solution,{maxStates,checkTrades,checkCargo,checkPulse:target?.usesPulse,
+  const proof=analyzePuzzle(room,fact,solution,{maxStates,checkTrades,checkSprint:target?.reserve==='sprint',checkCargo,checkPulse:target?.usesPulse,
     checkBeacon:target?.crossing==='beacon',checkPayment:target?.crossing==='ferry',checkPrism:target?.usesPrism,
     deviceRoute:target?.deviceRoute,journey:target?.journey,bloomRoute:target?.usesBloom?target.factRoute:undefined});
   const fail=message=>{throw Object.assign(new Error(message),{quality:proof});};
   if(!proof.exhaustive)fail('玩法状态搜索超出预算，尚不能证明选择与难度');
+  if(target?.reserve==='sprint'&&(!proof.sprint||proof.resets))
+    fail('计时送达需要真正的行程和免费重发。Require one remote live delivery on every win. After expiry allow the same sender to restart without changing reserves or progress.');
+  if(target?.reserve==='mix'&&proof.reversibleRoutes)
+    fail('配比挑战不应重复换向任务。Use resource transfers instead of a reversible switch.');
   if(target?.journey&&!proof.journey)fail('必须操作继承装置。Require #3 kind memory on every win. Keep memory read-only. '+
     (target.journey==='reset'?'At #3 raise a reserve and drain the other. Require a reset keeping that amount and restoring the other resource. No canal.':
       target.journey==='spatial'?'Keep the canal open from #3 until crossing. Require far-bank work without a reset.':'Require a reversible change on every win. Dry land, no reset needed.'));

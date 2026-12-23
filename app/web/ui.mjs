@@ -23,7 +23,7 @@ import {deviceNumber,deviceReference,deviceRules,numberedName} from '../game/ass
 import {exitName} from '../game/station-names.mjs';
 import {deviceRoutes,planWalk} from '../game/navigation.mjs';
 import {hintInWorker} from './hints.mjs';
-import {normalizeDirector,directorLabel,resourceRoute,bloomRoute,pulseOpening,crossingOpening,prismOpening,deviceRoute,journeyRoute} from '../game/director.mjs';
+import {normalizeDirector,directorLabel,resourceRoute,bloomRoute,pulseOpening,crossingOpening,prismOpening,deviceRoute,journeyRoute,reserveOffer} from '../game/director.mjs';
 import {choiceHistory,pairedExit} from './progression.mjs';
 import {prismRay} from '../game/prism-proof.mjs';
 import {prismGuide,prismStatus} from './prism-guide.mjs';
@@ -73,7 +73,7 @@ const arrows = {
 };
 
 const example = new URLSearchParams(location.search).get('demo');
-const demo = ['seedling','prism','depot','balance','echo','loom','tide','garden','pollen','winter','ferry','harbor','rain','aurora'].includes(example)
+const demo = ['seedling','prism','depot','balance','echo','loom','tram','tide','garden','pollen','winter','ferry','harbor','rain','aurora'].includes(example)
   ? await (await import('./offline-demo.mjs'))[example+'Run']() : null;
 if (demo) {
   const back = document.createElement('a');
@@ -828,6 +828,14 @@ function challengePreview(fact,mode='auto') {
         description:en?'Operate it and switch routes to finish.':'用上它，再来回换向完成任务。'};
     }
   }
+  if(mode==='auto'&&fact.definition.type==='resource'&&pairedExit(run)){
+    const offer=reserveOffer(fact,choiceHistory(run,fact,mode),run.index+1);
+    const en=language==='en';
+    if(offer==='mix')return {label:en?'Two recipes':'雨电配方',
+      description:en?'Trade to finish with more water or more charge.':'调配水电，选择多留水还是电。'};
+    if(offer==='sprint')return {label:en?'Timed delivery':'限时送达',
+      description:en?'Race the clock. Retry for free if late.':'倒计时内送达，超时可免费重发。'};
+  }
   const route=mode==='auto'?resourceRoute(fact,run.puzzleHistory):mode;
   if (!route) return null;
   if(route==='cargo'){
@@ -1198,7 +1206,7 @@ function revealPreview(record) {
   const trade=run.verification?.factRoute==='exchange';
   const flower=run.verification?.quality?.bloomRoute;
   const quality=run.verification?.quality;
-  const warning=!won&&(!branch||branch.stranded)&&(flower||trade||guidedRoom()||quality?.deviceRoute||quality?.journey||quality?.ferry||quality?.cargo||currentResetChoices()!==null)&&
+  const warning=!won&&(!branch||branch.stranded)&&(flower||trade||run.verification?.reserve||guidedRoom()||quality?.deviceRoute||quality?.journey||quality?.ferry||quality?.cargo||currentResetChoices()!==null)&&
     resetWarning(run.room,fact,run.verification,language,undefined,run.current);
   element('preview-consequence').classList.toggle('unwinnable',Boolean(warning));
   if(warning){

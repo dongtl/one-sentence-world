@@ -5,11 +5,11 @@ import {assertInheritance} from '../game/facts.mjs';
 import {checkDraft} from '../game/harness.mjs';
 import {generationPlan} from '../game/rooms.mjs';
 import {mergeAssetLibrary, validateCarriedFact} from '../game/schema.mjs';
-import {deviceKey,readPuzzleHistory,reviewPuzzle,puzzleHistoryEntry} from '../game/puzzle-quality.mjs';
+import {deviceKey,reserveKey,readPuzzleHistory,reviewPuzzle,puzzleHistoryEntry} from '../game/puzzle-quality.mjs';
 import {compilePuzzle} from '../game/puzzle-program.mjs';
 import {validateRoom} from '../game/schema.mjs';
 import {projectProgram,projectVerification} from '../game/diagnostic-data.mjs';
-import {normalizeDirector,readDirectorContract,directorTarget} from '../game/director.mjs';
+import {normalizeDirector,readDirectorContract,directorTarget,reserveOffer} from '../game/director.mjs';
 const stable=value=>JSON.stringify(value,(_,item)=>item&&typeof item==='object'&&!Array.isArray(item)?
   Object.fromEntries(Object.keys(item).sort().map(key=>[key,item[key]])):item);
 
@@ -23,9 +23,15 @@ export function pairedExit(run){
 export function choiceHistory(run,fact,mode){
   const rows=readPuzzleHistory(run.puzzleHistory);
   for(const row of rows)delete row.deviceChoice;
-  if(rows.length&&mode==='auto'&&pairedExit(run)&&fact.definition.type==='boolean'&&fact.sourceRoomId===run.room.id){
-    const role=run.startFact.definition.id===fact.definition.id?'older':'earned';
-    rows.at(-1).deviceChoice={role,key:deviceKey(fact),index:run.index+1};
+  if(rows.length&&mode==='auto'&&pairedExit(run)&&fact.sourceRoomId===run.room.id){
+    const latest=rows.at(-1),index=run.index+1;
+    if(fact.definition.type==='boolean'){
+      const role=run.startFact.definition.id===fact.definition.id?'older':'earned';
+      latest.deviceChoice={role,key:deviceKey(fact),index};
+    }else if(index>3||(!run.verification?.quality?.prism&&!run.verification?.quality?.bloomRoute)){
+      latest.deviceChoice={role:'reserve',key:reserveKey(fact),index};
+      if(!reserveOffer(fact,rows,index))delete latest.deviceChoice;
+    }
   }
   return rows;
 }
@@ -107,7 +113,7 @@ export async function advanceRun(run, request, {generateRemote, generateOffline,
       assetProof: level.assetProof,factProof: level.factProof,source: level.source,provenance: level.provenance,
       collaboration: level.collaboration ?? [],...(body.qualityVersion===1?{
         qualityVersion:1,quality:level.quality,brief:level.brief,design:level.design,...(body.director?{director:readDirectorContract(body.director)}:{}),
-        factRoute:target.factRoute,diagnosticId:level.diagnosticId??null,diagnosticSaved:level.diagnosticSaved??null}:{} )}};
+        factRoute:target.factRoute,reserve:target.reserve,diagnosticId:level.diagnosticId??null,diagnosticSaved:level.diagnosticSaved??null}:{} )}};
   if(body.qualityVersion===1)nextRun.verification=projectVerification(nextRun.verification);
   return {nextRun,level};
 }

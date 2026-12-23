@@ -58,8 +58,6 @@ In v0.35 all 32 tested pairs after the fog crossing repeated the same station or
 
 Finish the [Two-stroke depot](http://127.0.0.1:4173/?demo=depot) and open **Keep one fact**. On automatic, keeping the plant gives you a reserve puzzle. Keep the freight gate instead to open a waterway. The demo uses its own save.
 
-![Four facts at the depot exit. The plant stores a reserve and the freight gate opens a canal.](docs/images/ui-v037-journey-en.png)
-
 When two devices are available in later generated rooms, check both cards. Either device can take on a different job next time. The one you keep appears as **#3** with its original appearance and state. Even a plant without a flower works.
 
 * **Store and reset.** Build up a reserve at #3. Keep that amount through a reset to recover the other resource.
@@ -69,6 +67,19 @@ When two devices are available in later generated rooms, check both cards. Eithe
 The automatic offers skip the last task family. You can still carry water or charge, or choose a challenge by hand. The game generates only the room you confirm. The same checks apply to AI designs and built-in rooms.
 
 Run `npm run measure:journeys` for six early exits and three 25-room campaigns. In v0.37 the two choices had different mechanics in all 81 pairs and different station patterns in 80. All 162 solutions used #3. Run `npm run verify:journeys` to check both languages and the three themes with disposable saves.
+
+### What can an empty battery do?
+
+Try the [Last tram](http://127.0.0.1:4173/?demo=tram) offline with a separate save. Power up at #3. Your carried charge sets the starting mark. Use the boost at #5 at least once and crank at #4 to land on the marked number. Return to #3 to dispatch. Only turns count, so take your time planning.
+
+* Stamp at #6 with two or more beats left for full water and one charge.
+* Wait until one beat remains to fill the battery and keep your water. Missed it? Return to #3 and dispatch again for free.
+
+![Even with empty reserves, four cards offer two recipes, a timed delivery, a switch workshop and a reset.](docs/images/ui-v038-four-en.png)
+
+On ordinary four-card exits, automatic mode keeps both device jobs. If a resource would duplicate one of them, water offers **Two recipes** and charge offers **Timed delivery**. In the garden, even an empty tank can start a seed with charge. Choose the trade that leaves more water or more charge. Only the fact you confirm travels onward. The opening tutorials and manual challenges keep their own rules.
+
+In v0.38, `npm run measure:four` replayed 72 branches at 18 exits. Resource and device tasks overlapped at 15 exits before this change and none afterward. Five exits still share an abstract visit order. Run `npm run measure:four -- --long` to replay two 45-room paths from a simulated late starting point. Run `npm run verify:four` to check four screen sizes, both languages, three themes and a missed tram with a reload.
 
 ### One telegram before the storm
 
@@ -233,16 +244,16 @@ After catching, light the harbor in receive mode to keep your power. Switch back
 
 ### Keep the water or the charge?
 
-Leave the lighthouse with **1 water and 3 charge**. With **Choose automatically**, keeping the water requires a one-fact reset in the next room. Keeping the full battery gives you a timed challenge. Compare both cards before confirming. You can edit your sentence or choose a challenge manually. No room is generated while you compare the cards.
+Leave the lighthouse with **1 water and 3 charge**. With **Choose automatically**, water leads to a choice of two recipes and the full battery gives you a timed challenge. The seedling offers the reset. Compare all four cards before confirming. You can edit your sentence or choose a challenge manually. No room is generated while you compare the cards.
 
-![The water card promises a required reset. The battery card promises a timed challenge.](docs/images/ui-v020-routes-en.png)
+![The lighthouse exit offers two recipes, a timed challenge, a reset and a crossing.](docs/images/ui-v038-echo-en.png)
 
 | Resource kept | 0 or 1 unit | 2 or 3 units |
 | --- | --- | --- |
 | Water | Memory reset | Terrain crossing |
 | Charge | Reversible routes | Timed challenge |
 
-These are starting preferences. When both previous rooms used the preferred mechanic, the other one in the row takes over. After a recent crossing followed by a reset, two or three water can also lead to a tradeoff with two verified finishes. The game leaves at least five other rooms between these automatic trades and spaces out crossings afterward. The preview shows the resulting challenge. A manual selection takes priority. Device facts keep their object and let recent play guide the next challenge. A reset before reaching the exit still stays in the same room.
+These are starting preferences. When both previous rooms used the preferred mechanic, the other one in the row takes over. After a recent crossing followed by a reset, two or three water can also lead to a trade with two verified finishes. Ordinary four-card exits can offer recipes or timed deliveries sooner to avoid duplicating a device task. Check the preview. A manual selection takes priority. A reset before reaching the exit still stays in the same room.
 
 In v0.20, all four lighthouse endings produced different water and charge solutions in offline play. We replayed all eight paths and none worked without the retained fact. The same check runs on 80 recorded resource choices. These are sample results. Mechanics can recur. Run `npm run verify:fact-routes` to test the bilingual previews and saved results with an isolated Chromium profile.
 

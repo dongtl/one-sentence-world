@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (c) 2026 Dong.
-import {crowdedProfile,deviceKey,historyFamily,puzzleTarget,readPuzzleHistory} from './puzzle-quality.mjs';
+import {crowdedProfile,deviceKey,reserveKey,historyFamily,puzzleTarget,readPuzzleHistory} from './puzzle-quality.mjs';
 import {tideLockTitle} from './puzzle-tide.mjs';
 import {harborTarget} from './harbors.mjs';
 export const DIRECTOR_MODES=['auto','exchange','routing','timed','reset','spatial'];
@@ -96,17 +96,30 @@ export function deviceRoute(fact,history,nextIndex){
 }
 // Offer the two jobs outside the previous room's family. Alternate who
 // gets the least recently used job, so a favorite object sees all three.
-export function journeyRoute(fact,history,seed,index){
-  if(fact?.definition?.type!=='boolean'||!fact.subject)return;
-  const rows=readPuzzleHistory(history),choice=rows.at(-1)?.deviceChoice;
-  if(!choice||choice.index!==index||choice.key!==deviceKey(fact))return;
+function journeyJobs(rows){
   const visits=rows.map(row=>{
     const tags=row.profile.split('+');
     return tags.includes('reset')?'reset':tags.includes('spatial')?'spatial':'routing';
   });
-  const pair=['reset','spatial','routing'].filter(job=>job!==visits.at(-1))
+  return ['reset','spatial','routing'].filter(job=>job!==visits.at(-1))
     .sort((a,b)=>visits.lastIndexOf(a)-visits.lastIndexOf(b));
+}
+export function journeyRoute(fact,history,seed,index){
+  if(fact?.definition?.type!=='boolean'||!fact.subject)return;
+  const rows=readPuzzleHistory(history),choice=rows.at(-1)?.deviceChoice;
+  if(!choice||choice.role==='reserve'||choice.index!==index||choice.key!==deviceKey(fact))return;
+  const pair=journeyJobs(rows);
   return pair[(seed+index+Number(choice.role==='earned'))%2];
+}
+
+// The two apparatus jobs depend on history, not on the resource values.
+// Compare the picked card against that pair without transmitting siblings.
+export function reserveOffer(fact,history,index){
+  if(fact?.definition?.type!=='resource')return;
+  const rows=readPuzzleHistory(history),latest=rows.at(-1),hint=latest?.deviceChoice;
+  if(hint?.role!=='reserve'||hint.index!==index||hint.key!==reserveKey(fact)||
+    (latest.devicePair&&index<=3)||!journeyJobs(rows).includes(resourceRoute(fact,rows)))return;
+  return fact.definition.field==='water'?'mix':'sprint';
 }
 export function directorTarget(context){
   const target=puzzleTarget(context),{mode}=normalizeDirector(context.director);
@@ -126,6 +139,12 @@ export function directorTarget(context){
       ...(journey==='routing'?{requiresReversibleRouting:true}:{})};
     const factRoute=resourceRoute(context.remembered,context.history);
     if(!factRoute)return target;
+    const reserve=context.director&&reserveOffer(context.remembered,context.history,context.index);
+    if(reserve){
+      const route=reserve==='mix'?'exchange':'timed';
+      return {...target,reserve,factRoute:route,tags:[route,'resource'],minInteractions:4,
+        ...(route==='timed'?{requiresTimeWindow:true}:{})};
+    }
     if(context.director&&pulseOpening(context.remembered,context.history,context.index))
       return {...target,factRoute,usesPulse:true,tags:['timed','resource'],requiresTimeWindow:true};
     const crossing=context.director&&crossingOpening(context.remembered,context.history,context.seed,context.index);

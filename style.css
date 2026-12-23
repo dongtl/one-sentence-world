@@ -551,6 +551,12 @@ dialog h2 { font-size: 23px; }
   /* The heading already says to keep one fact. Keep the fourth card in view. */
   #memory-sheet.device-exit #memory-description {display:none;}
   #memory-sheet.device-exit .branch-choices {margin-block:5px;}
+  /* Keep the mission visible. The full sentence remains on the button
+     for assistive technology and in the confirmation dialog. */
+  #memory-sheet.device-exit .branch-choices strong {
+    overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;
+    -webkit-line-clamp:2;overflow:hidden;
+  }
 }
 .audio-menu {position:relative;}
 .audio-menu>summary {list-style:none;border:1px solid var(--line);background:var(--surface);border-radius:7px;padding:7px 11px;font-size:12px;min-height:36px;cursor:pointer;}

@@ -176,6 +176,8 @@ export function resetWarning(room,fact,verification,language,maxStates=2400,curr
     ? ['取消重置继续操作，或重开本关找回带来的装置状态。','Cancel the reset or restart the room to recover the original device state.']
     : verification?.quality?.bloomRoute
     ? ['返回继续操作，或重开本关找回带来的花。','Go back to continue, or restart the room to recover the flower.']
+    : verification?.reserve==='sprint'
+    ? ['取消重置继续送达，或重开本关恢复带来的电量。','Cancel to continue the delivery or restart this room to restore the original charge.']
     : verification?.factRoute==='exchange'
       ? ['返回继续兑换，或重开本关恢复起点。','Go back to keep trading, or restart this room to recover.']
       : ['可以返回改选水量或电量。','Go back and keep water or charge instead.'];

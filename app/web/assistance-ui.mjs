@@ -84,14 +84,21 @@ function renderForecast(forecast,rules,room,current,en){
 
 // Use actual field bounds and the branch the engine would execute on arrival.
 // A counter can be supplied by a model or by the offline composer.
-function renderCounter(room,readout,rules,en){
+function renderCounter(room,readout,rules,en,current){
   const meter=element('counter-meter');
   const effects=room.objects.flatMap(o=>o.actions);
   // Exact positive beats need the value BEFORE operating. Preview the
   // actual arrival clock, not the zero left after a successful catch.
   const guards=effects.flatMap(a=>a.when).concat(room.exit.when);
-  const clock=readout.find(r=>r.timer&&guards.some(([key,op,n])=>key===r.field&&op==='='&&n>0));
-  const dial=clock??readout.find(r=>!r.timer&&!r.retained&&!['water','power'].includes(r.field)&&r.max>=2&&r.max<=8&&
+  const timer=readout.find(r=>r.timer&&guards.some(([key,op,n])=>key===r.field&&op==='='&&n>0));
+  // Show the mark that arms a countdown until dispatch. A missed trip
+  // leaves that mark complete, but its original launch is no longer legal.
+  const departure=timer?.value===0?readout.find(r=>!r.timer&&!r.retained&&
+    !['water','power'].includes(r.field)&&r.max>=2&&r.max<=12&&effects.some(a=>a.add[r.field]>0)&&
+    effects.some(a=>a.set[timer.field]>0&&a.when.some(([key,op,n])=>key===r.field&&op==='='&&n===r.max)&&
+      (r.value<r.max||testConditions(a.when,current.values)))):undefined;
+  const clock=departure?undefined:timer;
+  const dial=departure??clock??readout.find(r=>!r.timer&&!r.retained&&!['water','power'].includes(r.field)&&r.max>=2&&r.max<=8&&
     effects.some(a=>a.add[r.field]>0)&&effects.some(a=>a.add[r.field]<0));
   meter.hidden=!dial;
   if(!dial){meter.replaceChildren();meter.removeAttribute('aria-label');return;}
@@ -329,7 +336,7 @@ function renderChoices(bar,room,{phase,status,items},en,selected,busy){
 
 export function renderAssistance({run,locale,selected,busy,rules}){
   const {room,current}=run,en=locale==='en',readout=roomReadout(room,current,locale);
-  renderCounter(room,readout,rules,en);
+  renderCounter(room,readout,rules,en,current);
   renderLoom(room,current,rules,en);
   renderTrades(run,rules,en);
   renderBloom(run,en);

@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Dong.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {advance, stateActions, replay} from '../app/game/engine.mjs';
+import {advance, stateActions, replay, findSolution} from '../app/game/engine.mjs';
 import {captureFact,factSentence} from '../app/game/facts.mjs';
 import {readRoomMemory} from '../app/game/memory.mjs';
 import {greenhouse} from '../app/game/rooms.mjs';
@@ -13,7 +13,7 @@ import {synthesizePuzzle} from '../app/game/puzzle-synthesis.mjs';
 import {projectVerification,projectGenerationRecord} from '../app/game/diagnostic-data.mjs';
 import {advanceRun} from '../app/web/progression.mjs';
 import {persistSavedRun, loadSavedRun} from '../app/web/saves.mjs';
-import {echoRun} from '../app/web/offline-demo.mjs';
+import {echoRun,gardenRun} from '../app/web/offline-demo.mjs';
 import {deviceRecipe} from './helpers/facts-fixtures.mjs';
 
 function victories() {
@@ -63,20 +63,24 @@ function verify(route,proof) {
   if (route==='reset') assert.equal(proof.resetRequired,true);
   if (route==='routing') assert(proof.reversibleRoutes>0);
   if (route==='timed') assert(proof.raceWindows>0);
+  if (route==='exchange') assert(proof.tradeFinishes?.water&&proof.tradeFinishes?.power);
 }
 
 test('all four lighthouse rewards lead to different playable water and charge challenges', async()=>{
   assert.deepEqual([...ends.keys()].sort(),['1,1','1,3','3,0','3,2']);
-  for (const [pair,won] of ends) {
+  for (const [pair,won] of ends) for(const legacy of [true,false]){
     const run=reload(won),rooms=[];
     for (const field of ['water','power']) {
       const req=request(run,field);
-      if (pair==='3,0') delete req.director;
+      if (legacy) delete req.director;
       const low=req.remembered.value<=1;
-      const route=field==='water'?(low?'reset':'spatial'):(low?'routing':'timed');
+      // At this paired exit the apparatus jobs already cover both water
+      // tasks. Old requests keep both. New automatic ones offer recipes.
+      const route=field==='water'?(legacy?(low?'reset':'spatial'):'exchange'):(low?'routing':'timed');
       const {nextRun,level}=await advanceRun(run,req,offline);
       verify(route,level.quality);
       const saved=reload(nextRun);
+      assert.equal(saved.verification.reserve,route==='exchange'?'mix':undefined);
       assert.equal(saved.verification.factRoute,route);
       assert.deepEqual(saved.verification.director,req.director);
       assert.equal(saved.current.values[field],req.remembered.value);
@@ -140,10 +144,19 @@ test('a simulated designer receives the auto challenge and a mismatched result c
   verify('routing',restored.level.quality);
 });
 
+function fullTankExit(){
+  const run=gardenRun(),{room,startFact}=run;
+  const solution=findSolution({...room,exit:{...room.exit,when:[...room.exit.when,['water','=',3]]}},startFact);
+  const current=replay(room,solution.actions,startFact).state;
+  assert(current.won);
+  return {...run,current};
+}
+
 for (const field of ['water','power']) {
   test('auto rejects a simulated '+(field==='water'?'crossing open on entry':'timed operation with an identical expired fallback'),async()=>{
-    const run=ends.get(field==='water'?'3,0':'1,3'),req=request(run,field);
+    const run=field==='water'?fullTankExit():ends.get('1,3'),req=request(run,field);
     const {level:original}=await advanceRun(run,req,offline);
+    verify(field==='water'?'spatial':'timed',original.quality);
     const draft=structuredClone(original.design);
     if(field==='water')draft.terrainWhen=[['water','>=',0]];
     else {
