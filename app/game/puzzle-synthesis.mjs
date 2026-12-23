@@ -11,6 +11,7 @@ import {gardenPuzzle} from './puzzle-garden.mjs';
 import {bloomPuzzle} from './puzzle-bloom.mjs';
 import {pulsePuzzle} from './puzzle-pulse.mjs';
 import {lighthousePuzzle} from './puzzle-lighthouse.mjs';
+import {prismPuzzle} from './puzzle-prism.mjs';
 import {ferryPuzzle} from './puzzle-ferry.mjs';
 import {cargoPuzzle} from './puzzle-cargo.mjs';
 import {synthesizeCrossingPuzzle} from './puzzle-crossing.mjs';
@@ -38,6 +39,7 @@ function alternateFamily(context){
 // Keep its advertised challenge. Water fixes the family, so vary the need
 // to return to a switch. Charge leaves us free to vary the reset itself.
 export function synthesizeAlternative(context,visits,variant){
+  if(context.target?.usesPrism)return prismPuzzle(context);
   if(context.target?.factRoute==='cargo')return cargoPuzzle(context);
   const {target,history=[],remembered}=context;
   if(target.usesBloom)return bloomPuzzle(context);
@@ -94,6 +96,7 @@ function placeLoom(context,beats){
   return loom;
 }
 export function synthesizePuzzle(context){
+  if(context.target?.usesPrism)return prismPuzzle(context);
   if(context.target?.crossing==='beacon')return lighthousePuzzle(context);
   if(context.target?.crossing==='ferry')return ferryPuzzle(context);
   if(context.target?.usesPulse)return pulsePuzzle(context);

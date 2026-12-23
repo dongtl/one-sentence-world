@@ -41,6 +41,18 @@ export const tideRun=()=>demoRun(placed(tideLockPuzzle),'tide-demo-v1',4,'resour
 export const gardenRun=seed=>demoRun(placed(gardenPuzzle),'garden-demo-v1',4,'resource_water',
   {factRoute:'exchange',tags:['exchange','resource'],minDecisions:2},seed);
 export const pollenRun=()=>flowerRun(20261204);
+export async function prismRun(){
+  const initial=seedlingRun();
+  const advance=(run,id)=>{
+    const remembered=captureFact(run.room,run.current,id);
+    return advanceRun(run,{protocolVersion:2,qualityVersion:1,index:run.index+1,seed:run.seed,
+      remembered,phrase:factSentence(remembered),director:{version:1,mode:'auto'},generationMode:'offline'},
+      {generateOffline:body=>generateRoom(body)});
+  };
+  const {level,nextRun:shore}=await advance(initial,'resource_water');
+  shore.current=replay(shore.room,level.solution,shore.startFact).state;
+  return (await advance(shore,level.quality.beacon.light)).nextRun;
+}
 export const ferryRun=()=>demoRun(ferryPuzzle,'ferry-demo-v1',4,'resource_water',
   {factRoute:'spatial',tags:['spatial','resource'],minDecisions:2});
 export const harborRun=()=>demoRun(ferryPuzzle,'harbor-demo-v1',4,'resource_water',

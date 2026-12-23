@@ -1,6 +1,6 @@
 {
   "name": "one-sentence-world",
-  "version": "0.34.0",
+  "version": "0.35.0",
   "private": true,
   "description": "A puzzle game about deciding what the world should remember.",
   "type": "module",
@@ -30,6 +30,8 @@
     "verify:seedling": "node scripts/verify-first-flower-ui.mjs",
     "verify:pulse": "node scripts/verify-pulse-ui.mjs",
     "verify:tidal": "node scripts/verify-tidal-ui.mjs",
+    "verify:prism": "node scripts/verify-prism-ui.mjs",
+    "measure:prism": "node scripts/measure-prism.mjs",
     "measure:seedling": "node scripts/measure-first-flower.mjs",
     "measure:harbor": "node scripts/measure-ferry-balance.mjs",
     "verify:variety": "node scripts/measure-variety.mjs",

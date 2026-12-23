@@ -8,6 +8,7 @@ import {harborName} from '../game/harbors.mjs';
 import {cargoGuide} from './cargo-guide.mjs';
 import {pulseGuide} from './pulse-guide.mjs';
 import {beaconGuide} from './beacon-guide.mjs';
+import {prismGuide} from './prism-guide.mjs';
 import {translate} from '../game/i18n.mjs';
 import {makeState,testConditions} from '../game/engine.mjs';
 const element=id=>document.getElementById(id);
@@ -331,6 +332,9 @@ export function renderAssistance({run,locale,selected,busy,rules}){
   post.hidden=!guide;
   if(guide)renderChoices(post,room,guide,en,selected,busy);
   const beacon=beaconGuide(run,en),bar=element('beacon-guide');
+  const prism=prismGuide(run,en),light=element('prism-guide');
+  light.hidden=!prism;
+  if(prism)renderChoices(light,room,prism,en,selected,busy);
   bar.hidden=!beacon;
   if(beacon){
     renderChoices(bar,room,beacon,en,selected,busy);
@@ -371,7 +375,7 @@ export function renderAssistance({run,locale,selected,busy,rules}){
         (en?'No numeric change at the current values.':'当前数值不会改变。')));return block;
     }));
     const object=room.objects.find(o=>o.id===selected),field=readout.find(r=>r.field===object?.stateField);
-    if(field&&(field.mode||field.max>1))element('inspection-status').textContent=(field.mode?(en?'Mode ':'档位 '):'')+field.value+' / '+field.max;
+    if(!prism&&field&&(field.mode||field.max>1))element('inspection-status').textContent=(field.mode?(en?'Mode ':'档位 '):'')+field.value+' / '+field.max;
   }else content.replaceChildren();
   element('undo-turn').disabled=busy||!(run.undoHistory?.length);
   element('request-hint').disabled=busy||current.won;

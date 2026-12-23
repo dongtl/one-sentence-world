@@ -51,11 +51,15 @@ function normalizeRun(data, greenhouse) {
   const verification = data.verification && Array.isArray(data.verification.attempts) &&
     Number.isInteger(data.verification.impact?.moves) ? data.verification : null;
   const puzzleHistory=readPuzzleHistory(data.puzzleHistory);
-  if(verification?.quality?.ferry||verification?.quality?.cargo||verification?.quality?.pulse||verification?.quality?.beacon){
+  if(verification?.quality?.ferry||verification?.quality?.cargo||verification?.quality?.pulse||verification?.quality?.beacon||verification?.quality?.prism){
     verification.quality=refreshDeliveryProof(room,startFact,verification.quality);
   }
   const latest=puzzleHistory.at(-1);
   if(latest&&!verification?.quality?.ferry)delete latest.ferryChoice;
+  if(latest){
+    if(verification?.quality?.beacon)latest.beaconLight=verification.quality.beacon.light;
+    else delete latest.beaconLight;
+  }
   return {formatVersion: 2, seed: data.seed, index: data.index, room, current, startFact,
     entryPhrase: phrase(data.entryPhrase), latestPhrase: phrase(data.latestPhrase),
     recent: Array.isArray(data.recent) ? data.recent.filter(item => typeof item === 'string' && item.length < 5200).slice(-6) : [],

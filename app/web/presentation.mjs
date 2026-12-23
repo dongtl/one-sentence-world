@@ -164,6 +164,8 @@ export function resetWarning(room,fact,verification,language,maxStates=2400,curr
     ? ['可以返回继续当前路线，或重开本关恢复带来的货物。','Go back to continue your route or restart this room to restore the original cargo.']
     : verification?.quality?.ferry
     ? ['返回继续交货，或重开本关恢复通航条件。','Go back to deliver the cargo or restart this room to restore departure access.']
+    : verification?.quality?.prism
+    ? ['返回取消重置，或重开本关找回灯光。','Cancel this reset or restart the room to recover the light.']
     : verification?.quality?.beacon
     ? current&&atBeaconChoice({room,current,verification})
       ? ['返回改选水量或灯光，也可以重开本关恢复满水。','Go back to choose water or light, or restart the room to restore a full tank.']

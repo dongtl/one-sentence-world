@@ -158,6 +158,9 @@ export function modelFromEnvironment(env, request = fetch) {
       const variety=varietyEvidence(history);
       const post=target?.usesPulse?pulseSites(seed):null;
       const beacon=target?.crossing==='beacon';
+      const optical=target?.usesPrism?{layout:'open',grid:['#########',...Array(5).fill('#.......#'),'#########'],
+        deviceSlots:[[3,1],[6,1],[3,4],[6,4]]}:null;
+      const sites=optical??post;
       return complete([
         'Design an ORIGINAL small puzzle program as valid JSON. No reference room is supplied. Invent actual mechanics satisfying target, not a memory detector followed by a latch. The engine, not your prose, checks solvability, required interactions, consequential choices and recent repetition.',
         previous?'REPAIR FORMAT: previous is your retained draft. Prefer {"patch":{...}} instead of rewriting it. Allowed patch keys: title,intro,challenge,resources,fields,devices,exit,outgoing,timers,layout,terrainWhen. Omitted data stays intact. resources merge by resource name; fields merge by alias (null removes a bad field); devices merge by key, and an actions array replaces that device whole actions array. {"key":"id","remove":true} removes a device. Never accidentally discard a valid memory dependency or resource exchange. Repair missingTags using the measured counterexample and the explicit budget constraints. A complete corrected program is also accepted.':'FIRST SUBMISSION: return the complete program, not a patch.',
@@ -167,11 +170,15 @@ export function modelFromEnvironment(env, request = fetch) {
           : 'memory is a BUILT-IN alias, NOT a field to declare. Correct fields example: {"primed":{"start":0,"max":1,"label":{"zh":"装置已蓄能","en":"Device charged"}},"done":{"start":0,"max":1,"label":{"zh":"封印已开启","en":"Seal open"}}}. Use {"field":"memory","op":"=","value":carried.value} in a mandatory winning operation. Never put memory in fields. If carried.sameResource is water or power, memory and that resource are the SAME field; its actual initial value is carried.value regardless of resources. Otherwise memory is binary and initially equals carried.value. Compiler preserves the original object; create a different outgoing device.',
         ...(target?.harbor?['Honor target.harbor. For BOTH manual starts (2 and 3 units), the shortest manual win minus the shortest express win at 3 must be between target.harbor.min and target.harbor.max turns inclusive. Include all walking, work and the exit. A near harbor needs a short trip, a far harbor a long one. Adjust real distances and operations, not labels.']:[]),
         'Device JSON: {key:"short_id",kind:one of programGuide.objectKinds,label:{zh,en},hint:{zh,en},actions:[action,...]}. Optional at:[x,y]. Optional stateField is the alias of its primary binary field, not water/power; the compiler always binds the outgoing display. Device tiles block walking.',
-        post
+        target?.usesPrism
+          ? 'Design a two-face prism with linked mirrors. Use layout open, water=3, power=3. Use five devices in order. #3 kind:memory is the original lighthouse at [1,1]. Omit its label, at and stateField. Give it a bilingual hint and one action requiring memory=1, ray=0, done=0 and setting ray=1. #4 at [x,1] has stateField turn. #5 at [b,1] and #6 at [x,y] both have stateField pair. #7 prism at [b,y] emits the outgoing fact with property prism and field done. Choose x=3 or 4, b=5 or 6, y=3 to 5. Use only binary fields ray and done starting at zero, turn and pair starting BOTH 0 or BOTH 1. No clocks. Invent the bilingual setting, hints and names.'
+          : post
           ? 'Timed dispatch. Use floorPlan.layout and explicit at from floorPlan.deviceSlots in order for five distinct roles #3 through #7. The two passive gauges are #1 and #2. These sites leave exactly two spare turns direct and one via relay with floorPlan.turns. You may recalibrate another dry layout with a single approach to #3. Invent your own setting, device kinds, names and effects.'
           : 'Prefer layout = programGuide.floorPlan.layout. Its grid uses # for walls, . for floor and ~ for water. Coordinates [x,y] start at [0,0] at top left. For this layout use only distinct floorPlan.deviceSlots. Explicit at positions are reserved first, then free slots in the given order. Check actual travel before setting a time window. Older open/ring/split/canal layouts use programGuide.deviceSlots instead.',
         'Action JSON: {when:[{field:"declared_alias",op:"=",value:integer},...],set:{field:integer},add:{field:integer},text:{zh,en}}. op is = or >= or <=. Conditions use named objects. First matching action executes. Effects use explicit numbers, not expressions. Use add for resource costs. Resource values clamp at 0..3. No failure/no-op actions: Remove them entirely; the engine displays unmet requirements. No empty effects or add:0.',
-        beacon
+        target?.usesPrism
+          ? 'All #4..7 actions require ray=1 and done=0. #4 toggles turn reversibly between 0 (right) and 1 (down). Both #5 and #6 each toggle the same pair field reversibly. The beam hits the top only at turn=0 pair=1, left only at turn=1 pair=0. #7 has four actions. Top at 3/3 spends 2 water. Left at 3/3 spends 2 power. Left at 1/3 or top at 3/1 sets done=1 for free. No other changes. Exit requires ray=1 AND done=1. The prism is the only writer of done and the outgoing device.'
+          : beacon
           ? 'Use a far lighthouse as the outgoing memory, independent of the final arrival. Declare lit and home as binary fields starting at zero. outgoing: {device:"tower",field:"lit",property:"beacon",label:{zh,en},statements:{zh:[falseSentence,trueSentence],en:[falseSentence,trueSentence]}}. Require lit=1 AND home=1 at the exit. Only the lighthouse can write lit.'
           : 'Use a terminal binary field named done, starting 0. Declare outgoing.field in fields as {start:0,max:1}; use done for that field. outgoing JSON: {device:"chosen_device_key",field:"done",property:"short_id",label:{zh,en},statements:{zh:[falseSentence,trueSentence],en:[falseSentence,trueSentence]}}. One successful action ON that device must set done:1. exit MUST include {field:"done",op:"=",value:1}. Do not create a second unused final signal.',
         'A real choice has two useful available operations with different win feasibility or remaining interaction counts. Design resource allocation, conversion, ordering, reversible modes or timing that causes such a choice. Walking, pointless punishment buttons and cosmetic changes do not qualify. The independent solver checks this; do not enumerate a state graph yourself.',
@@ -203,13 +210,13 @@ export function modelFromEnvironment(env, request = fetch) {
         target?.preferResetFork
           ? 'This player already solved a reset. If possible offer two viable ways forward from the SAME prepared state: keep water or keep charge. Change both resources away from their defaults using the incoming memory. Require a reset. Each branch should then win without another reset via different station visits, one ending with more water and the other with more charge. Preserve the required challenge even if only one branch works. Avoid promising an unverified ending.'
           : '',
-        target?.factRoute&&!target.usesBloom
+        target?.factRoute&&!target.usesBloom&&!optical
           ? 'This automatic resource challenge must have no winning route without the carried amount, even via a different approach or legal resets. Gate a real operation on memory before devices can reproduce that amount. Keep choices after activation. If feedbackEvidence.reason is memory-bypass, withoutMemory.route lists the first operations of a real bypass with device keys, zero-based operation indices and reset markers. Close that route while preserving the intended solution.'
           : '',
         variety.lastVisits&&!previous
           ? 'Compare with variety.lastVisits even across families. reset marks a one-fact reset in the preceding verified solution. returnVisit means revisiting a device after another station within one life. If the contract allows, vary one of these decisions. An extra station in a straight line or pressing the same button twice does not count. Preserve the requested challenge.'
           : '',
-        target?.usesBloom?'':variety.recentPrisms>0&&['routing','timed'].includes(target?.factRoute)&&!previous
+        target?.usesBloom||optical?'':variety.recentPrisms>0&&['routing','timed'].includes(target?.factRoute)&&!previous
           ? 'Recent rooms already used mirror returns. Invent a different decision, for example linked switches that flip pairs of lights and a single reversible control. Two distinct reachable finishes could save different resources. Avoid reusing a recent linked pattern. If timed, make expiry matter and allow a free retry. Preserve every target requirement.'
           : variety.lastProductionChain&&!previous
           ? 'The previous solution used a memory-gated pump and a resource-consuming console. Avoid repeating these jobs even with different names, extra conversions or a reversed order. Consider leaving a station to change a signal, then returning for a different action. For a timed challenge allow a free retry after expiry and a deliberate choice of when to act. Keep the requested contract.'
@@ -221,7 +228,7 @@ export function modelFromEnvironment(env, request = fetch) {
         sameResource:['water','power'].includes(remembered.definition.field)?remembered.definition.field:null,
         subject:remembered.subject?.label??remembered.definition.label,
         statement:remembered.definition.statements[remembered.value]},history,target,director,attempt,feedback,feedbackEvidence,previous,
-        programGuide:{objectKinds:target?.usesBloom?[...OBJECT_KINDS,'memory']:OBJECT_KINDS,entry:[1,5],exit:[7,1],floorPlan:post??floorPlan(layout,{index,seed,remembered}),deviceSlots:post?.deviceSlots??[[3,1],[5,1],[7,3],[3,5],[5,5],[7,5]],
+        programGuide:{objectKinds:target?.usesBloom||optical?[...OBJECT_KINDS,'memory']:OBJECT_KINDS,entry:[1,5],exit:[7,1],floorPlan:sites??floorPlan(layout,{index,seed,remembered}),deviceSlots:sites?.deviceSlots??[[3,1],[5,1],[7,3],[3,5],[5,5],[7,5]],
           reservedFloor:post?[[1,2],[2,5]]:[[1,1],[1,2],[2,5]],mapSize:[9,7],maxResources:3,maxFieldCount:9,maxActiveDevices:6}},deadline);
     },
     async design({ protocolVersion = 1, index, seed, remembered, attempt, feedback, previous, plan, recent, library, example }, deadline) {

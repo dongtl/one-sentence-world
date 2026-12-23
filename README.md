@@ -29,6 +29,18 @@ Choose **“The water tank is full”** at the greenhouse exit. Sail from #3 and
 
 Guide the ship home at #7 and leave through #8. Keeping the empty battery strands the ship. Use **Restart room** to try again. In the campaign, the same full tank can also lead to [Twin ferries](http://127.0.0.1:4173/?demo=ferry). The preview stays the same when you return to the same greenhouse exit.
 
+### Bring the light into the next room
+
+At the lighthouse exit, keep **“The beacon is lit.”** with automatic selection, or open the [Twin prism demo](http://127.0.0.1:4173/?demo=prism). The same lighthouse is now #3. Open its shutter to send a beam across the board.
+
+![The beam reaches the prism from above. The first catch costs two water.](docs/images/ui-v035-prism-en.png)
+
+* **#4** steers the beam right or down. **#5 and #6** share an axle. Turning either moves both. Try as many adjustments as you like.
+* When the beam hits **#7**, catch it there. You can change your mind until you catch the first beam. Top first costs 2 water and leaves a full battery. Left first costs 2 charge and leaves a full tank.
+* Aim at the other face and catch the light again for free. Leave through **#8**. Keep the water level, the charge, the new prism or the original light.
+
+The demo has its own local save. **Restart room** restores the light if you lose it in a reset. It also lets you try the other order.
+
 ### One telegram before the storm
 
 Choose **“The battery is full”** and leave the challenge on automatic. At **Storm Post**, send from #3. The demo gives you 9 turns. Reading and thinking cost nothing. The two route buttons above the map count both walking and operating devices.
@@ -42,6 +54,8 @@ Missed the signal? Return to #3 and resend for free, even after using the relay.
 
 <details>
 <summary>How we tested the opening</summary>
+
+In v0.34 the lighthouse had no controls in any of 32 continuations from 16 openings. With v0.35, both first faces worked from every arrival. Run `npm run measure:prism` to replay all 64 wins and test four memories at each exit. Run `npm run verify:prism` to check the beam, undo, reload and both orders in an isolated profile.
 
 Before the flower update, keeping the flower and keeping the charge led to identical sequences of device operations in 5 of 16 offline openings. Now every flower route requires using the seedling. Six openings led to pollination and ten to winter. A second sample of 12 split evenly. All 84 rooms across the three choices were solvable. Disabling the plant's actions made all 28 flower rooms unsolvable.
 

@@ -23,7 +23,9 @@ import {deviceNumber,deviceReference,deviceRules,numberedName} from '../game/ass
 import {exitName} from '../game/station-names.mjs';
 import {deviceRoutes,planWalk} from '../game/navigation.mjs';
 import {hintInWorker} from './hints.mjs';
-import {normalizeDirector,directorLabel,resourceRoute,bloomRoute,pulseOpening,crossingOpening} from '../game/director.mjs';
+import {normalizeDirector,directorLabel,resourceRoute,bloomRoute,pulseOpening,crossingOpening,prismOpening} from '../game/director.mjs';
+import {prismRay} from '../game/prism-proof.mjs';
+import {prismGuide,prismStatus} from './prism-guide.mjs';
 import {atBeaconChoice,beaconPreview} from './beacon-guide.mjs';
 import {rememberCommand,undoCommand} from './undo.mjs';
 import {createThemeController} from './themes.mjs';
@@ -56,7 +58,7 @@ const languagePicker = element('language');
 let themeStorage;try{themeStorage=localStorage}catch{}
 const themeController=createThemeController({storage:themeStorage,document,onChange:()=>{
   draw();
-  if(atGreenhouseExit()||atBeaconChoice(run))renderMemoryChoices();
+  if(illustratedChoices())renderMemoryChoices();
 }});
 element('theme').value=themeController.current();
 element('theme').addEventListener('change',()=>themeController.set(element('theme').value));
@@ -70,7 +72,7 @@ const arrows = {
 };
 
 const example = new URLSearchParams(location.search).get('demo');
-const demo = ['seedling','depot','balance','echo','loom','tide','garden','pollen','winter','ferry','harbor','rain','aurora'].includes(example)
+const demo = ['seedling','prism','depot','balance','echo','loom','tide','garden','pollen','winter','ferry','harbor','rain','aurora'].includes(example)
   ? await (await import('./offline-demo.mjs'))[example+'Run']() : null;
 if (demo) {
   const back = document.createElement('a');
@@ -256,7 +258,8 @@ function meter(id, value) {
 
 function draw() {
   const boats=run.verification?.source==='offline'?run.verification.quality?.ferry:null;
-  paintBoard(canvas,run.room,run.current,themeController.current(),routeOverlay,boats,cargoInstruments(run.verification));
+  paintBoard(canvas,run.room,run.current,themeController.current(),routeOverlay,boats,cargoInstruments(run.verification),
+    prismRay(run.room,run.current,run.verification?.quality?.prism));
 }
 
 function placeMarker(node, room, x, y) {
@@ -318,6 +321,7 @@ function tradeRate(object,route){
 }
 
 function renderMarkers(room, current, target, inspectionId, routes) {
+  boardWrap.toggleAttribute('data-prism',Boolean(run.verification?.quality?.prism));
   if (room !== markerRoom) {
     markerRoom = room;
     mapMarkers = [...room.objects, { id: EXIT_MARKER, at: room.exit.at, label: '出口', kind: 'exit' }]
@@ -336,7 +340,9 @@ function renderMarkers(room, current, target, inspectionId, routes) {
     const route=routes.get(id);
     const rate=run.verification?.quality?.tradeFinishes&&!current.won&&tradeRate(object,route);
     if(!rate)delete status.dataset.trade;
-    if(rate){
+    const optical=prismStatus(run,id,language==='en');
+    if(optical)status.textContent=optical;
+    else if(rate){
       status.textContent=rate.label;
       status.dataset.trade=rate.ready?'ready':'blocked';
     }else if(!current.won&&object?.actions.length&&!route){
@@ -404,6 +410,8 @@ function renderInspector(inspection,rules,id) {
     status.dataset.tone='blocked';
     status.textContent=language==='en'?'Out of reach':'暂时无法靠近';
   }
+  const optical=prismStatus(run,id,language==='en');
+  if(optical){status.hidden=false;status.textContent=optical;}
   if(inspectionAction?.type==='walk')inspectionButton.setAttribute('aria-describedby','operation-forecast');
   else inspectionButton.removeAttribute('aria-describedby');
   if(inspectionAction){
@@ -600,7 +608,8 @@ function render() {
   const type = ROOM_NAMES[room.technique];
   const open = testConditions(room.exit.when, current.values);
   const mission = missionFor(room, current);
-  const inspectionId = selected ?? mission.target ?? room.objects.find(o=>o.actions.some(a=>testConditions(a.when,current.values)))?.id;
+  const receiver=prismGuide(run,language==='en')?.items[0]?.device.id;
+  const inspectionId = selected ?? receiver ?? mission.target ?? room.objects.find(o=>o.actions.some(a=>testConditions(a.when,current.values)))?.id;
   const inspection=inspectMarker(room,current,inspectionId);
   const routes=deviceRoutes(room,current);
   const rules=deviceRules(room,current,inspectionId,language,routes);
@@ -678,6 +687,10 @@ function render() {
     const en=language==='en';
     element('memory-sheet-title').textContent=en?'What survives the tide?':'潮水过后留下什么？';
     element('memory-description').textContent=en?'Return to shore with one true fact. Your choice changes the second crossing.':'只能带一句话回到岸边。这次选择决定第二次怎么渡河。';
+  }else if(atPrismExit()){
+    element('memory-sheet-title').textContent=language==='en'?'Keep one fact':'保留一句话';
+    element('memory-description').textContent=language==='en'?
+      'Take one supply, the light or the prism.':'带走一种资源、灯光或棱镜。';
   }else if(currentResetChoices()){
     element('open-memory').textContent=language==='en'?'Reset with water or charge':'留水或留电重置';
     element('memory-sheet-title').textContent=language==='en'?'Choose a route':'选择重置后的路线';
@@ -726,7 +739,7 @@ function render() {
     if(brief?.goal?.[language==='en'?'en':'zh'])element('mission-description').textContent=brief.goal[language==='en'?'en':'zh'];
     else setText(element('mission-description'),'下方是出口真正需要的状态。查看设备的条件和后果，再决定操作顺序。');
   }
-  renderMarkers(room, current, hintTarget??mission.target, inspectionId,routes);
+  renderMarkers(room, current, hintTarget??receiver??mission.target, inspectionId,routes);
   setText(element('generation-mode'), demo ? '离线试玩' : stateOfModel === 'model' ? 'AI 已配置' : '内置生成');
   const chooser=element('next-generation-mode');
   chooser.querySelector('[value=ai]').disabled=stateOfModel!=='model';chooser.disabled=busy;
@@ -783,6 +796,10 @@ function challengePreview(fact,mode='auto') {
   if(mode==='auto'&&pulseOpening(fact,run.puzzleHistory,run.index+1)){
     return {label:directorLabel('timed',language),description:language==='en'?
       'Go direct or relay for full water or charge.':'直送或中继，选满水或满电。'};
+  }
+  if(mode==='auto'&&prismOpening(fact,run.puzzleHistory,run.index+1)){
+    return {prism:true,label:language==='en'?'Twin prism':'双面棱镜',description:language==='en'?
+      'Aim this lighthouse with linked mirrors. Choose which face lights first.':'用联动镜引导灯光，选择棱镜先从哪一面收光。'};
   }
   const flower=mode==='auto'&&bloomRoute(fact,run.puzzleHistory,run.seed,run.index+1);
   if(flower){
@@ -841,6 +858,13 @@ function atGreenhouseExit(){
   return run.index===0&&run.room.technique==='greenhouse'&&run.current.won;
 }
 
+function atPrismExit(){
+  return run.current.won&&Boolean(run.verification?.quality?.prism);
+}
+function illustratedChoices(){
+  return atGreenhouseExit()||atBeaconChoice(run)||atPrismExit();
+}
+
 function choiceArt(fact){
   const id=fact.definition.objectId;
   const kind=fact.definition.field==='water'?'tank':'battery';
@@ -856,8 +880,9 @@ function choiceArt(fact){
 }
 
 function renderMemoryChoices() {
-  const opening=atGreenhouseExit()||atBeaconChoice(run),list=element('memory-choices');
+  const opening=illustratedChoices(),list=element('memory-choices');
   memorySheet.classList.toggle('opening',opening);
+  memorySheet.classList.toggle('prism-exit',atPrismExit());
   // Match reading and tab order. In regular rooms keep the original form.
   if(opening&&list.parentElement!==memoryPanel)element('director-panel').before(list);
   if(!opening&&list.parentElement!==element('memory-form'))element('memory-form').prepend(list);
@@ -883,7 +908,7 @@ function renderMemoryChoices() {
     title.textContent = factSentence(fact,language,run.room);
     const detail = document.createElement('span');
     const branch=challengePreview(fact,element('director-mode').value);
-    if (branch && (fact.definition.type==='resource'||branch.flower||opening)) {
+    if (branch && (fact.definition.type==='resource'||branch.flower||branch.prism||opening)) {
       const label=document.createElement('span');
       label.className='challenge-name';
       if(choices){
@@ -937,7 +962,7 @@ function showError(message) {
 const narrowLayout=()=>document.documentElement.dataset.playLayout==='narrow';
 function guidedRoom(){
   const quality=run.verification?.quality;
-  return quality?.beacon?'beacon-guide':quality?.pulse?'pulse-guide':null;
+  return quality?.prism?'prism-guide':quality?.beacon?'beacon-guide':quality?.pulse?'pulse-guide':null;
 }
 function revealGuide(focus=true){
   if(!guidedRoom()||run.current.won||!narrowLayout()||document.querySelector('dialog[open]'))return;
@@ -1033,7 +1058,7 @@ function focusMemory({editing=false}={}) {
   audioMenu.open=false;
   memoryPanel.open = true;
   if(!memorySheet.open)memorySheet.showModal();
-  if((atGreenhouseExit()||atBeaconChoice(run))&&!editing){
+  if(illustratedChoices()&&!editing){
     memorySheet.scrollTop=0;
     facts[0].focus({preventScroll:true});
   }else if (run.current.won && !phraseField.value) facts[0].focus();
@@ -1340,7 +1365,7 @@ const ferryComparison=attachFerryComparison(()=>{
   if(awaitingInput()||walking.active())return null;
   return {run,language};
 });
-for(const id of ['ferry-guide','cargo-guide','pulse-guide','beacon-guide'])element(id).addEventListener('click',event=>{
+for(const id of ['ferry-guide','cargo-guide','pulse-guide','beacon-guide','prism-guide'])element(id).addEventListener('click',event=>{
   const button=event.target.closest('button[data-object-id]');
   if(button&&!button.hidden)selectDevice(button.dataset.objectId,button);
 });
@@ -1456,7 +1481,7 @@ window.addEventListener('resize',()=>{
   const narrow=narrowLayout();
   // Reflow between two phone widths can anchor the choice under the
   // sticky toolbar. Ignore height-only resizes from the soft keyboard.
-  const reshaped=atBeaconChoice(run)&&window.innerWidth!==lastPlayWidth;
+  const reshaped=(atBeaconChoice(run)||run.verification?.quality?.prism)&&window.innerWidth!==lastPlayWidth;
   if(narrow&&(!wasNarrow||reshaped)&&!walking.active())requestAnimationFrame(()=>revealGuide(false));
   lastPlayWidth=window.innerWidth;
   wasNarrow=narrow;

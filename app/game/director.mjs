@@ -80,9 +80,16 @@ export function pulseOpening(fact,history,nextIndex){
     d?.type==='resource'&&d.id==='resource_power'&&d.field==='power'&&d.subjectId==='world_battery'&&
     d.property==='charge'&&!readPuzzleHistory(history).length;
 }
+export function prismOpening(fact,history,nextIndex){
+  const rows=readPuzzleHistory(history),d=fact?.definition;
+  return nextIndex===2&&rows.length===1&&d?.type==='boolean'&&fact.value===1&&
+    Boolean(fact.subject&&d.objectId&&rows[0].beaconLight&&d.id===rows[0].beaconLight);
+}
 export function directorTarget(context){
   const target=puzzleTarget(context),{mode}=normalizeDirector(context.director);
   if(mode==='auto'){
+    if(context.director&&prismOpening(context.remembered,context.history,context.index))
+      return {...target,factRoute:'routing',usesPrism:true,tags:['resource','routing'],requiresReversibleRouting:true,minInteractions:6};
     // Older clients without a director never offered the tutorial branch.
     const flower=bloomRoute(context.remembered,context.history,context.seed,context.director?context.index:undefined);
     if(flower)return {...target,factRoute:flower,usesBloom:true,tags:[flower,'resource'],

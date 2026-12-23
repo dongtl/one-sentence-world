@@ -7,6 +7,7 @@ import {verifyFerry} from './puzzle-ferry.mjs';
 import {verifyCargo} from './puzzle-cargo.mjs';
 import {verifyPulse} from './pulse-proof.mjs';
 import {verifyBeacon} from './beacon-proof.mjs';
+import {verifyPrism} from './prism-proof.mjs';
 
 const DIRECTIONS=[[0,-1],[1,0],[0,1],[-1,0]];
 const TAGS=['resource','exchange','routing','ordering','timed','reset','spatial'];
@@ -15,6 +16,7 @@ const familyFor=tags=>tags.includes('reset')?'reset':tags.includes('spatial')?'c
 export const historyFamily=item=>item?.family??familyFor((item?.profile??'').split('+'));
 export const crowdedProfile=(rows,profile)=>rows.length>=8&&rows.slice(-10).filter(row=>row.profile===profile).length>=6;
 const bloomEntry=bloomRoute=>['timed','reset'].includes(bloomRoute)?{bloomRoute}:{};
+const lightEntry=id=>typeof id==='string'&&/^[a-z][a-z0-9_]{0,63}$/i.test(id)?{beaconLight:id}:{};
 // Older saves have the English title, but no evidence about the devices used.
 const productionTitles=new Set(['Cooling chamber','Pressure regulator','Storage plate'].map(name=>name+' control room'));
 const chainEntry=value=>typeof value==='boolean'?{productionChain:value}:{};
@@ -83,7 +85,7 @@ export function readPuzzleHistory(input) {
     Number.isInteger(item.interactions)&&item.interactions>=0&&item.interactions<=200&&
     Number.isInteger(item.decisions)&&item.decisions>=0&&item.decisions<=10000&&
     Number.isInteger(item.tier)&&item.tier>=1&&item.tier<=4&&typeof item.title==='string'&&item.title.length<=100)
-    .map(({v,mechanics,strategy,profile,interactions,decisions,tier,title,family,pattern,productionChain,tradeChoice,bloomRoute,ferryChoice,cargoField})=>({v,mechanics,strategy,profile,interactions,decisions,tier,title,...patternEntry(pattern),...chainEntry(productionChain),...bloomEntry(bloomRoute),
+    .map(({v,mechanics,strategy,profile,interactions,decisions,tier,title,family,pattern,productionChain,tradeChoice,bloomRoute,ferryChoice,cargoField,beaconLight})=>({v,mechanics,strategy,profile,interactions,decisions,tier,title,...patternEntry(pattern),...chainEntry(productionChain),...bloomEntry(bloomRoute),...lightEntry(beaconLight),
       ...(['water','power'].includes(cargoField)?{cargoField}:{}),
       ...(tradeChoice===true?{tradeChoice:true}:{}),
       ...(ferryChoice===true?{ferryChoice:true}:{}),
@@ -107,6 +109,7 @@ export function puzzleHistoryEntry(proof,brief={}) {
   return {v:1,mechanics:proof.mechanics,strategy:proof.strategy,profile:proof.tags.join('+'),...patternEntry(proof.pattern),...chainEntry(proof.productionChain),
     ...(proof.tradeFinishes?{tradeChoice:true}:{}),
     ...(proof.ferry?{ferryChoice:true}:{}),
+    ...lightEntry(proof.beacon?.light),
     ...(proof.cargo?{cargoField:proof.cargo.field}:{}),
     ...bloomEntry(proof.bloomRoute),
     interactions:Math.min(200,proof.interactions),decisions:Math.min(10000,proof.decisions),tier:proof.tier??1,
@@ -118,13 +121,16 @@ function graphFor(room,fact,maxStates){return buildPuzzleGraph(room,fact,maxStat
 // These optional controls map IDs to actions and make numeric promises.
 // Neither a cached label nor a stale timing in a local save is evidence.
 export function refreshDeliveryProof(room,fact,quality){
-  if(!quality?.ferry&&!quality?.cargo&&!quality?.pulse&&!quality?.beacon)return quality;
-  const {ferry,cargo,pulse,beacon,...rest}=quality;
-  if(fact?.definition?.type!=='resource'||(room.timers.length&&!pulse))return rest;
+  if(!quality?.ferry&&!quality?.cargo&&!quality?.pulse&&!quality?.beacon&&!quality?.prism)return quality;
+  const {ferry,cargo,pulse,beacon,prism,...rest}=quality;
+  if(fact?.definition?.type!==(prism?'boolean':'resource')||(room.timers.length&&!pulse))return rest;
   try{
     const budget=16000,graph=graphFor(room,fact,budget);
     if(!graph.exhaustive)return rest;
-    if(pulse&&room.timers.length){
+    if(prism){
+      const checked=verifyPrism(room,fact,graph);
+      if(checked)rest.prism=checked;
+    }else if(pulse&&room.timers.length){
       const checked=verifiedPulse(room,fact,graph);
       if(checked)rest.pulse=checked;
     }else if(beacon&&room.water?.length){
@@ -349,7 +355,7 @@ function verifiedBeacon(room,fact,graph){
     graph.nodes[e.to].state.values.water===proof.water))return proof;
 }
 
-export function analyzePuzzle(room,fact,solution,{maxStates=16000,checkTrades=false,checkCargo=false,bloomRoute,checkPulse=false,checkBeacon=false,checkPayment=false}={}) {
+export function analyzePuzzle(room,fact,solution,{maxStates=16000,checkTrades=false,checkCargo=false,bloomRoute,checkPulse=false,checkBeacon=false,checkPayment=false,checkPrism=false}={}) {
   if(!Number.isInteger(maxStates)||maxStates<1||maxStates>16000)fail('玩法分析预算无效');
   let terrainUsed=false;
   const witness=replay(room,solution,fact,result=>{if(room.grid[result.state.y][result.state.x]==='~')terrainUsed=true;});
@@ -502,10 +508,12 @@ export function analyzePuzzle(room,fact,solution,{maxStates=16000,checkTrades=fa
   const cargo=checkCargo&&!resets&&verifyCargo(room,fact,graph,token=>graphFor(room,token,maxStates),maxStates);
   const pulse=checkPulse&&!resets&&verifiedPulse(room,fact,graph);
   const beacon=checkBeacon&&verifiedBeacon(room,fact,graph);
+  const prism=checkPrism&&!resets&&verifyPrism(room,fact,graph);
   return {version:1,exhaustive:true,states:graph.nodes.length,interactions,decisions:decisions.length,productionChain,
     ...(cargo?{cargo}:{}),
     ...(pulse?{pulse}:{}),
     ...(beacon?{beacon}:{}),
+    ...(prism?{prism}:{}),
     ...(ferry?{ferry}:{}),
     ...(checkTrades?{tradeFinishes:verifyTrades(room,graph)}:{}),
     ...(bloomRoute&&verifiedBloom(room,fact,graph,bloomRoute,positiveTimers)?{bloomRoute}:{}),
@@ -521,9 +529,11 @@ export function reviewPuzzle(room,fact,solution,{history=[],target,maxStates}={}
   const checkTrades=target?.factRoute==='exchange';
   const checkCargo=target?.factRoute==='cargo';
   const proof=analyzePuzzle(room,fact,solution,{maxStates,checkTrades,checkCargo,checkPulse:target?.usesPulse,
-    checkBeacon:target?.crossing==='beacon',checkPayment:target?.crossing==='ferry',bloomRoute:target?.usesBloom?target.factRoute:undefined});
+    checkBeacon:target?.crossing==='beacon',checkPayment:target?.crossing==='ferry',checkPrism:target?.usesPrism,
+    bloomRoute:target?.usesBloom?target.factRoute:undefined});
   const fail=message=>{throw Object.assign(new Error(message),{quality:proof});};
   if(!proof.exhaustive)fail('玩法状态搜索超出预算，尚不能证明选择与难度');
+  if(target?.usesPrism&&!proof.prism)fail('双面棱镜未通过。Check the rectangle, shared mirror field and both real orders. Require #3, charge top first for 1/3 or left first for 3/1. The second face is free.');
   if(target?.crossing==='beacon'&&!proof.beacon)fail('灯塔两条记忆未通过。At #4 close the ford with 1–2 water, no charge and light on. Require a real reset. Keep water for #5 → #4 → #7 ending at 0/3, or keep light for #6 → #7 ending at 3/0.');
   if(target?.crossing==='ferry'&&!proof.ferry)fail('双线渡运未通过。Both ferries must keep 3 cargo until the same far job offers a local payment (3 to 2) or a return to shore keeping all 3 through delivery.');
   if(target?.usesPulse&&!proof.pulse)fail('双线送达未通过。Start only at full charge, even after resets. Check #3 to #4 (2 spare turns) and #3 via #5 to #6 (1 spare). Keep both resources unchanged at #5 and on every retry. Sign at #7 with opposite 3/1 and 1/3 reserves.');

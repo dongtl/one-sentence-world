@@ -339,7 +339,70 @@ function paintRoute(ctx,state,{tiles,blocked}) {
   ctx.restore();
 }
 
-export function paintBoard(canvas, room, state, theme='forest', route, boats, cargo) {
+// Use the very same projected path as the face prompt. The dark bezel
+// separates a lit ray from both pale tiles and the dotted walk preview.
+function paintRay(ctx,beam){
+  if(!beam.open)return;
+  ctx.save();
+  ctx.lineJoin='round';ctx.lineCap='round';
+  ctx.beginPath();
+  for(const [i,[x,y]] of beam.path.entries()){
+    if(i)ctx.lineTo(x*cell+30,y*cell+24);
+    else ctx.moveTo(x*cell+30,y*cell+24);
+  }
+  const glow=beam.aligned?'#ffcd68':'#8ce8ee';
+  ctx.shadowColor=glow;ctx.shadowBlur=9;
+  ctx.lineWidth=7;ctx.strokeStyle='#18313c';ctx.stroke();
+  ctx.shadowBlur=0;ctx.lineWidth=4;ctx.strokeStyle=glow;ctx.stroke();
+  ctx.lineWidth=1.5;ctx.strokeStyle='#fffceb';ctx.stroke();
+  const end=beam.path.at(-1);
+  if(!beam.aligned){
+    const x=end[0]*cell+30,y=end[1]*cell+24;
+    circle(ctx,x,y,7,'#18313c');circle(ctx,x,y,4,glow);
+  }
+  ctx.restore();
+}
+
+function paintMirror(ctx,slot,beam){
+  const selector=slot===3,upper=slot===4;
+  const active=beam.open&&(selector||upper===!beam.arm);
+  const direction=selector?beam.arm:upper?(beam.angle?1:3):(beam.angle?2:0);
+  const tint=active?'#ffe095':'#b4e2ea';
+  ctx.save();
+  ctx.translate(30,24);
+  circle(ctx,0,0,19,colors.ink);
+  circle(ctx,0,0,17,active?'#e8ac48':'#779fa8');
+  circle(ctx,0,0,14,'#233946');
+  if(!selector){
+    ctx.save();
+    ctx.rotate((upper===Boolean(beam.angle)?1:-1)*Math.PI/4);
+    box(ctx,-13,-3,26,6,2,'#64849f');
+    stripe(ctx,-12,-3,24,2,'#efffff');
+    ctx.restore();
+  }
+  ctx.rotate(direction*Math.PI/2);
+  ctx.beginPath();
+  if(selector){
+    ctx.moveTo(-10,-3);ctx.lineTo(3,-3);ctx.lineTo(3,-9);ctx.lineTo(12,0);
+    ctx.lineTo(3,9);ctx.lineTo(3,3);ctx.lineTo(-10,3);
+  }else{
+    ctx.moveTo(11,-7);ctx.lineTo(22,0);ctx.lineTo(11,7);
+  }
+  ctx.closePath();ctx.fillStyle=tint;ctx.fill();
+  ctx.restore();
+}
+
+function paintFaces(ctx,beam){
+  for(const [side,x,y] of [['top',30,6],['left',9,24]]){
+    const stored=beam.complete||beam.first===side;
+    const ready=beam.aligned&&beam.face===side;
+    circle(ctx,x,y,6,'#18313c');
+    if(stored)circle(ctx,x,y,4,'#ffe095');
+    else if(ready)circle(ctx,x,y,3,'#8ce8ee');
+  }
+}
+
+export function paintBoard(canvas, room, state, theme='forest', route, boats, cargo, beam) {
   const width = room.grid[0].length * cell;
   const height = room.grid.length * cell;
   const pixelRatio = Math.min(window.devicePixelRatio || 1, 2.5);
@@ -388,12 +451,24 @@ export function paintBoard(canvas, room, state, theme='forest', route, boats, ca
   circle(ctx, 37, 16, 2.8, exitOpen ? colors.mint : colors.gold);
   ctx.restore();
 
-  for (const object of room.objects) {
+  if(beam)paintRay(ctx,beam);
+  for (const [slot,object] of room.objects.entries()) {
     ctx.save();
+    if(beam&&slot>=3&&slot<=5){
+      ctx.translate(object.at[0]*cell,object.at[1]*cell);
+      paintMirror(ctx,slot,beam);
+      ctx.restore();
+      continue;
+    }
     ctx.translate(object.at[0] * cell + 7, object.at[1] * cell + 1);
     ctx.scale(.76, .76);
     paintDevice(ctx, room, object, state.values, undefined, boats, cargo);
     ctx.restore();
+    if(beam&&slot===6){
+      ctx.save();ctx.translate(object.at[0]*cell,object.at[1]*cell);
+      paintFaces(ctx,beam);
+      ctx.restore();
+    }
   }
 
   if(route?.tiles.length)paintRoute(ctx,state,route);
