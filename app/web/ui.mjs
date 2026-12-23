@@ -1219,7 +1219,7 @@ function revealPreview(record) {
   const flower=run.verification?.quality?.bloomRoute;
   const quality=run.verification?.quality;
   const warning=!won&&(!branch||branch.stranded)&&(flower||trade||run.verification?.reserve||guidedRoom()||quality?.deviceRoute||quality?.journey||quality?.ferry||quality?.cargo||currentResetChoices()!==null)&&
-    resetWarning(run.room,fact,run.verification,language,undefined,run.current);
+    resetWarning(run.room,fact,run.verification,language,undefined,run.current,skyChart(run));
   element('preview-consequence').classList.toggle('unwinnable',Boolean(warning));
   if(warning){
     element('preview-consequence').textContent=warning;

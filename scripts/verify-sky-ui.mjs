@@ -67,8 +67,19 @@ try{
   for(const lang of ['zh-CN','en']){
     const en=lang==='en';
     await dimensions(1366,768);
-    await writeKey(key,JSON.stringify(demo));await reload();
+    const stale=structuredClone(demo);
+    stale.verification.brief.goal={zh:'去 4 号收帆',en:'Dock at #4'};
+    stale.verification.brief.challenge={zh:'借风恢复到 2',en:'Restore range to 2'};
+    await writeKey(key,JSON.stringify(stale));await reload();
     await select('#language',lang);await frame();
+    await click('#open-memory');await frame();
+    await page.click('#memory-choices [data-fact="resource_water"]');await frame();
+    assert.match(await read('#preview-consequence'),en?/keep.*#3/i:/保留.*3 号/);
+    await page.click('#memory-dialog [value="edit"]');await frame();
+    await page.click('#memory-sheet-close');await frame();
+    assert.equal((await state()).turn,0);
+    assert.equal(await read('#mission-brief'),demo.verification.brief.challenge[en?'en':'zh']);
+    assert.equal(await read('#mission-description'),demo.verification.brief.goal[en?'en':'zh']);
     assert.match(await read('#sky-status'),en?/7 steps/:/7 步/);
     assert.match(await read(choice(4)),en?/range 3/i:/航程 3/);
     assert.match(await read(choice(5)),en?/range 8/i:/航程 8/);

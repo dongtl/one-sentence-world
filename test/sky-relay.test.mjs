@@ -180,6 +180,40 @@ test('water wing, power wing, wind and pickup all have distinct silhouettes even
   }
 });
 
+test('flight reset preview recommends the live launcher and never sends the player back to a dead reserve',async()=>{
+  const {skyRun}=await import('../app/web/offline-demo.mjs');
+  const {skyChart}=await import('../app/game/puzzle-sky.mjs');
+  const {resetWarning}=await import('../app/web/presentation.mjs');
+  const r=skyRun(),{room,current,verification,startFact}=r,flight=skyChart(r);
+  const docked=visit(room,current,4,3,6,7,8);
+  const stranded=restoreFact(room,docked,listMemoryFacts(room,docked).at(-1));
+  for(const state of [current,docked,stranded])for(const locale of ['zh-CN','en']){
+    const en=locale==='en';
+    for(const fact of listMemoryFacts(room,state)){
+      const advice=resetWarning(room,fact,verification,locale,undefined,state,flight);
+      if(fact.definition.field===startFact.definition.field&&fact.value===1){
+        assert.equal(advice,null);
+      }else{
+        assert.match(advice,en?/cannot win/i:/无法通关/);
+        assert.doesNotMatch(advice,en?/water or charge/i:/改选水量或电量/);
+        assert.match(advice,en?/restart/i:/重开/);
+        if(state!==stranded)assert.match(advice,en?/keep.*#3/i:/保留.*3 号/);
+        else assert.doesNotMatch(advice,en?/keep.*#3/i:/保留.*3 号/);
+      }
+    }
+  }
+});
+
+test('reloading a flight derives both mission languages from real rules despite stale goal and challenge text',async()=>{
+  const {skyRun}=await import('../app/web/offline-demo.mjs');
+  const r=skyRun(),expected=structuredClone(r.verification.brief);
+  r.verification.brief.goal={zh:'去 4 号收帆',en:'Dock at #4'};
+  r.verification.brief.challenge={zh:'借风恢复到 2',en:'Restore range to 2'};
+  assert.deepEqual(load(r).verification.brief,expected);
+  delete r.verification.brief;
+  assert.deepEqual(load(r).verification.brief,expected);
+});
+
 test('a late post-sprint puzzle uses the actual recording to launch and offers two ways home',async()=>{
   assert.deepEqual(target.tags,['timed','ordering']);
   let record;

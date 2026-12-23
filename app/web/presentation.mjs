@@ -154,13 +154,17 @@ export function factImpactText(room, proof, locale = 'zh-CN') {
     ' 取掉：' + proof.difference.removed + (next ? ' 第 ' + proof.next.step + ' 步产生下一条事实：' + sentence : '');
 }
 
-export function resetWarning(room,fact,verification,language,maxStates=2400,current) {
+export function resetWarning(room,fact,verification,language,maxStates=2400,current,flight) {
   const {status}=findPlayableSolution(room,fact,{maxStates});
   if(status==='solved')return null;
   if(status==='budget')return language==='en'
     ?'The preview could not verify a win after this reset. Go back if you want to keep playing from here.'
     :'预览暂时无法确认重置后能否通关。可以返回继续当前进度。';
-  const advice=verification?.quality?.cargo
+  const advice=flight
+    ? current?.values[flight.launcher]===1
+      ? ['请取消这次重置，或改为保留 3 号起飞装置的状态。重开本关也能找回它。','Cancel this reset or keep the state of the launcher at #3. Restarting the room also brings it back.']
+      : ['起飞装置已失效。请重开本关，恢复 3 号起飞装置。','The launcher is inactive. Restart this room to restore the launcher at #3.']
+    : verification?.quality?.cargo
     ? ['可以返回继续当前路线，或重开本关恢复带来的货物。','Go back to continue your route or restart this room to restore the original cargo.']
     : verification?.quality?.ferry
     ? ['返回继续交货，或重开本关恢复通航条件。','Go back to deliver the cargo or restart this room to restore departure access.']

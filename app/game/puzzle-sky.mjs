@@ -142,6 +142,7 @@ function matchChart(room,remembered,index,seed){
     if(rules(room)!==rules(expected.room))return;
     const {launched,boost,caught,done}=expected.aliases;
     return {direct,spare,clock,launched,boost,caught,done,trip,
+      launcher:remembered.definition.field,brief:expected.brief,
       dock:room.objects.findIndex(o=>o.id===expected.room.memoryFacts.at(-1).objectId)+1,
       water:(direct==='water'?fast:short).set[clock],power:(direct==='power'?fast:short).set[clock]};
   }catch{return;}
