@@ -52,13 +52,15 @@ function normalizeRun(data, greenhouse) {
     Number.isInteger(data.verification.impact?.moves) ? data.verification : null;
   const puzzleHistory=readPuzzleHistory(data.puzzleHistory);
   const undoHistory=readUndo(room,data.undoHistory,current);
-  if(verification?.quality?.ferry||verification?.quality?.cargo||verification?.quality?.pulse||verification?.quality?.beacon||verification?.quality?.prism){
+  if(verification?.quality?.kiln||verification?.quality?.ferry||verification?.quality?.cargo||verification?.quality?.pulse||verification?.quality?.beacon||verification?.quality?.prism){
     verification.quality=refreshDeliveryProof(room,startFact,verification.quality,[current,...undoHistory]);
     if(verification.quality.prism&&!prismOpening(startFact,puzzleHistory.slice(0,-1),data.index))delete verification.quality.prism;
   }
   const latest=puzzleHistory.at(-1);
   if(latest&&!verification?.quality?.ferry)delete latest.ferryChoice;
   if(latest){
+    delete latest.kiln;
+    if(verification?.quality?.kiln)Object.assign(latest,{tradeChoice:true,kiln:true});
     delete latest.beaconLight;
     delete latest.devicePair;
     Object.assign(latest,lighthouseEntry(room,verification?.quality),devicePairEntry(room,verification?.quality,startFact));

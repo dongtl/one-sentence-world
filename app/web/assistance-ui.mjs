@@ -84,7 +84,7 @@ function renderForecast(forecast,rules,room,current,en){
 
 // Use actual field bounds and the branch the engine would execute on arrival.
 // A counter can be supplied by a model or by the offline composer.
-function renderCounter(room,readout,rules,en,current){
+function renderCounter(room,readout,rules,en,current,kiln){
   const meter=element('counter-meter');
   const effects=room.objects.flatMap(o=>o.actions);
   // Exact positive beats need the value BEFORE operating. Preview the
@@ -98,7 +98,7 @@ function renderCounter(room,readout,rules,en,current){
     effects.some(a=>a.set[timer.field]>0&&a.when.some(([key,op,n])=>key===r.field&&op==='='&&n===r.max)&&
       (r.value<r.max||testConditions(a.when,current.values)))):undefined;
   const clock=departure?undefined:timer;
-  const dial=departure??clock??readout.find(r=>!r.timer&&!r.retained&&!['water','power'].includes(r.field)&&r.max>=2&&r.max<=8&&
+  const dial=kiln?readout.find(r=>r.field===kiln.dial):departure??clock??readout.find(r=>!r.timer&&!r.retained&&!['water','power'].includes(r.field)&&r.max>=2&&r.max<=8&&
     effects.some(a=>a.add[r.field]>0)&&effects.some(a=>a.add[r.field]<0));
   meter.hidden=!dial;
   if(!dial){meter.replaceChildren();meter.removeAttribute('aria-label');return;}
@@ -107,18 +107,20 @@ function renderCounter(room,readout,rules,en,current){
     rules.branches.find(b=>b.selected)?.effects.find(e=>e.field===field)?.after;
   const changed=next!==undefined&&value!==next;
   const reading=String(value)+(changed?' → '+next:'');
-  const marks=new Set(guards.filter(([key,op,n])=>key===field&&op==='='&&(!clock||n>0)).map(c=>c[2]));
+  const marks=new Set(kiln?[kiln.waterMark,kiln.powerMark]:
+    guards.filter(([key,op,n])=>key===field&&op==='='&&(!clock||n>0)).map(c=>c[2]));
   const track=node('span',null,'counter-track');
   for(let i=0;i<=max;i++){
     const tick=node('span',String(i),'counter-tick');
     tick.dataset.position=i===value?'now':i===next?'next':'';
+    if(kiln&&marks.has(i))tick.dataset.glaze=i===kiln.waterMark?'blue':'gold';
     tick.dataset.mark=String(marks.has(i));track.append(tick);
   }
   const caption=label+' '+(clock&&changed?value+(en?', on arrival ':'，抵达时 ')+next:reading);
   meter.dataset.clock=String(Boolean(clock));
   meter.setAttribute('aria-label',caption+(en?' out of ':' / ')+max+
     (marks.size?(en?'. Marked positions ':'。标记刻度 ')+[...marks].join(', '):''));
-  meter.replaceChildren(node('strong',label),node('span',reading,'counter-reading'),track);
+  meter.replaceChildren(node('strong',kiln?(en?'↻ Wheel':'↻ 窑盘'):label),node('span',reading,'counter-reading'),track);
 }
 
 function renderLoom(room,state,rules,en){
@@ -164,6 +166,42 @@ function renderLoom(room,state,rules,en){
   }
 }
 
+function kilnPhase({room,current,verification}){
+  const {kiln,tradeFinishes:ends}=verification.quality,v=current.values;
+  if(testConditions(room.exit.when,v))return 'done';
+  const ready=room.objects[2].actions.some(a=>testConditions(a.when,v));
+  if(!v[kiln.lit])return ready?'light':'lost';
+  if(ready)return 'fire';
+  return [ends.water,ends.power].some(p=>v.water===p.water&&v.power===p.power)?'mark':'coat';
+}
+const phaseLabels={
+  done:['瓷器已烧成','Fired'],light:['等待点火','Ready to light'],lost:['重开找回水量','Restart for water'],
+  fire:['可以烧成','Ready to fire'],mark:['还差刻度','Match the mark'],coat:['上釉中','Glazing']
+};
+export function kilnStatus(run,id,en){
+  if(!run.verification?.quality?.kiln||id!==run.room.objects[2]?.id)return;
+  return phaseLabels[kilnPhase(run)][Number(en)];
+}
+
+// A glaze button only inspects its station. Walking and applying a coat
+// keep the same confirmation, undo and touch behavior as a map click.
+function renderGlazes(run,kiln,en,selected,busy){
+  const bar=element('kiln-tools');
+  bar.hidden=!kiln;
+  if(!kiln)return;
+  const {room,current}=run,now=current.values,phase=kilnPhase(run);
+  const labels=en?[phase==='done'?'Fired':phase==='light'?'Light':phase==='fire'?'Fire':'Kiln','Blue +'+kiln.blue,'Gold +'+kiln.gold]:
+    [phase==='done'?'已烧成':phase==='light'?'点火':phase==='fire'?'烧成':'窑台','青釉 +'+kiln.blue,'金釉 +'+kiln.gold];
+  [...bar.children].forEach((button,i)=>{
+    const device=room.objects[i+2];
+    button.textContent=(en?'#'+(i+3):(i+3)+' 号')+' '+labels[i];
+    button.dataset.objectId=device.id;
+    button.dataset.ready=String(device.actions.some(a=>testConditions(a.when,now)));
+    button.setAttribute('aria-pressed',String(selected===device.id));
+    button.disabled=busy;
+  });
+}
+
 // Only use bounded, locally verified reserves. Older saves have no pairs.
 function renderTrades(run,rules,en){
   const strip=element('trade-guide'),{room,current,verification}=run;
@@ -176,10 +214,14 @@ function renderTrades(run,rules,en){
   const chosen=rules.branches.find(b=>b.selected);
   const now=current.values,next={water:now.water,power:now.power};
   for(const e of chosen?.effects??[])if(e.field==='water'||e.field==='power')next[e.field]=e.after;
-  const garden=room.objects.find(o=>o.label.startsWith('花冠台 ')&&o.actions.length===2);
+  const kiln=verification.quality.kiln;
+  strip.dataset.wheel=String(Boolean(kiln));
+  const garden=kiln?undefined:room.objects.find(o=>o.label.startsWith('花冠台 ')&&o.actions.length===2);
   const matching=garden?.actions.find(a=>testConditions(a.when,now));
-  const ready=testConditions(room.exit.when,now)||Boolean(matching);
-  const names=garden?(en?['Rain','Light']:['雨花','光花']):(en?['Water','Power']:['高水','高电']);
+  const open=testConditions(room.exit.when,now);
+  const phase=kiln&&kilnPhase(run);
+  const ready=open||Boolean(matching)||phase==='fire';
+  const names=kiln?(en?['Celadon','Gold']:['青瓷','金瓷']):garden?(en?['Rain','Light']:['雨花','光花']):(en?['Water','Power']:['高水','高电']);
   function group(id,label,values,preview){
     const box=node('span',null,'trade-pair'),active=id!=='now'&&ready&&
       now.water===values.water&&now.power===values.power;
@@ -188,7 +230,14 @@ function renderTrades(run,rules,en){
     box.dataset.amount=values.water+','+values.power;
     if(preview)box.dataset.next=preview.water+','+preview.power;
     if(garden&&id!=='now')box.append(node('span',null,'garden-petal'));
-    box.append(node('strong',(active?'✓ ':'')+label));
+    const recipe=kiln&&id!=='now';
+    const title=node('strong',(active?'✓ ':'')+label);
+    if(recipe){
+      const mark=kiln[id+'Mark'];
+      title.append(node('span',(en?'mark ':'刻度 ')+mark,'glaze-mark'));
+      box.dataset.partial=String(!active&&Boolean(now[kiln.lit])&&now.water===values.water&&now.power===values.power);
+    }
+    box.append(title);
     for(const field of ['water','power']){
       const change=preview&&preview[field]!==values[field]?'→'+preview[field]:'';
       const name=field==='water'?(en?'water':'水'):(en?'charge':'电');
@@ -197,7 +246,9 @@ function renderTrades(run,rules,en){
     }
     strip.append(box);
   }
-  group('now',en?'Now':'当前',now,chosen?next:null);
+  const status=phase==='light'?(en?'Light #3':'去 3 号点火'):phase==='fire'?(en?'Fire at #3':'去 3 号烧成'):
+    phase==='lost'||phase==='mark'?phaseLabels[phase][Number(en)]:(en?'Now':'当前');
+  group('now',status,now,chosen?next:null);
   group('water',names[0],ends.water);
   group('power',names[1],ends.power);
 }
@@ -336,7 +387,9 @@ function renderChoices(bar,room,{phase,status,items},en,selected,busy){
 
 export function renderAssistance({run,locale,selected,busy,rules}){
   const {room,current}=run,en=locale==='en',readout=roomReadout(room,current,locale);
-  renderCounter(room,readout,rules,en,current);
+  const kiln=run.verification?.quality?.kiln;
+  renderCounter(room,readout,rules,en,current,kiln);
+  renderGlazes(run,kiln,en,selected,busy);
   renderLoom(room,current,rules,en);
   renderTrades(run,rules,en);
   renderBloom(run,en);

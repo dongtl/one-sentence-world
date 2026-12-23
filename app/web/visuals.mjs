@@ -138,12 +138,37 @@ function instrument(ctx,room,object,values,cargo){
   return true;
 }
 
-export function paintDevice(ctx, room, object, values, theme, boats, cargo) {
+// A round tip for celadon and a broad flat brush for gold. Keep the
+// silhouette legible under a device number in every palette.
+function glazeBrush(ctx,blue){
+  const dye=blue?colors.water:colors.gold;
+  box(ctx,12,32,36,20,5,colors.ink);
+  stripe(ctx,15,35,30,12,dye);
+  stripe(ctx,12,31,36,5,'#db8168');
+  stripe(ctx,30,5,7,17,'#db8168');
+  stripe(ctx,28,17,11,7,'#fff6df');
+  if(blue){
+    circle(ctx,33,27,6,colors.water);
+    stripe(ctx,31,29,4,7,colors.water);
+    circle(ctx,24,24,3,colors.water);
+  }else{
+    stripe(ctx,25,23,17,10,dye);
+    stripe(ctx,28,26,2,6,colors.ink);
+    stripe(ctx,35,25,2,7,colors.ink);
+  }
+  stripe(ctx,18,38,8,3,'#fff6df');
+}
+
+export function paintDevice(ctx, room, object, values, theme, boats, cargo, kiln) {
   if(theme!==undefined)contextThemes.set(ctx,theme);
   const bound = object.stateField ? values[object.stateField] : undefined;
   const recipe = room.assets?.[object.kind];
   if (recipe) {
     drawRecipe(ctx, recipe, objectVisualActive(object,values));
+    return;
+  }
+  if(kiln&&(object===room.objects[3]||object===room.objects[4])){
+    glazeBrush(ctx,object===room.objects[3]);
     return;
   }
   if(cargo&&instrument(ctx,room,object,values,cargo))return;
@@ -402,7 +427,7 @@ function paintFaces(ctx,beam){
   }
 }
 
-export function paintBoard(canvas, room, state, theme='forest', route, boats, cargo, beam) {
+export function paintBoard(canvas, room, state, theme='forest', route, boats, cargo, beam, kiln) {
   const width = room.grid[0].length * cell;
   const height = room.grid.length * cell;
   const pixelRatio = Math.min(window.devicePixelRatio || 1, 2.5);
@@ -462,7 +487,7 @@ export function paintBoard(canvas, room, state, theme='forest', route, boats, ca
     }
     ctx.translate(object.at[0] * cell + 7, object.at[1] * cell + 1);
     ctx.scale(.76, .76);
-    paintDevice(ctx, room, object, state.values, undefined, boats, cargo);
+    paintDevice(ctx, room, object, state.values, undefined, boats, cargo, kiln);
     ctx.restore();
     if(beam&&slot===6){
       ctx.save();ctx.translate(object.at[0]*cell,object.at[1]*cell);

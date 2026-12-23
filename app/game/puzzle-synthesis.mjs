@@ -26,6 +26,7 @@ import {planWalk} from './navigation.mjs';
 import {sharesOperatingTile} from './device-return.mjs';
 import {journeyPuzzle} from './puzzle-journey.mjs';
 import {tramPuzzle} from './puzzle-tram.mjs';
+import {kilnPuzzle} from './puzzle-kiln.mjs';
 
 function randomFor(seed,index,attempt){let state=(seed^Math.imul(index,2654435761)^Math.imul(attempt+1,2246822519))>>>0;
   return maximum=>{state^=state<<13;state^=state>>>17;state^=state<<5;return (state>>>0)%maximum;};}
@@ -102,6 +103,7 @@ function placeLoom(context,beats){
   return loom;
 }
 export function synthesizePuzzle(context){
+  if(context.target?.useKiln)return kilnPuzzle(context);
   if(context.target?.reserve==='sprint')return tramPuzzle(context);
   if(context.target?.journey)return journeyPuzzle(context,placePuzzle);
   if(context.target?.deviceRoute)return instrumentPuzzle(context);

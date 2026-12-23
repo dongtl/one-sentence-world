@@ -10,6 +10,7 @@ import {verifyBeacon} from './beacon-proof.mjs';
 import {verifyPrism} from './prism-proof.mjs';
 import {verifiesReturn} from './device-return.mjs';
 import {verifiedJourney} from './journey-proof.mjs';
+import {verifyKiln} from './kiln-proof.mjs';
 import {verifySprint} from './sprint-proof.mjs';
 
 const DIRECTIONS=[[0,-1],[1,0],[0,1],[-1,0]];
@@ -132,9 +133,9 @@ export function readPuzzleHistory(input) {
     Number.isInteger(item.interactions)&&item.interactions>=0&&item.interactions<=200&&
     Number.isInteger(item.decisions)&&item.decisions>=0&&item.decisions<=10000&&
     Number.isInteger(item.tier)&&item.tier>=1&&item.tier<=4&&typeof item.title==='string'&&item.title.length<=100)
-    .map(({v,mechanics,strategy,profile,interactions,decisions,tier,title,family,pattern,productionChain,tradeChoice,bloomRoute,ferryChoice,cargoField,beaconLight,devicePair,deviceChoice})=>({v,mechanics,strategy,profile,interactions,decisions,tier,title,...patternEntry(pattern),...chainEntry(productionChain),...bloomEntry(bloomRoute),...lightEntry(beaconLight),...pairEntry(devicePair),...choiceEntry(deviceChoice),
+    .map(({v,mechanics,strategy,profile,interactions,decisions,tier,title,family,pattern,productionChain,tradeChoice,kiln,bloomRoute,ferryChoice,cargoField,beaconLight,devicePair,deviceChoice})=>({v,mechanics,strategy,profile,interactions,decisions,tier,title,...patternEntry(pattern),...chainEntry(productionChain),...bloomEntry(bloomRoute),...lightEntry(beaconLight),...pairEntry(devicePair),...choiceEntry(deviceChoice),
       ...(['water','power'].includes(cargoField)?{cargoField}:{}),
-      ...(tradeChoice===true?{tradeChoice:true}:{}),
+      ...(tradeChoice===true?{tradeChoice:true,...(kiln===true?{kiln:true}:{})}:{}),
       ...(ferryChoice===true?{ferryChoice:true}:{}),
       ...(FAMILIES.includes(family)?{family}:{} )}));
 }
@@ -154,7 +155,7 @@ export function puzzleTarget({index=1,seed=0,history=[]}={}) {
 
 export function puzzleHistoryEntry(proof,brief={},room,startFact) {
   return {v:1,mechanics:proof.mechanics,strategy:proof.strategy,profile:proof.tags.join('+'),...patternEntry(proof.pattern),...chainEntry(proof.productionChain),
-    ...(proof.tradeFinishes?{tradeChoice:true}:{}),
+    ...(proof.tradeFinishes?{tradeChoice:true,...(proof.kiln?{kiln:true}:{})}:{}),
     ...(proof.ferry?{ferryChoice:true}:{}),
     ...lighthouseEntry(room,proof),
     ...devicePairEntry(room,proof,startFact),
@@ -169,13 +170,20 @@ function graphFor(room,fact,maxStates){return buildPuzzleGraph(room,fact,maxStat
 // These optional controls map IDs to actions and make numeric promises.
 // Neither a cached label nor a stale timing in a local save is evidence.
 export function refreshDeliveryProof(room,fact,quality,snapshots=[]){
-  if(!quality?.ferry&&!quality?.cargo&&!quality?.pulse&&!quality?.beacon&&!quality?.prism)return quality;
-  const {ferry,cargo,pulse,beacon,prism,...rest}=quality;
+  if(!quality?.ferry&&!quality?.cargo&&!quality?.pulse&&!quality?.beacon&&!quality?.prism&&!quality?.kiln)return quality;
+  const {ferry,cargo,pulse,beacon,prism,kiln,...rest}=quality;
+  if(kiln)delete rest.tradeFinishes;
   if(fact?.definition?.type!==(prism?'boolean':'resource')||(room.timers.length&&!pulse))return rest;
   try{
     const budget=16000,graph=graphFor(room,fact,budget);
     if(!graph.exhaustive)return rest;
-    if(prism){
+    if(kiln){
+      const ends=verifyTrades(room,graph),verified=verifyKiln(room,fact,graph,ends);
+      if(verified&&snapshots.every(state=>graph.indexOf(state)!==undefined)){
+        rest.tradeFinishes=ends;
+        rest.kiln=verified;
+      }
+    }else if(prism){
       if(snapshots.some(state=>graph.indexOf(state)===undefined))return rest;
       const checked=verifyPrism(room,fact,graph);
       if(checked)rest.prism=checked;
@@ -392,7 +400,7 @@ function verifiedBeacon(room,fact,graph){
     graph.nodes[e.to].state.values.water===proof.water))return proof;
 }
 
-export function analyzePuzzle(room,fact,solution,{maxStates=16000,checkTrades=false,checkSprint=false,checkCargo=false,bloomRoute,deviceRoute,journey,checkPulse=false,checkBeacon=false,checkPayment=false,checkPrism=false}={}) {
+export function analyzePuzzle(room,fact,solution,{maxStates=16000,checkTrades=false,checkKiln=false,checkSprint=false,checkCargo=false,bloomRoute,deviceRoute,journey,checkPulse=false,checkBeacon=false,checkPayment=false,checkPrism=false}={}) {
   if(!Number.isInteger(maxStates)||maxStates<1||maxStates>16000)fail('玩法分析预算无效');
   let terrainUsed=false;
   const witness=replay(room,solution,fact,result=>{if(room.grid[result.state.y][result.state.x]==='~')terrainUsed=true;});
@@ -546,6 +554,7 @@ export function analyzePuzzle(room,fact,solution,{maxStates=16000,checkTrades=fa
   const pulse=checkPulse&&!resets&&verifiedPulse(room,fact,graph);
   const beacon=checkBeacon&&verifiedBeacon(room,fact,graph);
   const prism=checkPrism&&!resets&&verifyPrism(room,fact,graph);
+  const tradeFinishes=checkTrades?verifyTrades(room,graph):undefined;
   return {version:1,exhaustive:true,states:graph.nodes.length,interactions,decisions:decisions.length,productionChain,
     ...(cargo?{cargo}:{}),
     ...(pulse?{pulse}:{}),
@@ -554,7 +563,8 @@ export function analyzePuzzle(room,fact,solution,{maxStates=16000,checkTrades=fa
     ...(deviceRoute&&verifiesReturn(room,fact,graph,deviceRoute,relevant,positiveTimers)?{deviceRoute}:{}),
     ...(journey&&verifiedJourney(room,fact,graph,journey,relevant,terrainUsed,resets,reversibleRoutes)?{journey}:{}),
     ...(ferry?{ferry}:{}),
-    ...(checkTrades?{tradeFinishes:verifyTrades(room,graph)}:{}),
+    ...(checkTrades?{tradeFinishes}:{}),
+    ...(checkKiln?{kiln:verifyKiln(room,fact,graph,tradeFinishes)}:{}),
     ...(checkSprint?{sprint:verifySprint(room,graph)}:{}),
     ...(bloomRoute&&verifiedBloom(room,fact,graph,bloomRoute,positiveTimers)?{bloomRoute}:{}),
     choiceWitness:decisions[0]??null,choiceSamples:decisions.slice(0,8),tags,mechanics:exact.signature,strategy:hash(selected.join('|')),tier,
@@ -568,13 +578,15 @@ export function analyzePuzzle(room,fact,solution,{maxStates=16000,checkTrades=fa
 export function reviewPuzzle(room,fact,solution,{history=[],target,maxStates}={}) {
   const checkTrades=target?.factRoute==='exchange';
   const checkCargo=target?.factRoute==='cargo';
-  const proof=analyzePuzzle(room,fact,solution,{maxStates,checkTrades,checkSprint:target?.reserve==='sprint',checkCargo,checkPulse:target?.usesPulse,
+  const proof=analyzePuzzle(room,fact,solution,{maxStates,checkTrades,checkKiln:target?.useKiln,checkSprint:target?.reserve==='sprint',checkCargo,checkPulse:target?.usesPulse,
     checkBeacon:target?.crossing==='beacon',checkPayment:target?.crossing==='ferry',checkPrism:target?.usesPrism,
     deviceRoute:target?.deviceRoute,journey:target?.journey,bloomRoute:target?.usesBloom?target.factRoute:undefined});
   const fail=message=>{throw Object.assign(new Error(message),{quality:proof});};
   if(!proof.exhaustive)fail('玩法状态搜索超出预算，尚不能证明选择与难度');
   if(target?.reserve==='sprint'&&(!proof.sprint||proof.resets))
     fail('计时送达需要真正的行程和免费重发。Require one remote live delivery on every win. After expiry allow the same sender to restart without changing reserves or progress.');
+  if(target?.useKiln&&!proof.kiln)
+    fail('双釉窑需要可循环的刻度和两种可达配方。Require both colors on every win. Both recipes must stay reachable after any number of coats. Fire only at the two exact reserve and wheel combinations.');
   if(target?.reserve==='mix'&&proof.reversibleRoutes)
     fail('配比挑战不应重复换向任务。Use resource transfers instead of a reversible switch.');
   if(target?.journey&&!proof.journey)fail('必须操作继承装置。Require #3 kind memory on every win. Keep memory read-only. '+

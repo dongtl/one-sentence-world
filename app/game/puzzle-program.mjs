@@ -127,6 +127,7 @@ export function compilePuzzle(input,{index,seed,remembered,library={}}) {
   // reuse a control drawing for it or reuse its drawing on a later switch.
   const bloom=outgoingDevice.kind==='plant'&&outgoing.property==='bloom';
   const art=outgoingDevice.kind==='lamp'&&outgoing.property==='beacon'?'回潮灯塔。':
+    outgoing.property==='glazed'?'双釉瓷窑。':
     active&&outgoing.property==='prism'?'双面聚光棱镜。':
     bloom?'开花植物。':active&&outgoing.property==='honey'?'蜂蜜罐。':
     active&&outgoing.property==='seeds'?'种子匣。':'';

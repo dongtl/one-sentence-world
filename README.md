@@ -77,9 +77,19 @@ Try the [Last tram](http://127.0.0.1:4173/?demo=tram) offline with a separate sa
 
 ![Even with empty reserves, four cards offer two recipes, a timed delivery, a switch workshop and a reset.](docs/images/ui-v038-four-en.png)
 
-On ordinary four-card exits, automatic mode keeps both device jobs. If a resource would duplicate one of them, water offers **Two recipes** and charge offers **Timed delivery**. In the garden, even an empty tank can start a seed with charge. Choose the trade that leaves more water or more charge. Only the fact you confirm travels onward. The opening tutorials and manual challenges keep their own rules.
+On ordinary four-card exits, automatic mode keeps both device jobs. If a resource would duplicate one of them, water offers **Two recipes** or **Glaze wheel** and charge offers **Timed delivery**. In the garden, even an empty tank can start a seed with charge. Choose the trade that leaves more water or more charge. Only the fact you confirm travels onward. The opening tutorials and manual challenges keep their own rules.
 
 In v0.38, `npm run measure:four` replayed 72 branches at 18 exits. Resource and device tasks overlapped at 15 exits before this change and none afterward. Five exits still share an abstract visit order. Run `npm run measure:four -- --long` to replay two 45-room paths from a simulated late starting point. Run `npm run verify:four` to check four screen sizes, both languages, three themes and a missed tram with a reload.
+
+### Twin glaze kiln
+
+Try the [offline kiln](http://127.0.0.1:4173/?demo=kiln) with a separate save. You bring in a full tank and no charge. Light the kiln at #3 and use gold at #5. You now have exactly the two water and one charge for celadon. Why won’t it fire? The wheel reads 4 and celadon needs 3.
+
+![The solid square shows mark 4. The dashed square previews 5 after a blue coat. Celadon needs 3 and gold needs 6.](docs/images/ui-v039-kiln-en.png)
+
+Blue at #4 spends one charge for one water and advances one mark. Gold at #5 reverses the trade and advances four. After 10 comes 0. One coat of each restores your reserves and advances five marks. Try that twice from 4, then return to #3. For the gold piece, aim for mark 6 with zero water and three charge. Take one fact about the piece, water or charge through the exit.
+
+The automatic offer looks back up to 20 rooms for a previous recipe. In the v0.39 recipe-first replay, the same 45-room run went from 20 gardens to 10 gardens and 10 kilns. Run `npm run measure:four -- --long` for that route or `npm run verify:kiln` for both finishes, undo and reload.
 
 ### One telegram before the storm
 

@@ -12,6 +12,7 @@ import {tideLockPuzzle} from '../game/puzzle-tide.mjs';
 import {gardenPuzzle} from '../game/puzzle-garden.mjs';
 import {ferryPuzzle} from '../game/puzzle-ferry.mjs';
 import {tramPuzzle} from '../game/puzzle-tram.mjs';
+import {kilnPuzzle} from '../game/puzzle-kiln.mjs';
 import {placePuzzle,placeEcho,proceduralDrawings} from '../game/puzzle-synthesis.mjs';
 import {compilePuzzle} from '../game/puzzle-program.mjs';
 import {puzzleHistoryEntry,reviewPuzzle} from '../game/puzzle-quality.mjs';
@@ -37,6 +38,8 @@ export const depotRun=()=>demoRun(placed(pressPuzzle),'depot-demo-v1',5);
 export const balanceRun=()=>demoRun(placed(balancePuzzle),'balance-demo-v1',7);
 export const echoRun=()=>demoRun(placeEcho,'echo-demo-v1',4);
 export const loomRun=()=>demoRun(placed(loomPuzzle),'loom-demo-v1',5,'resource_power');
+export const kilnRun=()=>demoRun(kilnPuzzle,'kiln-demo-v1',5,'resource_water',
+  {factRoute:'exchange',reserve:'mix',useKiln:true,tags:['exchange','resource'],minDecisions:2},20261204,4);
 export const tramRun=()=>demoRun(tramPuzzle,'tram-demo-v1',4,'resource_power',
   {factRoute:'timed',reserve:'sprint',tags:['timed','resource'],requiresTimeWindow:true,minDecisions:2},20261204,4);
 export const tideRun=()=>demoRun(placed(tideLockPuzzle),'tide-demo-v1',4,'resource_water',
