@@ -159,13 +159,60 @@ function glazeBrush(ctx,blue){
   stripe(ctx,18,38,8,3,'#fff6df');
 }
 
-export function paintDevice(ctx, room, object, values, theme, boats, cargo, kiln, bells) {
+// A wing with a drop or lightning bolt, rising air and a strapped crate.
+// Keep their outlines different even when palette contrast is limited.
+function flightStation(ctx,slot,values,sky){
+  const {ink:edge,water,gold,mint}=colors,white='#fff6df';
+  if(slot===5){
+    const paint=values[sky.boost]?mint:water;
+    for(const x of [10,26,42]){
+      const top=x===26?5:16;
+      for(let dy=0;dy<4;dy++)stripe(ctx,x+4-dy*2,top+dy*4,4+dy*4,4,paint);
+      stripe(ctx,x+3,top+14,6,30-top,paint);
+    }
+    stripe(ctx,9,48,43,4,edge);stripe(ctx,16,48,29,3,white);
+  }else if(slot===6){
+    box(ctx,11,14,42,38,4,edge);
+    stripe(ctx,14,17,36,31,values[sky.caught]?mint:'#db8168');
+    stripe(ctx,29,17,7,31,gold);
+    stripe(ctx,14,28,36,6,gold);
+    stripe(ctx,16,19,9,5,white);
+    if(values[sky.caught]){
+      for(let i=0;i<3;i++)stripe(ctx,19+i*4,31+i*4,6,6,edge);
+      for(let i=0;i<5;i++)stripe(ctx,27+i*4,39-i*4,6,6,edge);
+    }
+  }else{
+    const wet=slot===3,paint=wet?water:gold;
+    for(let i=0;i<4;i++){
+      stripe(ctx,4+4*i,22+i*6,52-i*8,5,paint);
+    }
+    circle(ctx,31,30,14,edge);
+    if(wet){
+      circle(ctx,31,33,8,paint);
+      for(let i=0;i<4;i++)stripe(ctx,30-2*i,19+3*i,3+4*i,3,paint);
+      stripe(ctx,26,31,3,5,white);
+    }else{
+      for(let i=0;i<3;i++){
+        stripe(ctx,32-4*i,19+4*i,8,5,paint);
+        stripe(ctx,31-3*i,31+4*i,7,4,paint);
+      }
+      stripe(ctx,22,28,18,5,paint);
+    }
+    stripe(ctx,19,48,24,4,values[wet?'water':'power']===3?mint:edge);
+  }
+}
+
+export function paintDevice(ctx, room, object, values, theme, boats, cargo, kiln, bells, sky) {
   if(theme!==undefined)contextThemes.set(ctx,theme);
   const bound = object.stateField ? values[object.stateField] : undefined;
   const recipe = room.assets?.[object.kind];
   if (recipe) {
     drawRecipe(ctx, recipe, objectVisualActive(object,values));
     return;
+  }
+  if(sky){
+    const slot=room.objects.indexOf(object);
+    if(slot>=3&&slot<=6)return flightStation(ctx,slot,values,sky);
   }
   if(bells&&(object===room.objects[3]||object===room.objects[4])){
     const blue=object===room.objects[3],paint=blue?colors.water:colors.gold;
@@ -448,7 +495,7 @@ function paintFaces(ctx,beam){
   }
 }
 
-export function paintBoard(canvas, room, state, theme='forest', route, boats, cargo, beam, kiln, bells) {
+export function paintBoard(canvas, room, state, theme='forest', route, boats, cargo, beam, kiln, bells, sky) {
   const width = room.grid[0].length * cell;
   const height = room.grid.length * cell;
   const pixelRatio = Math.min(window.devicePixelRatio || 1, 2.5);
@@ -508,7 +555,7 @@ export function paintBoard(canvas, room, state, theme='forest', route, boats, ca
     }
     ctx.translate(object.at[0] * cell + 7, object.at[1] * cell + 1);
     ctx.scale(.76, .76);
-    paintDevice(ctx, room, object, state.values, undefined, boats, cargo, kiln, bells);
+    paintDevice(ctx, room, object, state.values, undefined, boats, cargo, kiln, bells, sky);
     ctx.restore();
     if(beam&&slot===6){
       ctx.save();ctx.translate(object.at[0]*cell,object.at[1]*cell);

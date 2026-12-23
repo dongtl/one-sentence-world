@@ -6,6 +6,7 @@ import { missingEnglish } from '../game/i18n.mjs';
 import {floorPlan} from '../game/puzzle-layout.mjs';
 import {pulseSites} from '../game/puzzle-pulse.mjs';
 import {bellSites} from '../game/puzzle-bells.mjs';
+import {skyOffer} from '../game/puzzle-sky.mjs';
 import {varietyEvidence} from '../game/puzzle-quality.mjs';
 import { envelopeValid } from '../swarm/tools.mjs';
 const modelError = (code, message) => Object.assign(new Error(message), { code });
@@ -237,6 +238,9 @@ export function modelFromEnvironment(env, request = fetch) {
           : '',
         variety.lastVisits&&!previous
           ? 'Compare with variety.lastVisits even across families. reset marks a one-fact reset in the preceding verified solution. returnVisit means revisiting a device after another station within one life. If the contract allows, vary one of these decisions. An extra station in a straight line or pressing the same button twice does not count. Preserve the requested challenge.'
+          : '',
+        skyOffer({target,history,director,remembered})
+          ? 'Optional alternative for this job only. Instead of a full program or patch, you may return exactly {"skyRelay":{"site":0,"direct":"water","returnDock":true,"spare":0}}. This bypasses the generic floor plan and uses the carried item as a launcher. Choose site 0 through 3 for the updraft and destination, direct "water" or "power" for which full reserve flies straight, returnDock true to return to the wing control or false for a separate dock, and spare 0 or 1 turns on each leg. The other full reserve needs an updraft. Walking sets the actual ranges. Use recent history and inspiration to vary the tradeoff. The expanded program must pass all normal checks.'
           : '',
         activeDevice||target?.reserve?'':variety.recentPrisms>0&&['routing','timed'].includes(target?.factRoute)&&!previous
           ? 'Recent rooms already used mirror returns. Invent a different decision, for example linked switches that flip pairs of lights and a single reversible control. Two distinct reachable finishes could save different resources. Avoid reusing a recent linked pattern. If timed, make expiry matter and allow a free retry. Preserve every target requirement.'

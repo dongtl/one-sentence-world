@@ -8,6 +8,7 @@ import {harborName} from '../game/harbors.mjs';
 import {cargoGuide} from './cargo-guide.mjs';
 import {pulseGuide} from './pulse-guide.mjs';
 import {beaconGuide} from './beacon-guide.mjs';
+import {renderSky} from './sky-guide.mjs';
 import {bellForecast,renderBells} from './bells-guide.mjs';
 import {prismGuide} from './prism-guide.mjs';
 import {translate} from '../game/i18n.mjs';
@@ -398,6 +399,7 @@ export function renderAssistance({run,locale,selected,busy,rules,routes}){
   renderCounter(room,readout,rules,en,current,kiln,run.verification?.quality?.bells);
   renderGlazes(run,kiln,en,selected,busy);
   renderBells(run,en,selected,busy,rules,routes);
+  renderSky(run,en,selected,busy,routes);
   renderLoom(room,current,rules,en);
   renderTrades(run,rules,en);
   renderBloom(run,en);

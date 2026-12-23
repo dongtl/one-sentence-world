@@ -11,6 +11,7 @@ import {loomPuzzle} from '../game/puzzle-loom.mjs';
 import {tideLockPuzzle} from '../game/puzzle-tide.mjs';
 import {gardenPuzzle} from '../game/puzzle-garden.mjs';
 import {ferryPuzzle} from '../game/puzzle-ferry.mjs';
+import {skyPuzzle} from '../game/puzzle-sky.mjs';
 import {bellsPuzzle} from '../game/puzzle-bells.mjs';
 import {tramPuzzle} from '../game/puzzle-tram.mjs';
 import {kilnPuzzle} from '../game/puzzle-kiln.mjs';
@@ -41,6 +42,13 @@ export const echoRun=()=>demoRun(placeEcho,'echo-demo-v1',4);
 export const loomRun=()=>demoRun(placed(loomPuzzle),'loom-demo-v1',5,'resource_power');
 export const kilnRun=()=>demoRun(kilnPuzzle,'kiln-demo-v1',5,'resource_water',
   {factRoute:'exchange',reserve:'mix',useKiln:true,tags:['exchange','resource'],minDecisions:2},20261204,4);
+export function skyRun(){
+  const {room,startFact}=bellsRun();
+  const won=replay(room,findPlayableSolution(room,startFact).actions,startFact).state;
+  const box=captureFact(room,won,room.memoryFacts.at(-1).id);
+  return demoRun(c=>skyPuzzle(c,{site:0,direct:'power',spare:0,returnDock:false}),
+    'sky-demo-v1',4,box,{tags:['timed','ordering'],requiresTimeWindow:true,minDecisions:2},20261204,5);
+}
 export const bellsRun=()=>demoRun(bellsPuzzle,'bells-demo-v1',5,'resource_power',
   {factRoute:'timed',reserve:'sprint',useBells:true,tags:['timed','resource'],requiresTimeWindow:true,minDecisions:2},20261204,4);
 export const tramRun=()=>demoRun(tramPuzzle,'tram-demo-v1',4,'resource_power',
@@ -90,12 +98,12 @@ async function flowerRun(seed){
   return nextRun;
 }
 function demoRun(build,promptVersion,minInteractions,carry='greenhouse_bloom',challenge,seed=20261204,index=1){
-  const won=replay(greenhouse,findPlayableSolution(greenhouse).actions).state;
-  const remembered=captureFact(greenhouse,won,carry);
+  const remembered=typeof carry==='string'?
+    captureFact(greenhouse,replay(greenhouse,findPlayableSolution(greenhouse).actions).state,carry):carry;
   const context={index,seed,remembered};
   const plan=compilePuzzle(build(context),context);
   const assets=proceduralDrawings(plan.briefs,context);
-  const checked=checkDraft({...plan.room,assets},remembered,[],{protocolVersion:2,
+  const checked=checkDraft({...plan.room,assets},remembered,[],{protocolVersion:2,library:plan.library,
     plan:{technique:'generated',requireMemory:Boolean(challenge?.factRoute||challenge?.tags.includes('reset'))}});
   const {room,solution,impact,factProof,assetProof,signature}=checked;
   const target=challenge??{tags:['routing',carry==='resource_power'?'resource':'exchange'],

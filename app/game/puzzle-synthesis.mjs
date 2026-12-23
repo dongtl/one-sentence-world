@@ -26,6 +26,7 @@ import {planWalk} from './navigation.mjs';
 import {sharesOperatingTile} from './device-return.mjs';
 import {journeyPuzzle} from './puzzle-journey.mjs';
 import {bellsPuzzle} from './puzzle-bells.mjs';
+import {skyOffer,skyPuzzle} from './puzzle-sky.mjs';
 import {tramPuzzle} from './puzzle-tram.mjs';
 import {kilnPuzzle} from './puzzle-kiln.mjs';
 
@@ -104,6 +105,7 @@ function placeLoom(context,beats){
   return loom;
 }
 export function synthesizePuzzle(context){
+  if((context.attempt??0)<4&&skyOffer(context))return skyPuzzle(context);
   if(context.target?.useKiln)return kilnPuzzle(context);
   if(context.target?.useBells)return bellsPuzzle(context);
   if(context.target?.reserve==='sprint')return tramPuzzle(context);

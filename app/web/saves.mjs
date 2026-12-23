@@ -6,7 +6,8 @@ import { assertInheritance } from '../game/facts.mjs';
 import { readState } from '../game/state.mjs';
 import { mergeAssetLibrary, validateAssetLibrary, validateCarriedFact, validateRoom } from '../game/schema.mjs';
 import { readResetRecord } from './presentation.mjs';
-import {checkDuetSnapshots,devicePairEntry,lighthouseEntry,readPuzzleHistory,refreshDeliveryProof} from '../game/puzzle-quality.mjs';
+import {skyChart} from '../game/puzzle-sky.mjs';
+import {checkDeliverySnapshots,devicePairEntry,lighthouseEntry,readPuzzleHistory,refreshDeliveryProof} from '../game/puzzle-quality.mjs';
 import {readUndo} from './undo.mjs';
 import {prismOpening,readDirectorContract} from '../game/director.mjs';
 
@@ -51,9 +52,10 @@ function normalizeRun(data, greenhouse) {
   const verification = data.verification && Array.isArray(data.verification.attempts) &&
     Number.isInteger(data.verification.impact?.moves) ? data.verification : null;
   const puzzleHistory=readPuzzleHistory(data.puzzleHistory);
-  const {current,undoHistory,recovered,graph}=checkDuetSnapshots(room,startFact,saved,readUndo(room,data.undoHistory,saved));
+  const flight=skyChart({room,startFact,index:data.index,seed:data.seed});
+  const {current,undoHistory,recovered,graph}=checkDeliverySnapshots(room,startFact,saved,readUndo(room,data.undoHistory,saved),flight);
   if(verification?.quality||verification?.factRoute==='exchange'||verification?.reserve==='sprint'){
-    verification.quality=refreshDeliveryProof(room,startFact,verification.quality??{},[current,...undoHistory],verification.reserve,graph);
+    verification.quality=refreshDeliveryProof(room,startFact,verification.quality??{},[current,...undoHistory],verification.reserve,flight?undefined:graph);
     if(verification.quality.prism&&!prismOpening(startFact,puzzleHistory.slice(0,-1),data.index))delete verification.quality.prism;
   }
   const latest=puzzleHistory.at(-1);
@@ -93,7 +95,7 @@ export function loadSavedRun(storage, {freshRun, greenhouse}) {
       warning: '此存档来自更新的版本。当前仅在内存中试玩，请使用新版打开原存档。'};
     const {run,recovered}=normalizeRun(data,greenhouse);
     return {run,originalRaw,needsBackup:recovered||data.formatVersion!==2,
-      warning:recovered?'双钟进度异常，已恢复到本关最近的有效状态。再次保存前会先备份原存档。':''};
+      warning:recovered?'当前进度异常，已恢复到本关最近的有效状态。再次保存前会先备份原存档。':''};
   } catch {
     return {run: fresh(), originalRaw, needsBackup: originalRaw !== null,
       warning: '存档暂时无法读取，原文仍保留。当前在内存中试玩，保存前会先备份原文。'};

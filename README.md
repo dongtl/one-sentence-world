@@ -81,6 +81,24 @@ On ordinary four-card exits, automatic mode keeps both device jobs. If a resourc
 
 In v0.38, `npm run measure:four` replayed 72 branches at 18 exits. Resource and device tasks overlapped at 15 exits before this change and none afterward. Five exits still share an abstract visit order. Run `npm run measure:four -- --long` to replay two 45-room paths from a simulated late starting point. Run `npm run verify:four` to check four screen sizes, both languages, three themes and a missed tram with a reload.
 
+### Sky relay
+
+Try the [offline flight](http://127.0.0.1:4173/?demo=sky) with a separate save. The music box you kept now launches a glider. It's seven steps to the airdrop, and you need one more unit of range to pick it up. Would you like to finish with a full tank or a full battery?
+
+![With 3 range left, pickup is 5 units out of reach. The updraft is just 2 steps away.](docs/images/ui-v041-sky-en.png)
+
+<details>
+<summary>Show both routes</summary>
+
+- **Full tank.** Fill up at #4 and launch at #3. You have 3 range. Walk 2 steps to #6 and catch the updraft with 1 left. That gives you 10, just enough to travel 9 steps to #7 and collect the cargo.
+- **Full battery.** Charge at #5 and launch at #3. You have 8 range, enough to go straight to #7 and collect the cargo.
+
+After pickup, take your time docking at #8 and leaving through #9. If you run out of range you can launch again at #3 for free. Thinking costs nothing. Keep just one fact at the exit, with the stored cargo as a new option.
+
+</details>
+
+In later automatic rooms, the longer wing, updraft position and dock can change. A model can choose flight parameters with `skyRelay`. The game measures the walking distances on the map, sets the ranges and checks the puzzle. Run `npm run verify:sky` to test both routes and reloads.
+
 ### Twin bells
 
 In the [offline concert](http://127.0.0.1:4173/?demo=bells), each bell records how many beats are left when you ring it. To fill the tank, record **6 on blue and 4 on gold**. Swap those numbers for a full battery. Either bell can go first. The demo has a separate save.

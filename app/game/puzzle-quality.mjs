@@ -171,11 +171,11 @@ export function puzzleHistoryEntry(proof,brief={},room,startFact) {
 function graphFor(room,fact,maxStates){return buildPuzzleGraph(room,fact,maxStates,floorAreas);}
 
 // Validate the actual position even when a save has lost its guide. The
-// same graph serves both recovery and the optional concert display below.
-export function checkDuetSnapshots(room,fact,current,undoHistory){
-  if(fact?.definition?.field!=='power'||!duetField(room))return {current,undoHistory};
+// same graph also serves the optional concert display below.
+export function checkDeliverySnapshots(room,fact,current,undoHistory,flight){
+  if(!flight&&(fact?.definition?.field!=='power'||!duetField(room)))return {current,undoHistory};
   const graph=graphFor(room,fact,16000);
-  if(!graph.exhaustive)throw new Error('Incomplete concert state graph');
+  if(!graph.exhaustive)throw new Error('Incomplete delivery state graph');
   const reachable=state=>graph.indexOf(state)!==undefined;
   const valid=undoHistory.filter(reachable),recovered=!reachable(current);
   return {current:recovered?(valid.pop()??graph.nodes[0].state):current,undoHistory:valid,recovered,graph};

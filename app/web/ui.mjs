@@ -18,6 +18,7 @@ import { advanceInWorker } from './generation-client.mjs';
 import { BACKUP_KEY, SAVE_KEY, loadSavedRun, persistSavedRun } from './saves.mjs';
 import { attachAudioControls } from './audio-ui.mjs';
 import {buildRunDiagnostic} from './diagnostics.mjs';
+import {skyChart} from '../game/puzzle-sky.mjs';
 import {bellStatus} from './bells-guide.mjs';
 import {renderAssistance,renderOperationNote,turnCost,kilnStatus} from './assistance-ui.mjs';
 import {deviceNumber,deviceReference,deviceRules,numberedName} from '../game/assistance.mjs';
@@ -74,7 +75,7 @@ const arrows = {
 };
 
 const example = new URLSearchParams(location.search).get('demo');
-const demo = ['seedling','prism','depot','balance','echo','loom','tram','bells','kiln','tide','garden','pollen','winter','ferry','harbor','rain','aurora'].includes(example)
+const demo = ['seedling','prism','depot','balance','echo','loom','tram','bells','sky','kiln','tide','garden','pollen','winter','ferry','harbor','rain','aurora'].includes(example)
   ? await (await import('./offline-demo.mjs'))[example+'Run']() : null;
 if (demo) {
   const back = document.createElement('a');
@@ -261,7 +262,7 @@ function meter(id, value) {
 function draw() {
   const boats=run.verification?.source==='offline'?run.verification.quality?.ferry:null;
   paintBoard(canvas,run.room,run.current,themeController.current(),routeOverlay,boats,cargoInstruments(run.verification),
-    prismRay(run.room,run.current,run.verification?.quality?.prism),run.verification?.quality?.kiln,run.verification?.quality?.bells);
+    prismRay(run.room,run.current,run.verification?.quality?.prism),run.verification?.quality?.kiln,run.verification?.quality?.bells,skyChart(run));
 }
 
 function placeMarker(node, room, x, y) {
@@ -324,6 +325,7 @@ function tradeRate(object,route){
 
 function renderMarkers(room, current, target, inspectionId, routes) {
   boardWrap.toggleAttribute('data-prism',Boolean(run.verification?.quality?.prism));
+  boardWrap.toggleAttribute('data-sky',Boolean(skyChart(run)));
   boardWrap.toggleAttribute('data-bells',Boolean(run.verification?.quality?.bells));
   boardWrap.toggleAttribute('data-kiln',Boolean(run.verification?.quality?.kiln));
   if (room !== markerRoom) {
@@ -998,13 +1000,14 @@ function showError(message) {
 const narrowLayout=()=>document.documentElement.dataset.playLayout==='narrow';
 function guidedRoom(){
   const quality=run.verification?.quality;
+  if(skyChart(run))return 'sky-tools';
   return quality?.bells?'bell-tools':quality?.kiln?'kiln-tools':quality?.prism?'prism-guide':quality?.beacon?'beacon-guide':quality?.pulse?'pulse-guide':null;
 }
 function revealGuide(focus=true){
   if(!guidedRoom()||run.current.won||!narrowLayout()||document.querySelector('dialog[open]'))return;
   if(focus||!selected)playPanels.close({restoreFocus:false});
   const guide=element(guidedRoom());
-  const fired=['bell-tools','kiln-tools'].includes(guide.id)&&testConditions(run.room.exit.when,run.current.values);
+  const fired=['bell-tools','kiln-tools','sky-tools'].includes(guide.id)&&testConditions(run.room.exit.when,run.current.values);
   const target=guide.hidden||fired?boardWrap:guide;
   target.scrollIntoView({block:'start'});
   const next=guide.hidden||fired?boardWrap.querySelector('[data-kind="exit"]'):
@@ -1386,6 +1389,7 @@ for (const button of document.querySelectorAll('[data-preview-fact]')) {
 }
 
 canvas.addEventListener('click', routeClick);
+element('sky-wait').addEventListener('click',()=>act({type:'wait'}));
 element('bell-wait').addEventListener('click',()=>act({type:'wait'}));
 element('wait-turn').addEventListener('click',()=>act({type:'wait'}));
 element('undo-turn').addEventListener('click',()=>{
@@ -1405,7 +1409,7 @@ const ferryComparison=attachFerryComparison(()=>{
   if(awaitingInput()||walking.active())return null;
   return {run,language};
 });
-for(const id of ['ferry-guide','cargo-guide','pulse-guide','beacon-guide','prism-guide','kiln-tools','bell-tools'])element(id).addEventListener('click',event=>{
+for(const id of ['ferry-guide','cargo-guide','pulse-guide','beacon-guide','prism-guide','kiln-tools','bell-tools','sky-tools'])element(id).addEventListener('click',event=>{
   const button=event.target.closest('button[data-object-id]');
   if(button&&!button.hidden)selectDevice(button.dataset.objectId,button);
 });
@@ -1521,7 +1525,7 @@ window.addEventListener('resize',()=>{
   const narrow=narrowLayout();
   // Reflow between two phone widths can anchor the choice under the
   // sticky toolbar. Ignore height-only resizes from the soft keyboard.
-  const reshaped=(atBeaconChoice(run)||run.verification?.quality?.prism||run.verification?.quality?.kiln||run.verification?.quality?.bells)&&window.innerWidth!==lastPlayWidth;
+  const reshaped=(atBeaconChoice(run)||run.verification?.quality?.prism||run.verification?.quality?.kiln||run.verification?.quality?.bells||skyChart(run))&&window.innerWidth!==lastPlayWidth;
   if(narrow&&(!wasNarrow||reshaped)&&!walking.active())requestAnimationFrame(()=>revealGuide(false));
   lastPlayWidth=window.innerWidth;
   wasNarrow=narrow;

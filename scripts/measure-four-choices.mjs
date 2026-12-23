@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import {depotRun,echoRun,balanceRun} from '../app/web/offline-demo.mjs';
 import {advanceRun,choiceHistory,pairedExit} from '../app/web/progression.mjs';
+import {skyChart} from '../app/game/puzzle-sky.mjs';
 import {directorTarget} from '../app/game/director.mjs';
 import {listMemoryFacts} from '../app/game/facts.mjs';
 import {findPlayableSolution,replay} from '../app/game/engine.mjs';
@@ -71,6 +72,8 @@ if(process.argv.includes('--long')){
   for(const prefer of ['sprint','mix']){
     let run={...won(depotRun()),index:91};
     const before=totals[prefer];
+    totals.maxRejected=0;
+    const flights=[];
     let pairs=0;
     const recipes=[],patterns=new Set();
     const races=[],scores=new Set(),orders=new Set();
@@ -86,6 +89,12 @@ if(process.argv.includes('--long')){
       }
       const picked=offers.find(x=>x.special===prefer)??offers.filter(x=>x.f.definition.type==='boolean').at(n%2?-1:0);
       run=await play(run,picked.f);
+      if(run.room.memoryFacts.at(-1)?.property==='airlift'){
+        const chart=skyChart(run);
+        assert(chart&&run.verification.quality.raceWindows>0&&!run.verification.quality.productionChain);
+        assert.equal(run.room.objects[2].id,picked.f.definition.objectId);
+        flights.push({room:run.index,direct:chart.direct,dock:chart.dock,pattern:run.verification.quality.pattern});
+      }
       if(run.verification.reserve==='sprint'){
         const q=run.verification.quality;
         assert(q.sprint);
@@ -101,6 +110,8 @@ if(process.argv.includes('--long')){
     }
     assert.equal(run.index,136);
     if(prefer==='sprint'){
+      assert(flights.length>0,'The synthetic late route no longer covers the flight offer');
+      console.log(JSON.stringify({flights}));
       assert(races.includes('tram')&&races.includes('bells'));
       assert(races.every((name,i)=>!i||races[i-1]!==name),'Repeated sprint on the same journey');
       assert(scores.size>=2);
