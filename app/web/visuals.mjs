@@ -202,13 +202,40 @@ function flightStation(ctx,slot,values,sky){
   }
 }
 
-export function paintDevice(ctx, room, object, values, theme, boats, cargo, kiln, bells, sky) {
+function lampSwitch(ctx,letters,values,plate){
+  const lit=letters.split('').map(c=>values[plate.lamps['ABCD'.indexOf(c)]]);
+  const single=letters.length===1;
+  const armed=values[plate.phase]>=2;
+  ctx.translate(0,9);
+  box(ctx,3,13,54,34,8,colors.ink,'#779fa8');
+  stripe(ctx,12,47,36,5,'#779fa8');
+  if(single&&!armed){
+    const water=(plate.first==='water')===(values[plate.phase]===0);
+    stripe(ctx,12,23,15,15,water?colors.water:'#537987');
+    stripe(ctx,31,23,15,15,water?'#76624d':colors.gold);
+    stripe(ctx,water?12:31,18,15,3,'#f4f4e5');
+    return;
+  }
+  for(const [i,c] of [...letters].entries()){
+    const x=single?30:18+24*i;
+    circle(ctx,x,30,11,lit[i]?'#ffe29a':'#425564');
+    ctx.fillStyle=lit[i]?'#172b37':'#ffffff';
+    ctx.font='bold 17px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillText(c,x,31);
+  }
+}
+
+export function paintDevice(ctx, room, object, values, theme, boats, cargo, kiln, bells, sky, plate) {
   if(theme!==undefined)contextThemes.set(ctx,theme);
   const bound = object.stateField ? values[object.stateField] : undefined;
   const recipe = room.assets?.[object.kind];
   if (recipe) {
     drawRecipe(ctx, recipe, objectVisualActive(object,values));
     return;
+  }
+  if(plate){
+    const control=plate.controls[room.objects.indexOf(object)-3];
+    if(control)return lampSwitch(ctx,control,values,plate);
   }
   if(sky){
     const slot=room.objects.indexOf(object);
@@ -495,7 +522,7 @@ function paintFaces(ctx,beam){
   }
 }
 
-export function paintBoard(canvas, room, state, theme='forest', route, boats, cargo, beam, kiln, bells, sky) {
+export function paintBoard(canvas, room, state, theme='forest', route, boats, cargo, beam, kiln, bells, sky, plate) {
   const width = room.grid[0].length * cell;
   const height = room.grid.length * cell;
   const pixelRatio = Math.min(window.devicePixelRatio || 1, 2.5);
@@ -555,7 +582,7 @@ export function paintBoard(canvas, room, state, theme='forest', route, boats, ca
     }
     ctx.translate(object.at[0] * cell + 7, object.at[1] * cell + 1);
     ctx.scale(.76, .76);
-    paintDevice(ctx, room, object, state.values, undefined, boats, cargo, kiln, bells, sky);
+    paintDevice(ctx, room, object, state.values, undefined, boats, cargo, kiln, bells, sky, plate);
     ctx.restore();
     if(beam&&slot===6){
       ctx.save();ctx.translate(object.at[0]*cell,object.at[1]*cell);

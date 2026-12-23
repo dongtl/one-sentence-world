@@ -81,6 +81,26 @@ On ordinary four-card exits, automatic mode keeps both device jobs. If a resourc
 
 In v0.38, `npm run measure:four` replayed 72 branches at 18 exits. Resource and device tasks overlapped at 15 exits before this change and none afterward. Five exits still share an abstract visit order. Run `npm run measure:four -- --long` to replay two 45-room paths from a simulated late starting point. Run `npm run verify:four` to check four screen sizes, both languages, three themes and a missed tram with a reload.
 
+### Star darkroom
+
+[Open the offline darkroom](http://127.0.0.1:4173/?demo=plate) and make an exposure with the seedling you brought from the last room. Your one sentence determines which constellation you must print. The demo uses a separate save.
+
+The water plate needs **only A and D** lit. A and B are on. Switch #6 flips both B and C. Does that bring you any closer?
+
+![The target is AD and AB is lit. Selecting switch 6 previews AC without changing the plate.](docs/images/ui-v042-plate-en.png)
+
+<details>
+<summary>Show both solutions</summary>
+
+1. Start with water or switch to charge at #4. Expose at #3. One reserve fills and the other empties. You can still switch plates and expose again before resetting.
+2. Keep the full reserve and confirm the reset. The other reserve returns to 2. Spend 1 of it to load the plate at #8.
+3. For water, press #5, #6 and #7. The lights go from AB to AC to AD. For charge, press #4 and #5 to get A, then B alone. Press any switch twice to reverse it.
+4. Print at #8 and leave through #9. Water leaves you with 3 water and 1 charge. Charge leaves 1 water and 3 charge. You can also take the printed chart as your one fact.
+
+</details>
+
+Later automatic storage jobs alternate with darkrooms. A model can use `starPlate` to design the wiring and both targets. The game checks that the solutions differ and every win needs a one-fact reset. Run `npm run verify:plate` to exercise touch controls, resets and reloads.
+
 ### Sky relay
 
 Try the [offline flight](http://127.0.0.1:4173/?demo=sky) with a separate save. The music box you kept now launches a glider. It's seven steps to the airdrop, and you need one more unit of range to pick it up. Would you like to finish with a full tank or a full battery?

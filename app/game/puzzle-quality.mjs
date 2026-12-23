@@ -172,8 +172,8 @@ function graphFor(room,fact,maxStates){return buildPuzzleGraph(room,fact,maxStat
 
 // Validate the actual position even when a save has lost its guide. The
 // same graph also serves the optional concert display below.
-export function checkDeliverySnapshots(room,fact,current,undoHistory,flight){
-  if(!flight&&(fact?.definition?.field!=='power'||!duetField(room)))return {current,undoHistory};
+export function checkDeliverySnapshots(room,fact,current,undoHistory,checkedInstrument){
+  if(!checkedInstrument&&(fact?.definition?.field!=='power'||!duetField(room)))return {current,undoHistory};
   const graph=graphFor(room,fact,16000);
   if(!graph.exhaustive)throw new Error('Incomplete delivery state graph');
   const reachable=state=>graph.indexOf(state)!==undefined;

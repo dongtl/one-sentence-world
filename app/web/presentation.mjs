@@ -154,13 +154,22 @@ export function factImpactText(room, proof, locale = 'zh-CN') {
     ' 取掉：' + proof.difference.removed + (next ? ' 第 ' + proof.next.step + ' 步产生下一条事实：' + sentence : '');
 }
 
-export function resetWarning(room,fact,verification,language,maxStates=2400,current,flight) {
+function plateResetAdvice(v,plate){
+  if(v?.water===3)return ['取消重置，或保留满水重置后再去 8 号装片。','Cancel or keep full water and load the plate at #8.'];
+  if(v?.power===3)return ['取消重置，或保留满电重置后再去 8 号装片。','Cancel or keep full charge and load the plate at #8.'];
+  if(v?.[plate.carrier])return ['返回，先去 3 号曝光，再保留满格的那项。','Go back. Expose at #3 and keep the full reserve.'];
+  return ['底片已丢失，请重开本关。','The plate is lost. Restart this room.'];
+}
+
+export function resetWarning(room,fact,verification,language,maxStates=2400,current,flight,plate) {
   const {status}=findPlayableSolution(room,fact,{maxStates});
   if(status==='solved')return null;
   if(status==='budget')return language==='en'
     ?'The preview could not verify a win after this reset. Go back if you want to keep playing from here.'
     :'预览暂时无法确认重置后能否通关。可以返回继续当前进度。';
-  const advice=flight
+  const advice=plate
+    ? plateResetAdvice(current?.values,plate)
+    : flight
     ? current?.values[flight.launcher]===1
       ? ['请取消这次重置，或改为保留 3 号起飞装置的状态。重开本关也能找回它。','Cancel this reset or keep the state of the launcher at #3. Restarting the room also brings it back.']
       : ['起飞装置已失效。请重开本关，恢复 3 号起飞装置。','The launcher is inactive. Restart this room to restore the launcher at #3.']

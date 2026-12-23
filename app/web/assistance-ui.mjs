@@ -8,6 +8,7 @@ import {harborName} from '../game/harbors.mjs';
 import {cargoGuide} from './cargo-guide.mjs';
 import {pulseGuide} from './pulse-guide.mjs';
 import {beaconGuide} from './beacon-guide.mjs';
+import {renderPlate} from './plate-guide.mjs';
 import {renderSky} from './sky-guide.mjs';
 import {bellForecast,renderBells} from './bells-guide.mjs';
 import {prismGuide} from './prism-guide.mjs';
@@ -400,6 +401,7 @@ export function renderAssistance({run,locale,selected,busy,rules,routes}){
   renderGlazes(run,kiln,en,selected,busy);
   renderBells(run,en,selected,busy,rules,routes);
   renderSky(run,en,selected,busy,routes);
+  const plateStatus=renderPlate(run,en,selected,busy);
   renderLoom(room,current,rules,en);
   renderTrades(run,rules,en);
   renderBloom(run,en);
@@ -427,7 +429,8 @@ export function renderAssistance({run,locale,selected,busy,rules,routes}){
     chip.append(node('span',r.label),node('strong',r.value+' / '+r.max+(r.timer?(en?' turns':' 回合'):'')));return chip;
   }));
   const goals=element('goal-conditions');goals.hidden=room.technique==='greenhouse';
-  goals.replaceChildren(...room.exit.when.map(c=>{
+  if(plateStatus)goals.replaceChildren(node('li',plateStatus,'met'));
+  else goals.replaceChildren(...room.exit.when.map(c=>{
     const view=conditionView(room,current,c,locale);
     if(view.met&&view.currentText)return node('li','✓ '+view.text,'met');
     const item=node('li',(view.met?'✓ ':'○ ')+(en?'Goal · ':'目标 · ')+view.text,view.met?'met':'unmet');

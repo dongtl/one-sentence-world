@@ -6,6 +6,7 @@ import { missingEnglish } from '../game/i18n.mjs';
 import {floorPlan} from '../game/puzzle-layout.mjs';
 import {pulseSites} from '../game/puzzle-pulse.mjs';
 import {bellSites} from '../game/puzzle-bells.mjs';
+import {plateOffer} from '../game/puzzle-plate.mjs';
 import {skyOffer} from '../game/puzzle-sky.mjs';
 import {varietyEvidence} from '../game/puzzle-quality.mjs';
 import { envelopeValid } from '../swarm/tools.mjs';
@@ -238,6 +239,9 @@ export function modelFromEnvironment(env, request = fetch) {
           : '',
         variety.lastVisits&&!previous
           ? 'Compare with variety.lastVisits even across families. reset marks a one-fact reset in the preceding verified solution. returnVisit means revisiting a device after another station within one life. If the contract allows, vary one of these decisions. An extra station in a straight line or pressing the same button twice does not count. Preserve the requested challenge.'
+          : '',
+        plateOffer({target,history,director,remembered})
+          ? 'An alternative to a full design or patch on this repeat storage job is exactly {"starPlate":{"order":"ABCD","water":"AD","power":"B","first":"water"}}. Design two different chart puzzles. Choose a permutation of ABCD. The first switch inverts its first star, then each successive switch inverts a neighboring pair in your order. Starting dark after a one-fact reset, light exactly the listed stars for the stored resource. Choose sorted subsets of one to three letters. Require at least two flips per target, with at least two different switch presses between their solutions. Choose water or power as first. The compiler builds storage at the inherited #3, develops the plate at #8 and runs all standard checks.'
           : '',
         skyOffer({target,history,director,remembered})
           ? 'Optional alternative for this job only. Instead of a full program or patch, you may return exactly {"skyRelay":{"site":0,"direct":"water","returnDock":true,"spare":0}}. This bypasses the generic floor plan and uses the carried item as a launcher. Choose site 0 through 3 for the updraft and destination, direct "water" or "power" for which full reserve flies straight, returnDock true to return to the wing control or false for a separate dock, and spare 0 or 1 turns on each leg. The other full reserve needs an updraft. Walking sets the actual ranges. Use recent history and inspiration to vary the tradeoff. The expanded program must pass all normal checks.'

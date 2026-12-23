@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Dong.
 import {generateWithTeam} from './generation-team.mjs';
 import {compilePuzzle} from './puzzle-program.mjs';
+import {expandStarPlate} from './puzzle-plate.mjs';
 import {expandSkyRelay} from './puzzle-sky.mjs';
 import {synthesizePuzzle,synthesizeAlternative,proceduralDrawings} from './puzzle-synthesis.mjs';
 import {readPuzzleHistory,reviewPuzzle,puzzleFailureReport,visitStructure} from './puzzle-quality.mjs';
@@ -82,7 +83,8 @@ export async function generatePuzzleRoom(request,{provider,onProgress,signal,onD
             ?{...designContract,...lastEvidence}:lastEvidence;
           const proposal=await provider.planPuzzle({...context,attempt,feedback:feedback??seedFeedback,
             feedbackEvidence,previous},activeSignal);
-          const program=proposal&&Object.hasOwn(proposal,'skyRelay')?expandSkyRelay(proposal,context):
+          const program=proposal&&Object.hasOwn(proposal,'starPlate')?expandStarPlate(proposal,context):
+            proposal&&Object.hasOwn(proposal,'skyRelay')?expandSkyRelay(proposal,context):
             expandProgramPatch(proposal,previous);
           previous=program;const artifact={attempt:attempt+1,program};programs.push(artifact);
           try{current=compilePuzzle(program,context);artifact.compiled=true;

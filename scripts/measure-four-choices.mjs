@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import {depotRun,echoRun,balanceRun} from '../app/web/offline-demo.mjs';
 import {advanceRun,choiceHistory,pairedExit} from '../app/web/progression.mjs';
+import {plateChart} from '../app/game/puzzle-plate.mjs';
 import {skyChart} from '../app/game/puzzle-sky.mjs';
 import {directorTarget} from '../app/game/director.mjs';
 import {listMemoryFacts} from '../app/game/facts.mjs';
@@ -73,7 +74,7 @@ if(process.argv.includes('--long')){
     let run={...won(depotRun()),index:91};
     const before=totals[prefer];
     totals.maxRejected=0;
-    const flights=[];
+    const flights=[],plates=[],stores=[];
     let pairs=0;
     const recipes=[],patterns=new Set();
     const races=[],scores=new Set(),orders=new Set();
@@ -89,6 +90,16 @@ if(process.argv.includes('--long')){
       }
       const picked=offers.find(x=>x.special===prefer)??offers.filter(x=>x.f.definition.type==='boolean').at(n%2?-1:0);
       run=await play(run,picked.f);
+      if(run.verification.quality.journey==='reset'){
+        const chart=plateChart(run);
+        assert(run.verification.quality.resetRequired);
+        assert.equal(run.room.objects[2].id,picked.f.definition.objectId);
+        if(chart){
+          assert.notEqual(stores.at(-1),'plate','Repeated darkroom on storage jobs');
+          plates.push([run.index,chart.order,chart.water,chart.power]);
+        }
+        stores.push(chart?'plate':'other');
+      }
       if(run.room.memoryFacts.at(-1)?.property==='airlift'){
         const chart=skyChart(run);
         assert(chart&&run.verification.quality.raceWindows>0&&!run.verification.quality.productionChain);
@@ -110,6 +121,8 @@ if(process.argv.includes('--long')){
     }
     assert.equal(run.index,136);
     if(prefer==='sprint'){
+      assert(plates.length>=2&&new Set(plates.map(p=>p[1])).size>=2,'No variety in storage circuits');
+      console.log(JSON.stringify({stores:stores.length,plates}));
       assert(flights.length>0,'The synthetic late route no longer covers the flight offer');
       console.log(JSON.stringify({flights}));
       assert(races.includes('tram')&&races.includes('bells'));

@@ -6,6 +6,7 @@ import { assertInheritance } from '../game/facts.mjs';
 import { readState } from '../game/state.mjs';
 import { mergeAssetLibrary, validateAssetLibrary, validateCarriedFact, validateRoom } from '../game/schema.mjs';
 import { readResetRecord } from './presentation.mjs';
+import {plateChart} from '../game/puzzle-plate.mjs';
 import {skyChart} from '../game/puzzle-sky.mjs';
 import {checkDeliverySnapshots,devicePairEntry,lighthouseEntry,readPuzzleHistory,refreshDeliveryProof} from '../game/puzzle-quality.mjs';
 import {readUndo} from './undo.mjs';
@@ -52,11 +53,12 @@ function normalizeRun(data, greenhouse) {
   const verification = data.verification && Array.isArray(data.verification.attempts) &&
     Number.isInteger(data.verification.impact?.moves) ? data.verification : null;
   const puzzleHistory=readPuzzleHistory(data.puzzleHistory);
-  const flight=skyChart({room,startFact,index:data.index,seed:data.seed});
-  if(flight&&verification)verification.brief=structuredClone(flight.brief);
-  const {current,undoHistory,recovered,graph}=checkDeliverySnapshots(room,startFact,saved,readUndo(room,data.undoHistory,saved),flight);
+  const input={room,startFact,index:data.index,seed:data.seed};
+  const instrument=plateChart(input)??skyChart(input);
+  if(instrument&&verification)verification.brief=structuredClone(instrument.brief);
+  const {current,undoHistory,recovered,graph}=checkDeliverySnapshots(room,startFact,saved,readUndo(room,data.undoHistory,saved),instrument);
   if(verification?.quality||verification?.factRoute==='exchange'||verification?.reserve==='sprint'){
-    verification.quality=refreshDeliveryProof(room,startFact,verification.quality??{},[current,...undoHistory],verification.reserve,flight?undefined:graph);
+    verification.quality=refreshDeliveryProof(room,startFact,verification.quality??{},[current,...undoHistory],verification.reserve,instrument?undefined:graph);
     if(verification.quality.prism&&!prismOpening(startFact,puzzleHistory.slice(0,-1),data.index))delete verification.quality.prism;
   }
   const latest=puzzleHistory.at(-1);
