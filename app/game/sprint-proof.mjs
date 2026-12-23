@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Dong.
 import {testConditions} from './engine.mjs';
 import {sharesOperatingTile} from './device-return.mjs';
+import {needsEdge} from './puzzle-graph.mjs';
 
 // A race must genuinely need delivery to a different location. The solver's
 // fastest route alone cannot rule out an alternative that waits for expiry.
@@ -26,25 +27,27 @@ export function verifySprint(room,graph){
         unchanged(state.values,next)&&Number.isFinite(graph.distanceWithoutReset[to]);
     });
   };
-  const pending=new Set([0]);
+  // A design can send more than one shipment. Validate every reachable
+  // clock first, including trips after the first successful handoff.
+  const receipts=new Set();
   let expired=false;
-  for(const i of pending){
-    const {state,edges}=graph.nodes[i],before=state.values;
-    if(state.won)return false;
-    for(const {action,operation,to} of edges){
+  for(const {state,edges} of graph.nodes){
+    const before=state.values;
+    if(!before[clock])continue;
+    for(const edge of edges){
+      const {action,operation,to}=edge;
+      if(action.type==='restore')continue;
       const after=graph.nodes[to].state.values;
-      if(before[clock]>0&&action.type!=='restore'){
+      if(action.type==='interact'){
         const receive=desks.get(action.id)?.actions[operation];
-        if(receive&&!after[clock]&&!unchanged(before,after)&&
-          !testConditions(receive.when,{...before,[clock]:0}))continue;
-        if(action.type==='interact')return false;
-        if(!after[clock]){
-          if(!canRetry(to))return false;
-          expired=true;
-        }
+        if(!receive||after[clock]||unchanged(before,after)||
+          testConditions(receive.when,{...before,[clock]:0}))return false;
+        receipts.add(edge);
+      }else if(!after[clock]){
+        if(!canRetry(to))return false;
+        expired=true;
       }
-      if(Number.isFinite(graph.distance[to]))pending.add(to);
     }
   }
-  return expired;
+  return expired&&needsEdge(graph,edge=>receipts.has(edge));
 }

@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Dong.
 import {advance,makeState,isBeside,testConditions,replay} from './engine.mjs';
 import {analyzeOrdering} from './puzzle-ordering.mjs';
-import {buildPuzzleGraph} from './puzzle-graph.mjs';
+import {buildPuzzleGraph,needsEdge} from './puzzle-graph.mjs';
 import {verifyFerry} from './puzzle-ferry.mjs';
 import {verifyCargo} from './puzzle-cargo.mjs';
 import {verifyPulse} from './pulse-proof.mjs';
@@ -317,39 +317,27 @@ function floorAreas(room,values) {
 // foot at first unlock, before any reset or post-unlock manipulation.
 function verifyTrades(room,graph){
   if(room.timers.length||room.grid.some(row=>row.includes('~')))return null;
-  const seen=[new Set([0]),new Set()],queue=[[0,0]],ends={};
-  for(const [index,paid] of queue){
+  // Every win, including a detour through a reset, must actually trade.
+  // A reset that restores one reserve and drains another is not a trade.
+  if(!needsEdge(graph,edge=>{
+    if(edge.action.type!=='interact')return false;
+    const before=graph.nodes[edge.from].state.values,after=graph.nodes[edge.to].state.values;
+    return (after.water-before.water)*(after.power-before.power)<0;
+  }))return null;
+  // Both promised outcomes must also be attainable without a reset.
+  const seen=new Set([0]),ends={};
+  for(const index of seen){
     const {state,edges}=graph.nodes[index],{water,power}=state.values;
     if(testConditions(room.exit.when,state.values)){
       if(edges.some(e=>e.action.type==='interact'))return null;
       if(!state.won&&!edges.some(e=>e.action.type==='move'&&graph.nodes[e.to].state.won))continue;
-      if(!paid)return null;
       if(water>=2&&power<=1)ends.water??={water,power};
       if(power>=2&&water<=1)ends.power??={water,power};
       continue;
     }
-    for(const edge of edges){
-      if(edge.action.type==='restore')continue;
-      const after=graph.nodes[edge.to].state.values;
-      const trade=paid||Number((after.water-water)*(after.power-power)<0);
-      if(seen[trade].has(edge.to))continue;
-      seen[trade].add(edge.to);
-      queue.push([edge.to,trade]);
-    }
+    for(const edge of edges)if(edge.action.type!=='restore')seen.add(edge.to);
   }
   return ends.water&&ends.power?ends:null;
-}
-
-// Explore the entire winning graph with one class of edges removed. A
-// single shortest replay would miss a longer win using a different device.
-function needsEdge(graph,required){
-  const reachable=new Set([0]);
-  for(const index of reachable){
-    const node=graph.nodes[index];
-    if(node.state.won)return false;
-    for(const e of node.edges)if(Number.isFinite(graph.distance[e.to])&&!required(e))reachable.add(e.to);
-  }
-  return true;
 }
 
 function requiresFreshDelivery(room,graph,flower,timer){

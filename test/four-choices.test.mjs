@@ -7,7 +7,8 @@ import {loadSavedRun} from '../app/web/saves.mjs';
 import {seedlingRun,depotRun,winterRun,echoRun,prismRun,loomRun,balanceRun} from '../app/web/offline-demo.mjs';
 import {synthesizePuzzle} from '../app/game/puzzle-synthesis.mjs';
 import {directorTarget,resourceRoute} from '../app/game/director.mjs';
-import {generateRoom} from '../app/game/harness.mjs';
+import {checkDraft,generateRoom} from '../app/game/harness.mjs';
+import {compilePuzzle} from '../app/game/puzzle-program.mjs';
 import {makeState,advance,findPlayableSolution,replay} from '../app/game/engine.mjs';
 import {captureFact,listMemoryFacts} from '../app/game/facts.mjs';
 import {readPuzzleHistory,reviewPuzzle} from '../app/game/puzzle-quality.mjs';
@@ -230,4 +231,54 @@ test('manual reset with an apparatus keeps its original recipe rotation',()=>{
   const first=synthesizePuzzle({...ctx,target,attempt:0});
   const third=synthesizePuzzle({...ctx,target,attempt:2*target.secondaryPacks.length});
   assert.deepEqual(third.devices[0].actions[0].set,first.devices[0].actions[0].set);
+});
+
+function addReturnTrip(draft,retry=false){
+  draft.fields.stage={start:0,max:2,label:{zh:'回程',en:'Return'}};
+  draft.exit.push(['stage','=',2]);
+  const [source,,,desk]=draft.devices;
+  source.actions.push({when:[['arrived','=',1],['stage',retry?'<=':'=',retry?1:0],['clock','=',0]],
+    set:{stage:1,clock:draft.fields.clock.max},add:{},text:{zh:'再发一趟。',en:'Dispatch again.'}});
+  desk.actions.push({when:[['arrived','=',1],['stage','=',1],['clock','>=',1]],
+    set:{stage:2,clock:0},add:{},text:{zh:'回程完成。',en:'Return complete.'}});
+}
+function addUnpaidFinish(draft){
+  draft.fields.laps={start:0,max:8,label:{zh:'圈数',en:'Laps'}};
+  const idle=[['sown','=',0],['bloom','=',0]];
+  // Spend the initial charge. Keep the empty battery to restore one
+  // water, then finish slowly without ever giving one resource for another.
+  draft.devices[1].actions.push({when:[...idle,['memory','=',0],['power','>=',1]],
+    set:{power:0},add:{},text:{zh:'放电。',en:'Drain.'}});
+  const route=[...idle,['water','=',1],['power','=',0]];
+  draft.devices[2].actions.push({when:[...route,['laps','<=',7]],set:{},add:{laps:1},text:{zh:'再走一圈。',en:'One more lap.'}});
+  draft.devices.at(-1).actions.push({when:[...route,['laps','=',8]],set:{bloom:1},add:{},text:{zh:'开花。',en:'Bloom.'}});
+}
+
+for(const [field,alter,reason] of [['power',addReturnTrip,/计时送达/],['water',addUnpaidFinish,/资源博弈/]]){
+  test('server and client both reject '+(field==='power'?'a second trip without retry':'a slower unpaid win via reset'),async()=>{
+    const run=late(field,0),fact=resource(run,field);
+    const {level,body}=await follow(run,fact);
+    const draft=structuredClone(level.design);
+    alter(draft);
+    const {room,brief}=compilePuzzle(draft,body);
+    const checked=checkDraft({...room,assets:level.room.assets},fact,body.recent,{protocolVersion:2,
+      plan:{technique:'generated',requireMemory:true},library:body.library});
+    const fake={...level,...checked,design:draft,brief,source:'model',provenance:{...level.provenance,model:'mock',source:'model'}};
+    const result=await generateRoom({...body,generationMode:'ai'},{provider:{modelName:'mock',
+      async planPuzzle(){return draft},async draw(){return deviceRecipe}},designAttempts:1});
+    const client=await advanceRun(run,{...request(run,fact),generationMode:'ai'},{
+      generateRemote:async()=>fake,generateOffline:async()=>level});
+    assert.deepEqual([result.source,client.level.source],['offline','offline']);
+    assert.match(result.attempts[0].reason,reason);
+    assert.throws(()=>reviewPuzzle(checked.room,fact,checked.solution,{target:directorTarget(body)}),reason);
+  });
+}
+test('a second timed trip with a free repeat is playable',async()=>{
+  const {fact,level,body,target}=await clockCase();
+  const draft=structuredClone(level.design);
+  addReturnTrip(draft,true);
+  const {room}=compilePuzzle(draft,body);
+  const checked=checkDraft({...room,assets:level.room.assets},fact,body.recent,{protocolVersion:2,
+    plan:{technique:'generated',requireMemory:true},library:body.library});
+  assert(reviewPuzzle(checked.room,fact,checked.solution,{target}).sprint);
 });

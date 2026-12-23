@@ -2,6 +2,18 @@
 // Copyright (c) 2026 Dong.
 import {advance,makeState,stateActions,transition} from './engine.mjs';
 
+// Explore the entire winning graph with one class of edges removed. A
+// single shortest replay would miss a longer win using a different device.
+export function needsEdge(graph,required){
+  const reachable=new Set([0]);
+  for(const index of reachable){
+    const node=graph.nodes[index];
+    if(node.state.won)return false;
+    for(const e of node.edges)if(Number.isFinite(graph.distance[e.to])&&!required(e))reachable.add(e.to);
+  }
+  return true;
+}
+
 // With no live clock, walking inside one floor region changes no puzzle value.
 // Keep real walking witnesses on edges; clocks retain exact per-tile positions.
 export function buildPuzzleGraph(room,fact,maxStates,areasFor){
