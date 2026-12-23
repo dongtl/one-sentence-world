@@ -10,7 +10,7 @@ import {directorTarget} from '../app/game/director.mjs';
 import {readPuzzleHistory,reviewPuzzle} from '../app/game/puzzle-quality.mjs';
 import {captureFact,listMemoryFacts} from '../app/game/facts.mjs';
 import {walkDevices,walkToExit,planWalk} from '../app/game/navigation.mjs';
-import {advance,findPlayableSolution,replay} from '../app/game/engine.mjs';
+import {advance,findPlayableSolution,makeState,replay} from '../app/game/engine.mjs';
 import {missingEnglish} from '../app/game/i18n.mjs';
 import {modelFromEnvironment} from '../app/server/provider.mjs';
 import {deviceRecipe} from './helpers/facts-fixtures.mjs';
@@ -190,6 +190,67 @@ test('adjacent controls cannot turn a round trip into three presses from one til
     assert.throws(()=>reviewPuzzle(room,fact,actions,{target:directorTarget(request(source,fact))}),/回访/);
   }
 });
+
+for(const [roomName,create,role] of [['prism',prismRun,1],['dormant flower',winterRun,0]]){
+  test('a model cannot rewrite the '+roomName+' after the mandatory return',async()=>{
+    const run=create===prismRun?source:await finish(create);
+    const fact=devices(run)[role];
+    assert.equal(fact.value,role);
+    const req={...request(run,fact),generationMode:'ai'};
+    const {level}=await follow(run,fact);
+    const wrong=structuredClone(level.design);
+    for(const effect of wrong.devices.at(-1).actions){
+      if(role)effect.set.memory=0;
+      else effect.add.memory=1;
+    }
+    // Both prices used to be accepted, despite silently changing what #3 shows.
+    const calls=[];
+    const fixed=await generateRoom(req,{provider:{modelName:'fixture',
+      async planPuzzle(context){calls.push(context);return calls.length===1?wrong:level.design},
+      async draw(){return deviceRecipe}}});
+    assert.equal(calls.length,2);
+    assert.match(JSON.stringify(calls[1].feedback),/read.only/i);
+    assert.equal(fixed.source,'model');
+    const end=replay(fixed.room,fixed.solution,fact).state;
+    assert(end.won);
+    assert.equal(end.values[fact.definition.field],fact.value);
+  });
+}
+
+for(const paid of [true,false]){
+  test(paid?'a model cannot charge for resending an expired echo':'a switch at the last beat must leave a free retry',async()=>{
+    const fact=devices(source)[1];
+    const {level}=await follow(source,fact);
+    const bad=structuredClone(level.design);
+    const [sender,lever]=bad.devices;
+    if(paid)sender.actions[1].add.power=-1;
+    else{
+      // All moves and waits still allow retries. Only a last-beat switch strands the echo.
+      bad.fields.jammed={start:0,max:1,label:{zh:'天线卡住',en:'Antenna jammed'}};
+      sender.actions[1].when.push(['jammed','=',0]);
+      const jam=structuredClone(lever.actions[0]);
+      jam.when.push(['pulse','=',1]);
+      jam.set.jammed=1;
+      lever.actions.unshift(jam);
+    }
+    const calls=[];
+    const fixed=await generateRoom({...request(source,fact),generationMode:'ai'},{provider:{modelName:'fixture',
+      async planPuzzle(context){calls.push(context);return calls.length===1?bad:level.design},
+      async draw(){return deviceRecipe}}});
+    assert.equal(calls.length,2);
+    assert.match(JSON.stringify(calls[1].feedback),/free retr/i);
+    assert.equal(fixed.source,'model');
+    const {room}=fixed,[instrument,switcher]=room.objects.slice(2);
+    const start=walkDevices(room,makeState(room,fact),[instrument]);
+    const [clock]=room.timers;
+    let at=planWalk(room,start,switcher.at,true).arrival;
+    while(at.values[clock]>1)at=advance(room,at,{type:'wait'}).state;
+    const late=walkDevices(room,at,[switcher]);
+    assert.equal(late.values[clock],0);
+    const retry=walkDevices(room,late,[switcher,instrument]);
+    assert.deepEqual(retry.values,start.values);
+  });
+}
 
 test('the provider gets the selected role and its return contract with no numeric-carry instructions',async()=>{
   for(const [i,fact] of devices(source).entries()){

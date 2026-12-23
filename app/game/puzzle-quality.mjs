@@ -571,8 +571,8 @@ export function reviewPuzzle(room,fact,solution,{history=[],target,maxStates}={}
     deviceRoute:target?.deviceRoute,bloomRoute:target?.usesBloom?target.factRoute:undefined});
   const fail=message=>{throw Object.assign(new Error(message),{quality:proof});};
   if(!proof.exhaustive)fail('玩法状态搜索超出预算，尚不能证明选择与难度');
-  if(target?.deviceRoute&&!proof.deviceRoute)fail('必须回访继承装置。Every win must use #3 kind memory, operate another station without a shared tile, then return to #3. '+
-    (target.deviceRoute==='echo'?'Start the only timer at #3, require it live on return and allow retries after expiry.':'Use a reversible setting without timers.'));
+  if(target?.deviceRoute&&!proof.deviceRoute)fail('必须回访继承装置。Keep memory read-only. Use #3 kind memory, operate a separate station without a shared tile and return to #3 on every win. '+
+    (target.deviceRoute==='echo'?'Allow free retries after expiry, including at a switch. Start the only timer at #3 and require it live on return.':'Use a reversible setting without timers.'));
   if(target?.usesPrism&&!proof.prism)fail('双面棱镜未通过。Check the rectangle, shared mirror field and both real orders. Require #3, charge top first for 1/3 or left first for 3/1. The second face is free. Bind outgoing.property prism to #7.');
   if(target?.crossing==='beacon'&&!proof.beacon)fail('灯塔两条记忆未通过。At #4 close the ford with 1–2 water, no charge and light on. Require a real reset. Keep water for #5 → #4 → #7 ending at 0/3, or keep light for #6 → #7 ending at 3/0.');
   if(target?.crossing==='ferry'&&!proof.ferry)fail('双线渡运未通过。Both ferries must keep 3 cargo until the same far job offers a local payment (3 to 2) or a return to shore keeping all 3 through delivery.');
