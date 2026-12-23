@@ -11,6 +11,7 @@ import {captureFact} from '../app/game/facts.mjs';
 import {walkDevices,walkToExit} from '../app/game/navigation.mjs';
 import {findPlayableSolution,replay,restoreFact} from '../app/game/engine.mjs';
 import {prismRay} from '../app/game/prism-proof.mjs';
+import {prismGuide,prismStatus} from '../app/web/prism-guide.mjs';
 import {missingEnglish} from '../app/game/i18n.mjs';
 import {modelFromEnvironment} from '../app/server/provider.mjs';
 import {deviceRecipe} from './helpers/facts-fixtures.mjs';
@@ -36,10 +37,11 @@ async function crossing(seed=29011,wet=false){
 test('only the verified lamp at the first automatic exit earns the prism, including a v0.34 reload',async()=>{
   const {request,run,fact}=await crossing();
   assert.equal(directorTarget(request).usesPrism,true);
-  assert.equal(request.history[0].beaconLight,fact.definition.id);
+  assert.equal(request.history[0].beaconLight.id,fact.definition.id);
   delete run.puzzleHistory[0].beaconLight;
   const recovered=reload(run);
-  assert.equal(recovered.puzzleHistory[0].beaconLight,fact.definition.id);
+  assert.equal(recovered.puzzleHistory[0].beaconLight.id,fact.definition.id);
+  assert.equal(directorTarget({...request,history:recovered.puzzleHistory}).usesPrism,true);
   for(const change of [{index:3},{history:[]},{director:undefined},
     ...['timed','spatial','routing','exchange','reset'].map(mode=>({director:{version:1,mode}})),
     {remembered:{...fact,value:0}},{remembered:{...fact,definition:{...fact.definition,id:'another'}}},
@@ -113,6 +115,7 @@ test('only an actual two-face program earns beam guidance from a model or a save
   const valid=await generateRoom(request);
   assert(valid.quality.prism);
   for(const mutate of [
+    p=>p.outgoing.property='beacon',
     p=>p.devices[2].at[1]++,
     p=>p.devices[4].actions[0].add.water=-1,
     p=>p.devices[3].actions[0].set.pair=0,
@@ -148,4 +151,61 @@ test('the model contract asks for an inherited shutter and linked mirrors',async
   assert(guide.objectKinds.includes('memory'));
   assert.equal(guide.floorPlan.layout,'open');
   assert.doesNotMatch(message,/automatic resource challenge/);
+});
+
+test('a coincident fact number is not proof of an earned lighthouse',async()=>{
+  const {fact,request}=await crossing();
+  for(const changed of [{...fact,sourceRoomId:'other'},
+    {...fact,subject:{...fact.subject,kind:'other'}},
+    ...['subjectId','objectId','field','property'].map(k=>({...fact,definition:{...fact.definition,[k]:'other'}}))]){
+    assert.equal(directorTarget({...request,remembered:changed}).usesPrism,undefined);
+  }
+});
+
+test('an escaping beam stops at the battery and a blocked optical path earns no guide',async()=>{
+  const {request,run}=await crossing(35);
+  const {nextRun}=await advanceRun(run,request,offline);
+  const {room,verification,current}=nextRun;
+  const [tank,battery,tower]=room.objects;
+  const live=walkDevices(room,current,[tower]);
+  const beam=prismRay(room,live,verification.quality.prism);
+  assert.deepEqual(battery.at,[2,5]);
+  assert.deepEqual(beam.path.at(-1),[2.5,5]);
+  tank.at=[2,1];
+  assert.equal(reload(nextRun).verification.quality.prism,undefined);
+});
+
+test('unreachable optical balances in a save or undo cannot offer a working catch',async()=>{
+  const {request,run}=await crossing();
+  const {nextRun}=await advanceRun(run,request,offline);
+  const {room,current}=nextRun;
+  const [lamp,steer,upper]=room.objects.slice(2);
+  const aligned=walkDevices(room,current,[lamp,current.values[steer.stateField]?steer:upper]);
+  const wrong=structuredClone(aligned);
+  wrong.values.water=2;
+  for(const data of [{current:wrong},{current:{...aligned,turn:aligned.turn+1},undoHistory:[wrong]}]){
+    const loaded=reload({...nextRun,...data});
+    assert.deepEqual(loaded.current,data.current);
+    assert.equal(loaded.verification.quality.prism,undefined);
+  }
+  const spoof=reload({...nextRun,startFact:{...nextRun.startFact,sourceRoomId:'other'}});
+  assert.equal(spoof.verification.quality.prism,undefined);
+});
+
+test('keeping a charged prism preserves both visible faces even when the shutter is dark',async()=>{
+  const {request,run}=await crossing();
+  const {nextRun}=await advanceRun(run,request,offline);
+  const {room,current,verification}=nextRun;
+  const [lamp,steer,upper,left,glass]=room.objects.slice(2);
+  const charged=walkDevices(room,current,[lamp,current.values[steer.stateField]?steer:upper,glass,steer,left,glass]);
+  const keep=captureFact(room,charged,verification.factProof.next.definitionId);
+  const dark=restoreFact(room,charged,keep);
+  const restored=reload({...nextRun,current:dark});
+  assert.equal(dark.values[glass.stateField],1);
+  const view=prismRay(room,dark,restored.verification.quality.prism);
+  assert.equal(view.charged,true);
+  assert.equal(view.complete,false);
+  assert.equal(prismGuide(restored,true).phase,'stuck');
+  assert.equal(prismStatus(restored,glass.id,true),'Both lit');
+  assert.equal(prismStatus(restored,glass.id,false),'双面已亮');
 });

@@ -6,9 +6,9 @@ import { assertInheritance } from '../game/facts.mjs';
 import { readState } from '../game/state.mjs';
 import { mergeAssetLibrary, validateAssetLibrary, validateCarriedFact, validateRoom } from '../game/schema.mjs';
 import { readResetRecord } from './presentation.mjs';
-import {readPuzzleHistory,refreshDeliveryProof} from '../game/puzzle-quality.mjs';
+import {lighthouseEntry,readPuzzleHistory,refreshDeliveryProof} from '../game/puzzle-quality.mjs';
 import {readUndo} from './undo.mjs';
-import {readDirectorContract} from '../game/director.mjs';
+import {prismOpening,readDirectorContract} from '../game/director.mjs';
 
 export const SAVE_KEY = 'one-sentence-world/run/1';
 export const BACKUP_KEY = 'one-sentence-world/backup/0.6';
@@ -51,19 +51,21 @@ function normalizeRun(data, greenhouse) {
   const verification = data.verification && Array.isArray(data.verification.attempts) &&
     Number.isInteger(data.verification.impact?.moves) ? data.verification : null;
   const puzzleHistory=readPuzzleHistory(data.puzzleHistory);
+  const undoHistory=readUndo(room,data.undoHistory,current);
   if(verification?.quality?.ferry||verification?.quality?.cargo||verification?.quality?.pulse||verification?.quality?.beacon||verification?.quality?.prism){
-    verification.quality=refreshDeliveryProof(room,startFact,verification.quality);
+    verification.quality=refreshDeliveryProof(room,startFact,verification.quality,[current,...undoHistory]);
+    if(verification.quality.prism&&!prismOpening(startFact,puzzleHistory.slice(0,-1),data.index))delete verification.quality.prism;
   }
   const latest=puzzleHistory.at(-1);
   if(latest&&!verification?.quality?.ferry)delete latest.ferryChoice;
   if(latest){
-    if(verification?.quality?.beacon)latest.beaconLight=verification.quality.beacon.light;
-    else delete latest.beaconLight;
+    delete latest.beaconLight;
+    Object.assign(latest,lighthouseEntry(room,verification?.quality));
   }
   return {formatVersion: 2, seed: data.seed, index: data.index, room, current, startFact,
     entryPhrase: phrase(data.entryPhrase), latestPhrase: phrase(data.latestPhrase),
     recent: Array.isArray(data.recent) ? data.recent.filter(item => typeof item === 'string' && item.length < 5200).slice(-6) : [],
-    puzzleHistory,undoHistory:readUndo(room,data.undoHistory,current),
+    puzzleHistory,undoHistory,
     verification:verification?{...verification,...(verification.director?{director:readDirectorContract(verification.director)}:{})}:null,
     assetLibrary: mergeAssetLibrary(library, room.assets),
     greenhouseExit: data.index === 1 ? readCheckpoint(greenhouse, data.greenhouseExit) : null,

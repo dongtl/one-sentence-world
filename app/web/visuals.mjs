@@ -394,7 +394,7 @@ function paintMirror(ctx,slot,beam){
 
 function paintFaces(ctx,beam){
   for(const [side,x,y] of [['top',30,6],['left',9,24]]){
-    const stored=beam.complete||beam.first===side;
+    const stored=beam.charged||beam.first===side;
     const ready=beam.aligned&&beam.face===side;
     circle(ctx,x,y,6,'#18313c');
     if(stored)circle(ctx,x,y,4,'#ffe095');

@@ -15,8 +15,12 @@ export function prismRay(room,state,proof){
   const first=!open?null:v.water===1?'top':v.power===1?'left':null;
   const face=arm?'left':'top';
   const corner=arm?left:top;
-  const miss=arm?[0,corner.at[1]]:[corner.at[0],0];
-  return {lit,open,arm,angle,face,aligned,first,complete:open&&!!v[glass.stateField],
+  // Stop against the near edge of the battery on the bottom row.
+  // Other missed rays travel into the wall, clear of both gauges.
+  const [bx,by]=room.objects[1].at;
+  const miss=arm?[corner.at[1]===by?bx+0.5:0,corner.at[1]]:[corner.at[0],0];
+  const charged=!!v[glass.stateField];
+  return {lit,open,arm,angle,face,aligned,first,charged,complete:open&&charged,
     path:open?[tower.at,steer.at,corner.at,aligned?glass.at:miss]:[]};
 }
 
@@ -24,11 +28,13 @@ export function verifyPrism(room,fact,graph){
   if(fact?.value!==1||fact.definition?.type!=='boolean'||room.water?.length||room.timers.length||
       room.objects.length!==7||room.grid.slice(1,-1).some(row=>row.slice(1,-1)!=='.......'))return;
   const [tower,steer,upper,left,glass]=room.objects.slice(2);
+  const [tank,battery]=room.objects;
+  if(tank.at[0]!==1||tank.at[1]!==2||battery.at[0]!==2||battery.at[1]!==5)return;
   const [x,y]=steer.at,[b,h]=glass.at;
   if(tower.id!==fact.definition.objectId||tower.stateField!==fact.definition.field||
     tower.at[0]!==1||tower.at[1]!==1||y!==1||x<3||b<=x||b>6||h<3||h>5||
     upper.at[0]!==b||upper.at[1]!==1||left.at[0]!==x||left.at[1]!==h||
-    left.stateField!==upper.stateField||!room.memoryFacts.some(d=>d.objectId===glass.id&&d.field===glass.stateField))return;
+    left.stateField!==upper.stateField||!room.memoryFacts.some(d=>d.property==='prism'&&d.objectId===glass.id&&d.field===glass.stateField))return;
   const fields=['water','power',tower.stateField,steer.stateField,upper.stateField,glass.stateField];
   const other=Object.keys(room.fields).filter(k=>!fields.includes(k));
   if(other.length!==1||new Set(fields).size!==fields.length||room.fields[other[0]].max!==1)return;

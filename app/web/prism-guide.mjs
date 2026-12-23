@@ -13,7 +13,7 @@ export function prismStatus(run,id,en){
   if(id===left.id)return aim(beam.angle?['left','左']:['right','右']);
   if(id===prism.id&&beam.aligned&&!beam.complete&&beam.first!==beam.face)
     return beam.face==='top'?(en?'Top ready':'上面可收光'):(en?'Left ready':'左面可收光');
-  if(id===prism.id)return beam.complete?(en?'Both lit':'双面已亮'):beam.first==='top'?(en?'Top lit':'上面已亮'):
+  if(id===prism.id)return beam.charged?(en?'Both lit':'双面已亮'):beam.first==='top'?(en?'Top lit':'上面已亮'):
     beam.first==='left'?(en?'Left lit':'左面已亮'):(en?'Both dark':'等待收光');
 }
 

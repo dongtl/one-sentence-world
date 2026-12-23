@@ -16,7 +16,20 @@ const familyFor=tags=>tags.includes('reset')?'reset':tags.includes('spatial')?'c
 export const historyFamily=item=>item?.family??familyFor((item?.profile??'').split('+'));
 export const crowdedProfile=(rows,profile)=>rows.length>=8&&rows.slice(-10).filter(row=>row.profile===profile).length>=6;
 const bloomEntry=bloomRoute=>['timed','reset'].includes(bloomRoute)?{bloomRoute}:{};
-const lightEntry=id=>typeof id==='string'&&/^[a-z][a-z0-9_]{0,63}$/i.test(id)?{beaconLight:id}:{};
+// A definition number is allocated per seed and room index. Other
+// programs for the same index can reuse it, so keep the whole binding.
+const lightKeys=['id','sourceRoomId','objectId','subjectId','field','property','kind'];
+function lightEntry(marker){
+  if(!lightKeys.every(k=>typeof marker?.[k]==='string'&&/^[a-z][a-z0-9_]{0,63}$/i.test(marker[k])))return {};
+  return {beaconLight:Object.fromEntries(lightKeys.map(k=>[k,marker[k]]))};
+}
+export function lighthouseEntry(room,proof){
+  const id=proof?.beacon?.light;
+  if(!id)return {};
+  const d=room?.memoryFacts?.find(d=>d.id===id);
+  const source=room?.objects.find(o=>o.id===d?.objectId);
+  return d&&source?lightEntry({...d,sourceRoomId:room.id,kind:source.kind}):{};
+}
 // Older saves have the English title, but no evidence about the devices used.
 const productionTitles=new Set(['Cooling chamber','Pressure regulator','Storage plate'].map(name=>name+' control room'));
 const chainEntry=value=>typeof value==='boolean'?{productionChain:value}:{};
@@ -105,11 +118,11 @@ export function puzzleTarget({index=1,seed=0,history=[]}={}) {
   return {tier,tags:[...tags],minInteractions:tier<3?3:4,minDecisions:tier<4?1:2};
 }
 
-export function puzzleHistoryEntry(proof,brief={}) {
+export function puzzleHistoryEntry(proof,brief={},room) {
   return {v:1,mechanics:proof.mechanics,strategy:proof.strategy,profile:proof.tags.join('+'),...patternEntry(proof.pattern),...chainEntry(proof.productionChain),
     ...(proof.tradeFinishes?{tradeChoice:true}:{}),
     ...(proof.ferry?{ferryChoice:true}:{}),
-    ...lightEntry(proof.beacon?.light),
+    ...lighthouseEntry(room,proof),
     ...(proof.cargo?{cargoField:proof.cargo.field}:{}),
     ...bloomEntry(proof.bloomRoute),
     interactions:Math.min(200,proof.interactions),decisions:Math.min(10000,proof.decisions),tier:proof.tier??1,
@@ -120,7 +133,7 @@ function graphFor(room,fact,maxStates){return buildPuzzleGraph(room,fact,maxStat
 
 // These optional controls map IDs to actions and make numeric promises.
 // Neither a cached label nor a stale timing in a local save is evidence.
-export function refreshDeliveryProof(room,fact,quality){
+export function refreshDeliveryProof(room,fact,quality,snapshots=[]){
   if(!quality?.ferry&&!quality?.cargo&&!quality?.pulse&&!quality?.beacon&&!quality?.prism)return quality;
   const {ferry,cargo,pulse,beacon,prism,...rest}=quality;
   if(fact?.definition?.type!==(prism?'boolean':'resource')||(room.timers.length&&!pulse))return rest;
@@ -128,6 +141,7 @@ export function refreshDeliveryProof(room,fact,quality){
     const budget=16000,graph=graphFor(room,fact,budget);
     if(!graph.exhaustive)return rest;
     if(prism){
+      if(snapshots.some(state=>graph.indexOf(state)===undefined))return rest;
       const checked=verifyPrism(room,fact,graph);
       if(checked)rest.prism=checked;
     }else if(pulse&&room.timers.length){
@@ -533,7 +547,7 @@ export function reviewPuzzle(room,fact,solution,{history=[],target,maxStates}={}
     bloomRoute:target?.usesBloom?target.factRoute:undefined});
   const fail=message=>{throw Object.assign(new Error(message),{quality:proof});};
   if(!proof.exhaustive)fail('玩法状态搜索超出预算，尚不能证明选择与难度');
-  if(target?.usesPrism&&!proof.prism)fail('双面棱镜未通过。Check the rectangle, shared mirror field and both real orders. Require #3, charge top first for 1/3 or left first for 3/1. The second face is free.');
+  if(target?.usesPrism&&!proof.prism)fail('双面棱镜未通过。Check the rectangle, shared mirror field and both real orders. Require #3, charge top first for 1/3 or left first for 3/1. The second face is free. Bind outgoing.property prism to #7.');
   if(target?.crossing==='beacon'&&!proof.beacon)fail('灯塔两条记忆未通过。At #4 close the ford with 1–2 water, no charge and light on. Require a real reset. Keep water for #5 → #4 → #7 ending at 0/3, or keep light for #6 → #7 ending at 3/0.');
   if(target?.crossing==='ferry'&&!proof.ferry)fail('双线渡运未通过。Both ferries must keep 3 cargo until the same far job offers a local payment (3 to 2) or a return to shore keeping all 3 through delivery.');
   if(target?.usesPulse&&!proof.pulse)fail('双线送达未通过。Start only at full charge, even after resets. Check #3 to #4 (2 spare turns) and #3 via #5 to #6 (1 spare). Keep both resources unchanged at #5 and on every retry. Sign at #7 with opposite 3/1 and 1/3 reserves.');

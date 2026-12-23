@@ -85,7 +85,7 @@ export async function advanceRun(run, request, {generateRemote, generateOffline,
     greenhouseExit: run.index === 0 ? structuredClone({state: run.current,phrase: run.latestPhrase,resetRecord: run.resetRecord}) : null,
     resetRecord: null,undoHistory:[],assetLibrary: mergeAssetLibrary(run.assetLibrary, room.assets),
     recent: [...run.recent,level.signature].filter(value => typeof value === 'string' && value.length < 5200).slice(-6),
-    puzzleHistory: body.qualityVersion===1?[...body.history,puzzleHistoryEntry(level.quality,level.brief)].slice(-20):readPuzzleHistory(run.puzzleHistory),
+    puzzleHistory: body.qualityVersion===1?[...body.history,puzzleHistoryEntry(level.quality,level.brief,room)].slice(-20):readPuzzleHistory(run.puzzleHistory),
     verification: {attempts: Array.isArray(level.attempts) ? level.attempts : [],impact: level.impact,
       assetProof: level.assetProof,factProof: level.factProof,source: level.source,provenance: level.provenance,
       collaboration: level.collaboration ?? [],...(body.qualityVersion===1?{

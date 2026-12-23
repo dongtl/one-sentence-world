@@ -81,9 +81,10 @@ export function pulseOpening(fact,history,nextIndex){
     d.property==='charge'&&!readPuzzleHistory(history).length;
 }
 export function prismOpening(fact,history,nextIndex){
-  const rows=readPuzzleHistory(history),d=fact?.definition;
-  return nextIndex===2&&rows.length===1&&d?.type==='boolean'&&fact.value===1&&
-    Boolean(fact.subject&&d.objectId&&rows[0].beaconLight&&d.id===rows[0].beaconLight);
+  if(nextIndex!==2||fact?.definition?.type!=='boolean'||fact.value!==1)return false;
+  const rows=readPuzzleHistory(history),marker=rows[0]?.beaconLight;
+  return Boolean(rows.length===1&&marker&&marker.sourceRoomId===fact.sourceRoomId&&
+    marker.kind===fact.subject?.kind&&['id','objectId','subjectId','field','property'].every(key=>marker[key]===fact.definition[key]));
 }
 export function directorTarget(context){
   const target=puzzleTarget(context),{mode}=normalizeDirector(context.director);
