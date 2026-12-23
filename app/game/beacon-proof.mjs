@@ -22,7 +22,7 @@ export function verifyBeacon(room,fact,graph){
   const sailing=walkDevices(room,start,[boat]);
   if(!balance(sailing,3,2,0)||!open(sailing))return;
   const fork=walkDevices(room,sailing,[tower]),amount=fork?.values.water;
-  if(![1,2].includes(amount)||!balance(fork,amount,0,1)||fork.x<=4)return;
+  if(![1,2].includes(amount)||!balance(fork,amount,0,1)||fork.x<=4||open(fork))return;
   const keep=id=>restoreFact(room,fork,captureFact(room,fork,id));
   const water=keep('resource_water'),beacon=keep(light.id),empty=keep('resource_power');
   if(!balance(water,amount,3,0)||!balance(beacon,0,3,1)||open(water)||open(beacon)||

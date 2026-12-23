@@ -5,6 +5,7 @@ import { findPlayableSolution, isBeside, makeState, restoreFact, testConditions 
 import { CARRY_FIELDS, validateCarriedFact } from '../game/schema.mjs';
 import {bindFact,assertInheritance} from '../game/facts.mjs';
 import {translate} from '../game/i18n.mjs';
+import {atBeaconChoice} from './beacon-guide.mjs';
 
 export const EXIT_MARKER = ':exit';
 
@@ -153,7 +154,7 @@ export function factImpactText(room, proof, locale = 'zh-CN') {
     ' 取掉：' + proof.difference.removed + (next ? ' 第 ' + proof.next.step + ' 步产生下一条事实：' + sentence : '');
 }
 
-export function resetWarning(room,fact,verification,language,maxStates=2400) {
+export function resetWarning(room,fact,verification,language,maxStates=2400,current) {
   const {status}=findPlayableSolution(room,fact,{maxStates});
   if(status==='solved')return null;
   if(status==='budget')return language==='en'
@@ -164,7 +165,9 @@ export function resetWarning(room,fact,verification,language,maxStates=2400) {
     : verification?.quality?.ferry
     ? ['返回继续交货，或重开本关恢复通航条件。','Go back to deliver the cargo or restart this room to restore departure access.']
     : verification?.quality?.beacon
-    ? ['返回改选水量或灯光，也可以重开本关恢复满水。','Go back to choose water or light, or restart the room to restore a full tank.']
+    ? current&&atBeaconChoice({room,current,verification})
+      ? ['返回改选水量或灯光，也可以重开本关恢复满水。','Go back to choose water or light, or restart the room to restore a full tank.']
+      : ['可以返回取消这次重置，或重开本关恢复满水。','Go back to cancel this reset, or restart the room to restore a full tank.']
     : verification?.quality?.pulse
     ? ['返回继续送报，或重开本关恢复满电。','Go back to continue, or restart this room to recover full charge.']
     : verification?.quality?.bloomRoute

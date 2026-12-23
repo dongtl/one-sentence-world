@@ -69,6 +69,14 @@ try{
     await operate(3);await operate(4);
     assert.equal(await phase(),'choice');
   }
+  async function checkFailedRestore(){
+    await click('#open-memory');await openSheet();
+    const warning=await preview(water);
+    assert.match(warning,/restart/i);
+    assert.doesNotMatch(warning,/water or light/i);
+    await click('#memory-dialog [value=edit]');await openSheet();
+    await click('#memory-sheet-close');await frame();
+  }
   async function finish(expected){
     await operate(7);
     if(!(await saved()).current.won){
@@ -123,10 +131,12 @@ try{
   await dimensions(375,667);
   assert.match(await decide('resource_power'),/restart/i);
   assert.equal(await phase(),'stuck');
+  await checkFailedRestore();
   await click('#restart-room');await frame();
   await cross();assert.match(await decide('resource_water'),/wheel/i);
   await reload();assert.equal(await phase(),'wheel');
-  await operate(5);await operate(4);await finish([0,3]);
+  await operate(5);await checkFailedRestore();
+  await operate(4);await finish([0,3]);
   await start();await cross();assert.match(await decide(light),/fog/i);
   await reload();assert.equal(await phase(),'fog');
   await operate(6);await finish([3,0]);

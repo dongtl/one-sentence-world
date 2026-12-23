@@ -1152,7 +1152,7 @@ function revealPreview(record) {
   const trade=run.verification?.factRoute==='exchange';
   const flower=run.verification?.quality?.bloomRoute;
   const warning=!won&&(!branch||branch.stranded)&&(flower||trade||guidedRoom()||run.verification?.quality?.ferry||run.verification?.quality?.cargo||currentResetChoices()!==null)&&
-    resetWarning(run.room,fact,run.verification,language);
+    resetWarning(run.room,fact,run.verification,language,undefined,run.current);
   element('preview-consequence').classList.toggle('unwinnable',Boolean(warning));
   if(warning){
     element('preview-consequence').textContent=warning;

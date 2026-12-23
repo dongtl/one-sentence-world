@@ -349,7 +349,7 @@ function verifiedBeacon(room,fact,graph){
     graph.nodes[e.to].state.values.water===proof.water))return proof;
 }
 
-export function analyzePuzzle(room,fact,solution,{maxStates=16000,checkTrades=false,checkCargo=false,bloomRoute,checkPulse=false,checkBeacon=false}={}) {
+export function analyzePuzzle(room,fact,solution,{maxStates=16000,checkTrades=false,checkCargo=false,bloomRoute,checkPulse=false,checkBeacon=false,checkPayment=false}={}) {
   if(!Number.isInteger(maxStates)||maxStates<1||maxStates>16000)fail('玩法分析预算无效');
   let terrainUsed=false;
   const witness=replay(room,solution,fact,result=>{if(room.grid[result.state.y][result.state.x]==='~')terrainUsed=true;});
@@ -498,7 +498,7 @@ export function analyzePuzzle(room,fact,solution,{maxStates=16000,checkTrades=fa
   const productionChain=!resets&&!terrainUsed&&selectedOperations.some(({object,operation})=>object.kind==='pump'&&
     operation.when.some(([id])=>id===fact.definition.field))&&
     selectedOperations.some(({object,delta})=>object.kind==='console'&&(delta.water<0||delta.power<0));
-  const ferry=terrainUsed&&!resets&&verifyFerry(room,graph);
+  const ferry=terrainUsed&&!resets&&verifyFerry(room,graph,{checkPayment});
   const cargo=checkCargo&&!resets&&verifyCargo(room,fact,graph,token=>graphFor(room,token,maxStates),maxStates);
   const pulse=checkPulse&&!resets&&verifiedPulse(room,fact,graph);
   const beacon=checkBeacon&&verifiedBeacon(room,fact,graph);
@@ -521,11 +521,11 @@ export function reviewPuzzle(room,fact,solution,{history=[],target,maxStates}={}
   const checkTrades=target?.factRoute==='exchange';
   const checkCargo=target?.factRoute==='cargo';
   const proof=analyzePuzzle(room,fact,solution,{maxStates,checkTrades,checkCargo,checkPulse:target?.usesPulse,
-    checkBeacon:target?.crossing==='beacon',bloomRoute:target?.usesBloom?target.factRoute:undefined});
+    checkBeacon:target?.crossing==='beacon',checkPayment:target?.crossing==='ferry',bloomRoute:target?.usesBloom?target.factRoute:undefined});
   const fail=message=>{throw Object.assign(new Error(message),{quality:proof});};
   if(!proof.exhaustive)fail('玩法状态搜索超出预算，尚不能证明选择与难度');
-  if(target?.crossing==='beacon'&&!proof.beacon)fail('灯塔两条记忆未通过。From #4 with 1–2 water, no charge and light on, require a real reset. Keep water for #5 → #4 → #7 ending at 0/3, or keep light for #6 → #7 ending at 3/0.');
-  if(target?.crossing==='ferry'&&!proof.ferry)fail('双线渡运未通过。Both ferries need a 2-unit delivery and a 3-unit delivery with a real return to shore.');
+  if(target?.crossing==='beacon'&&!proof.beacon)fail('灯塔两条记忆未通过。At #4 close the ford with 1–2 water, no charge and light on. Require a real reset. Keep water for #5 → #4 → #7 ending at 0/3, or keep light for #6 → #7 ending at 3/0.');
+  if(target?.crossing==='ferry'&&!proof.ferry)fail('双线渡运未通过。Both ferries must keep 3 cargo until the same far job offers a local payment (3 to 2) or a return to shore keeping all 3 through delivery.');
   if(target?.usesPulse&&!proof.pulse)fail('双线送达未通过。Start only at full charge, even after resets. Check #3 to #4 (2 spare turns) and #3 via #5 to #6 (1 spare). Keep both resources unchanged at #5 and on every retry. Sign at #7 with opposite 3/1 and 1/3 reserves.');
   if(checkCargo&&!proof.cargo)fail('捷径未通过验证。2 格只能手动启动，3 格可另花 1 格直启。手动路线需在两种起点都能走通并多保留 1 格，直启至少省 8 回合和 2 次操作。');
   if(checkCargo&&target.harbor){

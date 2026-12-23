@@ -69,7 +69,7 @@ export function ferryPuzzle(context){
 // With no clocks each graph edge includes the actual walk to one station.
 // Track the first far-side job and an inland return separately, even when
 // both histories reach the same game state. Exclude all reset edges.
-export function verifyFerry(room,graph){
+export function verifyFerry(room,graph,{checkPayment=false}={}){
   if(!room.water?.length||room.timers.length||room.grid[0].length!==9||
       testConditions(room.water,graph.nodes[0].state.values))return;
   const departures=graph.nodes[0].edges.filter(e=>e.action.type==='interact');
@@ -107,7 +107,40 @@ export function verifyFerry(room,graph){
       }
     }
     if(!quick||!full||proof[load])return;
+    if(checkPayment&&!paymentChoice(graph.nodes,x,start.to,load))return;
     proof[load]=start.action.id;
   }
   return proof;
+}
+
+// A 2-unit finish and a 3-unit finish alone can hide an early charge and
+// a later refund. Only the new opening advertises a choice at the far job.
+function paymentChoice(nodes,x,departure,load){
+  const cargo=i=>nodes[i].state.values[load];
+  if(cargo(departure)!==3)return false;
+  const far=e=>e.action.type==='interact'&&x.get(e.action.id)>4;
+  const inland=e=>e.action.type==='interact'&&x.get(e.action.id)<=2;
+
+  // Work backwards from actual wins. After payment no return is needed.
+  // A free return must preserve the cargo all the way to the exit.
+  function winsAt(amount){
+    const wins=new Set();
+    for(let i=0;i<nodes.length;i++)if(nodes[i].state.won&&cargo(i)===amount)wins.add(i);
+    for(const i of wins)for(const e of nodes[i].back){
+      if(e.action.type==='restore'||cargo(e.from)!==amount)continue;
+      if(amount===2&&e.action.type==='interact'&&!far(e))continue;
+      wins.add(e.from);
+    }
+    return wins;
+  }
+  const paid=winsAt(2),full=winsAt(3);
+  const loaded=new Set([departure]);
+  for(const i of loaded)for(const job of nodes[i].edges){
+    if(job.action.type==='restore'||cargo(job.to)!==3)continue;
+    loaded.add(job.to);
+    if(!far(job))continue;
+    const choices=nodes[job.to].edges;
+    if(choices.some(e=>far(e)&&paid.has(e.to))&&choices.some(e=>inland(e)&&full.has(e.to)))return true;
+  }
+  return false;
 }

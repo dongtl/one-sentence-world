@@ -20,7 +20,7 @@ export function lighthousePuzzle(context){
       actions:[act([eq('memory',3),full,idle,dark],{tide:1},{power:-1},'已开航。去对岸的 4 号灯塔。','Passage open. Visit lighthouse #4 across the water.')]},
     {key:'tower',kind:'lamp',at:tower,label:pair('回潮灯塔','Tide lighthouse'),
       hint:pair('第一次点灯会耗尽电力。重置后如果有水轮，就能靠水力再点一次灯。','The first light drains the battery. After a reset, the wheel can relight it without charge.'),
-      actions:[act([eq('tide',1),dark],{lit:1,water:reserve,power:0},{},
+      actions:[act([eq('tide',1),dark],{tide:0,lit:1,water:reserve,power:0},{},
         '涨潮了。点「保留一句话」，在剩下的水量和灯光之间选一个。','High tide. Keep one fact now, either the remaining water or the light.'),
         act([eq('tide',2),dark],{lit:1},{},'水轮点亮了灯塔，电池仍是满的。','The wheel relit the beacon. Your battery is still full.')]},
     {key:'wheel',kind:'crank',at:wheel,label:pair('引水轮','Waterwheel'),

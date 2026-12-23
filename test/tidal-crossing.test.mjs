@@ -5,11 +5,12 @@ import test from 'node:test';
 import {advanceRun} from '../app/web/progression.mjs';
 import {seedlingRun} from '../app/web/offline-demo.mjs';
 import {loadSavedRun} from '../app/web/saves.mjs';
+import {resetWarning} from '../app/web/presentation.mjs';
 import {captureFact} from '../app/game/facts.mjs';
 import {directorTarget} from '../app/game/director.mjs';
 import {generateRoom} from '../app/game/harness.mjs';
 import {findSolution,findPlayableSolution,restoreFact,replay,testConditions} from '../app/game/engine.mjs';
-import {walkDevices,walkToExit} from '../app/game/navigation.mjs';
+import {planWalk,walkDevices,walkToExit} from '../app/game/navigation.mjs';
 import {missingEnglish} from '../app/game/i18n.mjs';
 import {deviceRecipe} from './helpers/facts-fixtures.mjs';
 import {modelFromEnvironment} from '../app/server/provider.mjs';
@@ -57,6 +58,8 @@ test('a single moment on the far bank yields two winning keeps with different cr
     layouts.add(JSON.stringify([boat.at,tower.at,wheel.at]));
     const fork=walkDevices(room,current,[boat,tower]);
     assert(fork.x>4);
+    assert(!testConditions(room.water,fork.values),'high tide must close the passage');
+    assert.equal(planWalk(room,fork,room.start),null);
     const light=verification.factProof.next.definitionId;
     const n=fork.values.water;
     assert([1,2].includes(n));
@@ -115,6 +118,43 @@ test('the other opening actually charters two ferries and retains the cargo foll
     const next=await advanceRun({...run,current:end},{...request(seed),index:2,remembered},offline);
     assert(next.level.quality.cargo);
     assert(replay(next.level.room,next.level.solution,remembered).state.won);
+  }
+});
+
+test('warnings only suggest keeping water or light while those routes really exist',async()=>{
+  const {nextRun:{room,current,verification}}=await open(29011);
+  const [boat,tower,wheel]=room.objects.slice(2);
+  const fork=walkDevices(room,current,[boat,tower]);
+  const kept=id=>restoreFact(room,fork,captureFact(room,fork,id));
+  const dry=walkDevices(room,kept('resource_water'),[wheel]);
+  for(const locale of ['zh-CN','en']){
+    const options=locale==='en'?/water or light/:/水量或灯光/;
+    const restart=locale==='en'?/restart/i:/重开本关/;
+    const warn=(state,key)=>resetWarning(room,captureFact(room,state,key),verification,locale,undefined,state);
+    assert.match(warn(fork,'resource_power'),options);
+    for(const state of [dry,kept('resource_power')]){
+      const warning=warn(state,'resource_water');
+      assert.match(warning,restart);
+      assert.doesNotMatch(warning,options);
+    }
+  }
+});
+
+test('both ferry payments must come after a far job, with three still aboard at the decision',async()=>{
+  const req=request(20261204),good=(await generateRoom(req)).design;
+  for(const [field,early,second] of [['water','waterBoat','tester'],['power','tester','crane']]){
+    const bad=structuredClone(good);
+    const actions=key=>bad.devices.find(o=>o.key===key).actions;
+    // Preserve all four balances but prepay on departure or at the first job.
+    actions(early)[0].set[field]=2;
+    actions(second)[1].set[field]=3;
+    actions(second)[2].add={};
+    const calls=[];
+    const result=await generateRoom({...req,generationMode:'ai'},{provider:{modelName:'fixture',
+      async planPuzzle(c){calls.push(c);return calls.length===1?bad:good},async draw(){return deviceRecipe}}});
+    assert.equal(calls.length,2,field+' must be paid after the choice');
+    assert.match(calls[1].feedbackEvidence.message,/渡运/);
+    assert(result.quality.ferry&&result.source==='model');
   }
 });
 
