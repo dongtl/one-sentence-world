@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Dong.
 // A finite grammar of resource transformations and dependencies; never an authored solution list.
 import {validateCarriedFact} from './schema.mjs';
-import {puzzleTarget} from './puzzle-quality.mjs';
+import {historyFamily,puzzleTarget} from './puzzle-quality.mjs';
 import {synthesizeRoutingPuzzle} from './puzzle-routing.mjs';
 import {semanticRecipe} from './semantic-art.mjs';
 import {synthesizeResetPuzzle} from './puzzle-reset.mjs';
@@ -60,7 +60,7 @@ function buildProgram({index,seed,remembered,history=[],target=puzzleTarget({ind
   if(target.tags.includes('reset'))return synthesizeResetPuzzle({index,seed,remembered,target,attempt});
   if(target.tags.includes('spatial'))return synthesizeCrossingPuzzle({index,seed,remembered,target,attempt});
   if(target.tags.includes('routing')&&attempt%2===0){
-    const routing=history.filter(h=>h?.family==='routing');
+    const routing=history.filter(h=>historyFamily(h)==='routing');
     const switchback=h=>h?.pattern==='abcbd'||(!h?.pattern&&h?.title==='Prism return room');
     if(attempt===0&&switchback(routing.at(-1))&&!target.tags.includes('timed')&&remembered.definition.type==='boolean')
       return pressPuzzle({index,remembered});

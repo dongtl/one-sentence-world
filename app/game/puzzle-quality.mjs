@@ -8,6 +8,7 @@ const DIRECTIONS=[[0,-1],[1,0],[0,1],[-1,0]];
 const TAGS=['resource','exchange','routing','ordering','timed','reset','spatial'];
 const FAMILIES=['sequence','routing','reset','crossing'];
 const familyFor=tags=>tags.includes('reset')?'reset':tags.includes('spatial')?'crossing':tags.includes('routing')?'routing':'sequence';
+export const historyFamily=item=>item?.family??familyFor((item?.profile??'').split('+'));
 const fail=message=>{throw new Error(message);};
 const hash=text=>{let a=2166136261,b=0x9e3779b9;for(let i=0;i<text.length;i++){
   a=Math.imul(a^text.charCodeAt(i),16777619);b=Math.imul(b^text.charCodeAt(i),2246822519);
@@ -58,7 +59,7 @@ export function puzzleTarget({index=1,seed=0,history=[]}={}) {
   if(index>1||previous.length)packs.push(['reset','resource'],['spatial','resource']);
   const offset=((seed>>>0)+index)%packs.length;
   const score=tags=>previous.slice(-8).reduce((sum,item)=>sum+tags.filter(tag=>item.profile.split('+').includes(tag)).length+
-    ((item.family??familyFor(item.profile.split('+')))===familyFor(tags)?20:0),0);
+    (historyFamily(item)===familyFor(tags)?20:0),0);
   const tags=[...packs].sort((a,b)=>score(a)-score(b)||
     ((packs.indexOf(a)-offset+packs.length)%packs.length)-((packs.indexOf(b)-offset+packs.length)%packs.length))[0];
   return {tier,tags:[...tags],minInteractions:tier<3?3:4,minDecisions:tier<4?1:2};

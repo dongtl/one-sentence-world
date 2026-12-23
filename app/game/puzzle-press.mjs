@@ -21,13 +21,13 @@ export function pressPuzzle({index,remembered}){
       hint:pair('两阀只能开一个。装料前可以关阀改选，装料后要关回原阀。',
         'Only one valve can open. Close it to change your mind before loading. After loading, close the same valve.'),
       actions:[
-        action([...shut,eq('filled',0)],{[id]:1},{},zh+'已打开，压机可以装料。',en+' opened. The press can load.'),
+        action([...shut,eq('filled',0)],{[id]:1},{},zh+'已打开。请查看压机的装料条件。',en+' opened. Check the loading requirements at the press.'),
         action([eq(id,1)],{[id]:0},{},zh+'已关闭。',en+' closed.')
       ]};
   }
   const press={key:'press',kind:'console',label:pair('双程压机','Two-stroke press'),
-    hint:pair('继承事实用于装料。蓄水用 2 电换 1 水。蓄电用 1 水换 1 电，随后要散热。两阀关闭且压机冷却后，再压一次封装。',
-      'Loading needs the carried fact. Water mode trades 2 power for 1 water. Power mode trades 1 water for 1 power and needs venting. Press again to pack once cool with both valves shut.'),
+    hint:pair('装料需要继承事实，丢失时可重开本关恢复。蓄水用 2 电换 1 水。蓄电用 1 水换 1 电，随后要散热。两阀关闭且压机冷却后，再压一次封装。',
+      'Loading needs the carried fact. Restart the room to recover it if lost. Water mode trades 2 power for 1 water. Power mode trades 1 water for 1 power and needs venting. Press again to pack once cool with both valves shut.'),
     actions:[
       action([...load,eq('waterOpen',1),['power','>=',2]],{filled:1},{power:-2,water:1},
         '已用电蓄水。关掉蓄水阀，再回压机封装。','Water stored. Close the water valve and return to the press to pack.'),

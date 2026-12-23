@@ -43,8 +43,8 @@ Swarm collaboration is a backend development reference. The separate constructio
 At a completed room, open **Direct the AI designer** in the memory panel:
 
 1. Choose **AI design** or **Quick offline generation**. AI design uses the configured model account, takes time, and may recover with an explicitly marked offline room after validation failures. Offline generation bypasses model requests. AI design is unavailable until a model is configured; “AI configured” in **Room info** reports configuration, not an API availability test.
-2. Choose **AI chooses**, **Resource tradeoffs**, **Reversible routes**, **Timed challenge**, **Memory reset**, or **Terrain crossing**. The mechanic is checked against reachable gameplay, including procedural recovery.
-3. Optionally give the next world up to160 characters of inspiration, then select one true fact to carry. Inspiration applies only to AI design; it does not create arbitrary new rules or guarantee a literal implementation.
+2. Pick **Choose automatically**, **Resource tradeoffs**, **Reversible routes**, **Timed challenge**, **Memory reset**, or **Terrain crossing**. The mechanic is checked against reachable gameplay, including procedural recovery.
+3. With **AI design** you can add up to 160 characters of inspiration. The model can use your idea, subject to rule checks. Offline generation hides this input. Then choose one true fact to carry.
 4. Confirm the fact, generation method and challenge together. The panel shows the current task and elapsed time. **Cancel and stay here** preserves the current room and save.
 5. Inspect the new room's actual source. A model room uses AI-written rules and, when needed, new device drawings. Procedural recovery fulfils the mechanic but does not use the inspiration.
 

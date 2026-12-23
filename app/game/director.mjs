@@ -42,6 +42,6 @@ export function directorTarget(context){
   return {...target,tags:[mode,chosen],...(mode==='routing'?{requiresReversibleRouting:true}:{}),...(mode==='timed'?{requiresTimeWindow:true}:{})};
 }
 export function directorLabel(mode,locale='zh-CN'){
-  const labels={auto:['AI 自由设计','AI chooses'],exchange:['资源博弈','Resource tradeoffs'],routing:['双路换向','Reversible routes'],timed:['回合竞速','Timed challenge'],reset:['保留与重启','Memory reset'],spatial:['地形通路','Terrain crossing']};
+  const labels={auto:['自动选择','Choose automatically'],exchange:['资源博弈','Resource tradeoffs'],routing:['双路换向','Reversible routes'],timed:['回合竞速','Timed challenge'],reset:['保留与重启','Memory reset'],spatial:['地形通路','Terrain crossing']};
   return (labels[mode]??labels.auto)[locale==='en'?1:0];
 }

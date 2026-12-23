@@ -54,13 +54,28 @@ export function roomReadout(room,state,locale='zh-CN'){
     goal:room.exit.when.some(c=>c[0]===field),retained:room.memoryFacts?.some(f=>f.field===field)??false}));
 }
 
+// A spent one-way step can be one condition away forever. Ignore it when
+// explaining what's missing, but keep all branches in the exact rules.
+function pendingConditions(room,branches){
+  function spent({field,op,value,current}){
+    const definition=room.fields[field];
+    if(op!=='='||definition.max!==1||value!==definition.start||room.timers.includes(field))return false;
+    return !room.objects.some(o=>o.actions.some(a=>{
+      const after=(a.set[field]??current)+(a.add[field]??0);
+      return value===0?after<=0:after>=1;
+    }));
+  }
+  const candidates=branches.map(b=>b.conditions.filter(c=>!c.met)).filter(missing=>!missing.some(spent));
+  return candidates.length?candidates.reduce((a,b)=>b.length<a.length?b:a):[];
+}
+
 export function deviceRules(room,current,id,locale='zh-CN',routes){
   const object=room.objects.find(o=>o.id===id);
   if(!object?.actions.length||current.won)return {branches:[],nearby:false};
   const route=routes ? routes.get(id)??null : planWalk(room,current,object.at,true);
   const state=route?.arrival??current;
   const first=route?object.actions.findIndex(a=>testConditions(a.when,state.values)):-1;
-  return {route,nearby:isBeside(current,object.at),branches:object.actions.map((action,index)=>{
+  const branches=object.actions.map((action,index)=>{
     const eligible=testConditions(action.when,state.values),selected=index===first;
     // Only the first matching branch is an executable forecast. Other branches
     // show their nominal effects, never pretend to have executed.
@@ -71,7 +86,9 @@ export function deviceRules(room,current,id,locale='zh-CN',routes){
       set:action.set[field],add:action.add[field],max:room.fields[field].max}))
       .filter(e=>!selected||e.before!==e.after||Object.hasOwn(action.set,e.field)||Object.hasOwn(action.add,e.field));
     return {index,eligible,selected,conditions:action.when.map(c=>conditionView(room,state,c,locale)),effects};
-  })};
+  });
+  return {route,nearby:isBeside(current,object.at),branches,
+    pending:first===-1?pendingConditions(room,branches):[]};
 }
 
 export function hintFor(room,state,{locale='zh-CN',level=1,maxStates=16000}={}){

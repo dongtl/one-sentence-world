@@ -5,7 +5,8 @@ import {mkdir,writeFile,readFile} from 'node:fs/promises';
 import {join,resolve} from 'node:path';
 import {createGameServer} from '../server.mjs';
 import {generateRoom} from '../app/game/harness.mjs';
-import {makeState,replay,findPlayableSolution} from '../app/game/engine.mjs';
+import {advance,makeState,replay,findPlayableSolution} from '../app/game/engine.mjs';
+import {planWalk} from '../app/game/navigation.mjs';
 import {greenhouse} from '../app/game/rooms.mjs';
 import {captureFact} from '../app/game/facts.mjs';
 import {puzzleFact,choiceRoom} from '../test/helpers/puzzle-fixtures.mjs';
@@ -255,6 +256,39 @@ try{
     await click('#map-markers [data-object-id="tank_gqnp_5"]');
     assert.equal(await evaluate('document.querySelector("#operation-forecast").hidden'),true);
   });
+  await check('offline generation never attributes an automatic choice to AI in the form or confirmation',async()=>{
+    scene=level;remembered=fact;
+    for(const locale of ['zh-CN','en']){
+      await load(replay(level.room,level.solution,fact).state);
+      await select('#language',locale);await click('#open-memory');
+      const auto=await evaluate('document.querySelector("#director-mode option[value=auto]").textContent');
+      assert.doesNotMatch(auto,/AI/i);
+      assert.equal(await evaluate('document.querySelector("#director-inspiration").checkVisibility()'),false);
+      assert.doesNotMatch(await evaluate('document.querySelector("#director-panel h3").textContent'),/AI/);
+      await click('#memory-choices button');
+      await poll(()=>evaluate('document.querySelector("#memory-dialog").open'),'No offline confirmation');
+      assert.doesNotMatch(await evaluate('document.querySelector("#director-preview").textContent'),/AI/i);
+    }
+  });
+  await check('venting before closing leaves only the power valve in either language',async()=>{
+    const request=pressRequest();remembered=request.remembered;scene=await generateRoom(request);
+    const devices=scene.room.objects.filter(o=>o.actions.length);
+    const station=key=>devices[scene.design.devices.findIndex(d=>d.key===key)];
+    let state=makeState(scene.room,remembered);
+    for(const key of ['powerValve','press','vent']){
+      const device=station(key),walk=planWalk(scene.room,state,device.at,true);
+      const step=advance(scene.room,walk.arrival,{type:'interact',id:device.id});
+      assert(step.changed);state=step.state;
+    }
+    await load(state);
+    for(const locale of ['zh-CN','en']){
+      await select('#language',locale);
+      await click('#map-markers [data-object-id="'+station('press').id+'"]');
+      const copy=await forecast();
+      assert.match(copy,locale==='en'?/power valve/i:/蓄电阀/);
+      assert.doesNotMatch(copy,/press loaded|overheat|压机已装料|压机过热/i);
+    }
+  });
   await check('the same depot has two playable endings with different reserves in Chinese and English',async()=>{
     const request=pressRequest();remembered=request.remembered;scene=await generateRoom(request);
     const devices=scene.room.objects.filter(o=>o.actions.length);
@@ -283,6 +317,12 @@ try{
         if(i===1){
           assert.match(await evaluate('document.querySelector("#game-note").innerText'),en?/vent/i:/关掉蓄水阀/);
           assert(await evaluate('document.querySelector("#inspection-action").hidden'));
+          const remaining=await forecast();
+          assert.match(remaining,en?/power valve/i:/蓄水阀/);
+          if(en)assert.match(remaining,/overheat|cooling/i);
+          assert.doesNotMatch(remaining,/press loaded|已装料/i);
+        }else if(key==='press'){
+          assert.match(await forecast(),en?/done|complete|no further/i:/本轮已完成/);
         }
       }
       await click('#map-markers [data-kind=exit]');await click('#inspection-action');await settled();

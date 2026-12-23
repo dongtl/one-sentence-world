@@ -660,7 +660,10 @@ function render() {
   const chooser=element('next-generation-mode');
   chooser.querySelector('[value=ai]').disabled=stateOfModel!=='model';chooser.disabled=busy;
   if(stateOfModel!=='model')chooser.value='offline';
-  setText(element('next-generation-note'),chooser.value==='ai'?'AI 将设计规则和素材，需要等待，并使用你配置的模型账户计费。未通过验关时会明确切换为内置生成。':'立即按内置规则组合关卡，不调用模型；下方灵感仅用于 AI 设计。');
+  const withModel=chooser.value==='ai';
+  setText(element('next-generation-note'),withModel?'AI 将设计规则和素材，需要等待，并使用你配置的模型账户计费。未通过验关时会明确切换为内置生成。':'按内置规则生成关卡，无需调用模型。');
+  for(const node of [element('director-inspiration'),element('director-note'),document.querySelector('label[for="director-inspiration"]')])
+    node.hidden=!withModel;
   if (errorMessage) setText(memoryError, errorMessage);
   generationTrace();
   draw();
@@ -993,8 +996,9 @@ async function prepareMemory(phrase, captured) {
   render();
   let record;
   try {
+    const generationMode=element('next-generation-mode').value;
     record = { phrase, fact: captured ?? await readPhrase(phrase),...(run.current.won?{director:normalizeDirector({version:1,
-      mode:element('director-mode').value,inspiration:element('director-inspiration').value}),generationMode:element('next-generation-mode').value}:{}) };
+      mode:element('director-mode').value,inspiration:generationMode==='ai'?element('director-inspiration').value:''}),generationMode}:{}) };
   } catch (error) {
     memoryPanel.open = true;
     showError(error.message || '这句话还没有核对通过');

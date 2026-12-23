@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Dong.
 import {roomReadout,conditionView,fieldLabel} from '../game/assistance.mjs';
 import {directorLabel} from '../game/director.mjs';
+import {translate} from '../game/i18n.mjs';
 const element=id=>document.getElementById(id);
 function node(tag,text,className){const n=document.createElement(tag);if(text!=null)n.textContent=text;if(className)n.className=className;return n}
 function effectText(effect,en){
@@ -49,10 +50,20 @@ function renderForecast(forecast,rules,room,current,en){
     }
   }
   if(!branches.length)return;
-  const missing=branches.map(b=>b.conditions.filter(c=>!c.met)).reduce((a,b)=>b.length<a.length?b:a);
+  if(!chosen&&!rules.pending.length){
+    forecast.append(node('span',en?'No further operations this round.':'本轮已完成，无法再次操作。','forecast-effect'));
+    return;
+  }
   const prefix=chosen?(walking?(en?'Then operate: ':'再操作：'):(en?'Operate now: ':'现在操作：'))
     :(en?'Still needs: ':'还需要：');
-  const copy=chosen?chosen.effects.map(e=>effectText(e,en)):missing.map(c=>c.text+' ('+(c.currentText??c.current)+')');
+  const copy=chosen?chosen.effects.map(e=>effectText(e,en)):rules.pending.map(c=>{
+    if(c.op==='='&&c.value===0&&room.fields[c.field].max===1&&!room.timers.includes(c.field)&&!c.currentText){
+      const valve=room.objects.find(o=>o.kind==='valve'&&o.stateField===c.field);
+      if(valve)return en?'Close '+translate(valve.label,'en',room):'关闭'+valve.label;
+      return en?'Clear “'+c.label+'”':'解除「'+c.label+'」状态';
+    }
+    return c.text+' ('+(c.currentText??c.current)+')';
+  });
   forecast.append(node('span',prefix+(copy.join(en?', ':'，')||(en?'No value changes.':'数值不变。')),'forecast-effect'));
 }
 
