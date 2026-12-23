@@ -50,6 +50,13 @@ function renderForecast(forecast,rules,room,current,en){
     }
   }
   if(!branches.length)return;
+  if(rules.reversal){
+    const {control,delta}=rules.reversal;
+    const amount=delta<0?'−'+Math.abs(delta):'+'+delta;
+    forecast.append(node('span',en?'Step exceeds the scale. Use '+control+' to switch to '+amount+'.'
+      :'当前档位会越界。用「'+control+'」换向后每次 '+amount+'。','forecast-effect'));
+    return;
+  }
   if(!chosen&&!rules.pending.length){
     forecast.append(node('span',en?'No further operations this round.':'本轮已完成，无法再次操作。','forecast-effect'));
     return;
@@ -67,8 +74,36 @@ function renderForecast(forecast,rules,room,current,en){
   forecast.append(node('span',prefix+(copy.join(en?', ':'，')||(en?'No value changes.':'数值不变。')),'forecast-effect'));
 }
 
+// Use actual field bounds and the branch the engine would execute on arrival.
+// A counter can be supplied by a model or by the offline composer.
+function renderCounter(room,readout,rules,en){
+  const meter=element('counter-meter');
+  const effects=room.objects.flatMap(o=>o.actions);
+  const dial=readout.find(r=>!r.timer&&!r.retained&&!['water','power'].includes(r.field)&&r.max>=2&&r.max<=8&&
+    effects.some(a=>a.add[r.field]>0)&&effects.some(a=>a.add[r.field]<0));
+  meter.hidden=!dial;
+  if(!dial){meter.replaceChildren();meter.removeAttribute('aria-label');return;}
+  const {label,field,value,max}=dial;
+  const next=rules.branches.find(b=>b.selected)?.effects.find(e=>e.field===field)?.after;
+  const changed=next!==undefined&&value!==next;
+  const reading=String(value)+(changed?' → '+next:'');
+  const marks=new Set(effects.flatMap(a=>a.when).concat(room.exit.when)
+    .filter(([key,op])=>key===field&&op==='=').map(c=>c[2]));
+  const track=node('span',null,'counter-track');
+  for(let i=0;i<=max;i++){
+    const tick=node('span',String(i),'counter-tick');
+    tick.dataset.position=i===value?'now':i===next?'next':'';
+    tick.dataset.mark=String(marks.has(i));track.append(tick);
+  }
+  const caption=label+' '+reading;
+  meter.setAttribute('aria-label',caption+(en?' out of ':' / ')+max+
+    (marks.size?(en?'. Marked positions ':'。标记刻度 ')+[...marks].join(', '):''));
+  meter.replaceChildren(node('strong',label),node('span',reading,'counter-reading'),track);
+}
+
 export function renderAssistance({run,locale,selected,busy,rules}){
   const {room,current}=run,en=locale==='en',readout=roomReadout(room,current,locale);
+  renderCounter(room,readout,rules,en);
   const live=element('live-state');live.hidden=room.technique==='greenhouse';
   element('room-status').hidden=live.hidden;
   live.replaceChildren(...readout.filter(r=>!['water','power'].includes(r.field)).map(r=>{

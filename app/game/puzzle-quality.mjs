@@ -9,6 +9,12 @@ const TAGS=['resource','exchange','routing','ordering','timed','reset','spatial'
 const FAMILIES=['sequence','routing','reset','crossing'];
 const familyFor=tags=>tags.includes('reset')?'reset':tags.includes('spatial')?'crossing':tags.includes('routing')?'routing':'sequence';
 export const historyFamily=item=>item?.family??familyFor((item?.profile??'').split('+'));
+export function varietyEvidence(history){
+  const recent=readPuzzleHistory(history).slice(-10);
+  const singleVisitSequences=recent.filter(row=>historyFamily(row)==='sequence'&&row.pattern&&
+    !row.pattern.includes('R')&&new Set(row.pattern).size===row.pattern.length).length;
+  return {sampleSize:recent.length,singleVisitSequences};
+}
 const fail=message=>{throw new Error(message);};
 const hash=text=>{let a=2166136261,b=0x9e3779b9;for(let i=0;i<text.length;i++){
   a=Math.imul(a^text.charCodeAt(i),16777619);b=Math.imul(b^text.charCodeAt(i),2246822519);

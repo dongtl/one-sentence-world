@@ -4,6 +4,7 @@
 import { ASSET_PALETTE, ASSET_ROLES, ASSET_SIZE, OBJECT_KINDS, TECHNIQUES, validateEnglish } from '../game/schema.mjs';
 import { missingEnglish } from '../game/i18n.mjs';
 import {floorPlan} from '../game/puzzle-layout.mjs';
+import {varietyEvidence} from '../game/puzzle-quality.mjs';
 import { envelopeValid } from '../swarm/tools.mjs';
 const modelError = (code, message) => Object.assign(new Error(message), { code });
 
@@ -153,6 +154,7 @@ export function modelFromEnvironment(env, request = fetch) {
     },
     async planPuzzle({index,seed,remembered,history,target,director,attempt=0,feedback=null,feedbackEvidence=null,previous=null},deadline) {
       const layout=target?.tags?.includes('spatial')||previous?.layout==='ford'?'ford':'gallery';
+      const variety=varietyEvidence(history);
       return complete([
         'Design an ORIGINAL small puzzle program as valid JSON. No reference room is supplied. Invent actual mechanics satisfying target, not a memory detector followed by a latch. The engine, not your prose, checks solvability, required interactions, consequential choices and recent repetition.',
         previous?'REPAIR FORMAT: previous is your retained draft. Prefer {"patch":{...}} instead of rewriting it. Allowed patch keys: title,intro,challenge,resources,fields,devices,exit,outgoing,timers,layout,terrainWhen. Omitted data stays intact. resources merge by resource name; fields merge by alias (null removes a bad field); devices merge by key, and an actions array replaces that device whole actions array. {"key":"id","remove":true} removes a device. Never accidentally discard a valid memory dependency or resource exchange. Repair missingTags using the measured counterexample and the explicit budget constraints. A complete corrected program is also accepted.':'FIRST SUBMISSION: return the complete program, not a patch.',
@@ -170,8 +172,11 @@ export function modelFromEnvironment(env, request = fetch) {
         'If target.requiresReversibleRouting is true, a relevant mode must actually change on the winning route and support reachable useful changes in BOTH directions. Two irreversible stages are not reversible routing. If target.requiresTimeWindow is true, a needed operation or exit must require a POSITIVE timer value and become unavailable when it expires; merely waiting for clock=0 is not a race.',
         'The player can RESET at any time, retaining exactly ONE currently true resource/device fact; all other fields and position return to their declared defaults. For target reset, make a reset NECESSARY, not optional: consume the incoming fact to transform a resource, then retain that resource to restore the other resource. After reset, the original memory value is LOST unless it is the retained field. Do not require incompatible memories simultaneously. Reset is not counted as a device interaction.',
         'For target spatial, use layout:"ford" with terrainWhen controlling the ~ tiles. Put opening controls and supply tools on x<4. Put calibration and outgoing.device on the far bank x>4. Only far bank devices may write outgoing.field, a non-timer required at its changed value by the exit. If its automatic site would be near, it swaps with the first free far site after explicit reservations. The winning route must cross water. Older canal designs use water along x=4 from y=1 through 5 and also require terrainWhen. Conditions/effects never contain code.',
-        'history includes macro families, mechanics and an optional pattern from a verified replay. Each lowercase letter names a station in order of first use. Repeating a letter means using the same device again. R means a reset. Walks are omitted. Avoid repeating a recent pattern in that family. Design a different decision with consequences for the next memory, such as alternative finishes preserving different resources. feedbackEvidence contains compiler or engine facts, including a no-reset counterexample where applicable. Repair violated constraints while preserving valid operations. Return only the JSON program or the repair patch envelope, no markdown or reasoning transcript. Drawing assignments and original subject appearance are supplied by compiler.'
-      ].join(' '),{task:'plan-puzzle',index,seed,carried:{alias:'memory',value:remembered.value,
+        'history includes macro families, mechanics and an optional pattern from a verified replay. Each lowercase letter names a station in order of first use. Repeating a letter means using the same device again. R means a reset. Walks are omitted. Avoid repeating a recent pattern in that family. Design a different decision with consequences for the next memory, such as alternative finishes preserving different resources. feedbackEvidence contains compiler or engine facts, including a no-reset counterexample where applicable. Repair violated constraints while preserving valid operations. Return only the JSON program or the repair patch envelope, no markdown or reasoning transcript. Drawing assignments and original subject appearance are supplied by compiler.',
+        variety.singleVisitSequences>=2&&!previous
+          ? 'Several recent sequence puzzles use each station only once. Avoid another collect-process-dispatch chain. Consider an exact target on a small labeled counter with unequal positive and negative steps. Guard both bounds to prevent clipping. Prefer a tradeoff between extra operations and the reserve carried onward. Keep all requested mechanics.'
+          : ''
+      ].join(' '),{task:'plan-puzzle',index,seed,variety,carried:{alias:'memory',value:remembered.value,
         type:remembered.definition.type,max:remembered.definition.max,
         sameResource:['water','power'].includes(remembered.definition.field)?remembered.definition.field:null,
         subject:remembered.subject?.label??remembered.definition.label,

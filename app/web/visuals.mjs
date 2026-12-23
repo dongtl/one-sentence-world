@@ -80,13 +80,25 @@ function device(ctx, object, values) {
       break;
     }
     case 'battery':
-    case 'crank':
       box(ctx, 9, 15, 40, 28, 5, '#81634b', '#e0b780');
       box(ctx, 48, 22, 6, 14, 2, '#cf9c6c');
       for (let i = 0; i < 3; i++) {
         box(ctx, 14 + i * 11, 20, 8, 18, 2, i < values.power ? colors.gold : '#45392d');
       }
-      if (object.kind === 'crank') box(ctx, 25, 8, 9, 7, 2, '#cf9c6c');
+      break;
+    case 'crank':
+      // A spoked wheel and offset hand grip remain distinct from battery
+      // cells even when the board is scaled to small touch targets.
+      box(ctx,10,42,40,8,3,'#89a395',colors.ink);
+      circle(ctx,29,28,19,colors.ink);
+      circle(ctx,29,28,16,colors.gold);
+      circle(ctx,29,28,12,'#1e3230');
+      stripe(ctx,27,15,4,26,colors.gold);
+      stripe(ctx,16,26,26,4,colors.gold);
+      circle(ctx,29,28,6,'#89a395');
+      circle(ctx,29,28,3,colors.ink);
+      box(ctx,36,13,16,7,3,colors.water,colors.ink);
+      circle(ctx,50,16,5,colors.water);
       break;
     case 'pump':
     case 'frost': {
@@ -138,8 +150,18 @@ function device(ctx, object, values) {
       box(ctx, 18, 32, 24, 17, 4, '#af795f');
       box(ctx, 16, 31, 28, 5, 2, '#e6ae86');
       break;
+    case 'switch': {
+      const reversed=values.route===1,dx=reversed?-1:1;
+      box(ctx,9,33,42,16,5,'#89a395',colors.ink);
+      box(ctx,14,37,32,7,3,'#1e3230');
+      for(let i=0;i<=6;i++)circle(ctx,30+dx*i*2,40-i*4,3,'#89a395');
+      circle(ctx,30+dx*12,16,9,colors.ink);
+      circle(ctx,30+dx*12,16,7,reversed?colors.gold:colors.water);
+      stripe(ctx,27+dx*12,12,5,2,'#edf0cd');
+      circle(ctx,30,40,4,colors.mint);
+      break;
+    }
     case 'valve':
-    case 'switch':
       box(ctx, 9, 25, 42, 12, 4, '#65736b');
       box(ctx, 24, 13, 12, 31, 4, '#698d76');
       circle(ctx, 30, 21, 11, '#2a4d42');

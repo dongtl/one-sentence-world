@@ -69,6 +69,31 @@ function pendingConditions(room,branches){
   return candidates.length?candidates.reduce((a,b)=>b.length<a.length?b:a):[];
 }
 
+// At a hard stop, name a reversing control only if a walk there and back
+// actually enables an opposite step in the engine. Never apply these actions.
+function reversalAtLimit(room,state,object,locale){
+  if(room.timers.length)return;
+  for(const rule of object.actions)for(const [field,delta] of Object.entries(rule.add)){
+    if(!delta||['water','power'].includes(field)||room.fields[field].max<=1)continue;
+    const candidate=state.values[field]+delta;
+    if(candidate>=0&&candidate<=room.fields[field].max)continue;
+    if(!testConditions(rule.when.filter(c=>c[0]!==field),state.values))continue;
+    for(const lever of room.objects){
+      const gear=lever.stateField;
+      if(!gear||!rule.when.some(c=>c[0]===gear)||!reversible(room,gear))continue;
+      const there=planWalk(room,state,lever.at,true);
+      if(!there)continue;
+      const flip=advance(room,there.arrival,{type:'interact',id:lever.id});
+      if(!flip.changed||flip.state.values[gear]===state.values[gear]||flip.state.values[field]!==state.values[field])continue;
+      const back=planWalk(room,flip.state,object.at,true);
+      if(!back)continue;
+      const step=advance(room,back.arrival,{type:'interact',id:object.id});
+      const change=step.state.values[field]-state.values[field];
+      if(change*delta<0)return {control:text(room,lever.label,locale,'Gear lever'),delta:change};
+    }
+  }
+}
+
 export function deviceRules(room,current,id,locale='zh-CN',routes){
   const object=room.objects.find(o=>o.id===id);
   if(!object?.actions.length||current.won)return {branches:[],nearby:false};
@@ -88,6 +113,7 @@ export function deviceRules(room,current,id,locale='zh-CN',routes){
     return {index,eligible,selected,conditions:action.when.map(c=>conditionView(room,state,c,locale)),effects};
   });
   return {route,nearby:isBeside(current,object.at),branches,
+    reversal:first===-1&&route?reversalAtLimit(room,state,object,locale):undefined,
     pending:first===-1?pendingConditions(room,branches):[]};
 }
 

@@ -92,7 +92,7 @@ const english = new Map(Object.entries({
   '重玩示例': 'Retry demo',
   '重玩示例？': 'Restart the demo?',
   '仅重置试玩进度，主游戏存档不变。': 'Only demo progress will reset. Your main save stays intact.',
-  '重开本关可重新选择路线，重玩示例会回到货运站。': 'Restart the room to try another route. Retry demo takes you back to the depot.',
+  '重开本关可重新选择路线，重玩示例会回到示例起点。': 'Restart the room to try another route. Retry demo takes you back to the beginning of the example.',
   '开始新游戏': 'Start new game',
   '开始新游戏？': 'Start a new game?',
   '保留一句话': 'Keep one fact',

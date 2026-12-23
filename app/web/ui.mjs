@@ -58,8 +58,9 @@ const arrows = {
   arrowleft: [-1, 0], a: [-1, 0], arrowright: [1, 0], d: [1, 0]
 };
 
-const demo = new URLSearchParams(location.search).get('demo') === 'depot'
-  ? (await import('./depot-demo.mjs')).depotRun() : null;
+const example = new URLSearchParams(location.search).get('demo');
+const demo = example === 'depot' ? (await import('./offline-demo.mjs')).depotRun()
+  : example === 'balance' ? (await import('./offline-demo.mjs')).balanceRun() : null;
 if (demo) {
   const back = document.createElement('a');
   back.id = 'return-to-game';
@@ -70,7 +71,7 @@ if (demo) {
   element('restart-title').dataset.i18n = '重玩示例？';
   restartDialog.querySelector('.preview-note').dataset.i18n = '仅重置试玩进度，主游戏存档不变。';
   restartDialog.querySelector('[value=confirm]').dataset.i18n = '重玩示例';
-  element('restart-help').dataset.i18n = '重开本关可重新选择路线，重玩示例会回到货运站。';
+  element('restart-help').dataset.i18n = '重开本关可重新选择路线，重玩示例会回到示例起点。';
 }
 
 function freshRun() {
@@ -82,7 +83,7 @@ function freshRun() {
 
 // Main saves, old backups and their exports use one boundary. Preferences
 // (language, theme and audio) still follow the player between pages.
-const storageKey = key => demo && (key === SAVE_KEY || key === BACKUP_KEY) ? 'demo/depot/' + key : key;
+const storageKey = key => demo && (key === SAVE_KEY || key === BACKUP_KEY) ? 'demo/' + example + '/' + key : key;
 const browserStorage = {getItem: key => localStorage.getItem(storageKey(key)),
   setItem: (key,value) => localStorage.setItem(storageKey(key),value)};
 let saveContext = loadSavedRun(browserStorage, {freshRun,greenhouse});

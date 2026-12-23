@@ -553,6 +553,16 @@ dialog h2 { font-size: 23px; }
 .room-status {margin-top:7px;color:var(--muted);font-size:11px;}
 .room-status summary {cursor:pointer;}
 .room-status .live-state {margin-bottom:7px;}
+.counter-meter {display:flex;flex:0 0 auto;align-items:center;gap:9px;margin-top:6px;font-size:12px;font-variant-numeric:tabular-nums;}
+.counter-meter strong {max-width:28%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.counter-reading {flex:none;min-width:40px;color:var(--mint);font-weight:700;}
+.counter-track {display:flex;align-items:center;flex:1;max-width:345px;gap:4px;min-width:0;}
+.counter-tick {position:relative;flex:1;text-align:center;background:var(--surface);border-radius:5px;color:var(--muted);line-height:24px;}
+.counter-tick[data-mark="true"] {color:var(--gold);font-weight:700;}
+.counter-tick[data-mark="true"]::after {content:"";position:absolute;inset:auto 25% 2px;border-bottom:2px solid currentColor;}
+.counter-tick[data-position="now"] {background:var(--mint);color:var(--mint-ink);font-weight:800;}
+.counter-tick[data-position="next"] {outline:1px dashed var(--water);outline-offset:-1px;color:var(--water);font-weight:700;}
+@media(max-width:480px){.counter-meter{gap:5px;font-size:11px;}.counter-track{gap:2px;}}
 .board-wrap[data-walking="true"] .player-marker {filter:drop-shadow(0 0 4px var(--mint));}
 .board-wrap.state-feedback {animation:device-flash .4s ease-out;}
 @keyframes device-flash {from{box-shadow:0 0 0 2px var(--water),0 0 18px var(--target-wash)}to{box-shadow:none}}

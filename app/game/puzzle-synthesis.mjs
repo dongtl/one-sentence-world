@@ -2,13 +2,14 @@
 // Copyright (c) 2026 Dong.
 // A finite grammar of resource transformations and dependencies; never an authored solution list.
 import {validateCarriedFact} from './schema.mjs';
-import {historyFamily,puzzleTarget} from './puzzle-quality.mjs';
+import {historyFamily,puzzleTarget,varietyEvidence} from './puzzle-quality.mjs';
 import {synthesizeRoutingPuzzle} from './puzzle-routing.mjs';
 import {semanticRecipe} from './semantic-art.mjs';
 import {synthesizeResetPuzzle} from './puzzle-reset.mjs';
 import {synthesizeCrossingPuzzle} from './puzzle-crossing.mjs';
 import {floorPlan} from './puzzle-layout.mjs';
 import {pressPuzzle} from './puzzle-press.mjs';
+import {balancePuzzle,scaleTitle} from './puzzle-balance.mjs';
 
 function randomFor(seed,index,attempt){let state=(seed^Math.imul(index,2654435761)^Math.imul(attempt+1,2246822519))>>>0;
   return maximum=>{state^=state<<13;state^=state>>>17;state^=state<<5;return (state>>>0)%maximum;};}
@@ -59,6 +60,9 @@ function buildProgram({index,seed,remembered,history=[],target=puzzleTarget({ind
   }
   if(target.tags.includes('reset'))return synthesizeResetPuzzle({index,seed,remembered,target,attempt});
   if(target.tags.includes('spatial'))return synthesizeCrossingPuzzle({index,seed,remembered,target,attempt});
+  const offerScale=attempt===0&&!target.tags.includes('timed')&&remembered.definition.type==='boolean'&&
+    varietyEvidence(history).singleVisitSequences>=2&&
+    !history.some(h=>h.title===scaleTitle.en);
   if(target.tags.includes('routing')&&attempt%2===0){
     const routing=history.filter(h=>historyFamily(h)==='routing');
     const switchback=h=>h?.pattern==='abcbd'||(!h?.pattern&&h?.title==='Prism return room');
@@ -66,9 +70,10 @@ function buildProgram({index,seed,remembered,history=[],target=puzzleTarget({ind
       return pressPuzzle({index,remembered});
     // If switchbacks are already common in this run, sample other
     // dependencies first. The original grammar stays in the retry budget.
-    if(attempt>=8||routing.filter(switchback).length<2)
+    if(!offerScale&&(attempt>=8||routing.filter(switchback).length<2))
       return synthesizeRoutingPuzzle({index,seed,remembered,target,attempt});
   }
+  if(offerScale)return balancePuzzle({index,remembered});
   const fact=validateCarriedFact(remembered),random=randomFor(seed,index,attempt);
   const routing=target.tags.includes('routing'),timed=target.tags.includes('timed'),ordered=target.tags.includes('ordering');
   const emptyCarry=fact.definition.type==='resource'&&fact.value===0;

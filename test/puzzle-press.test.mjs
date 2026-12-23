@@ -17,7 +17,7 @@ import {conditionView,deviceRules} from '../app/game/assistance.mjs';
 import {projectVerification} from '../app/game/diagnostic-data.mjs';
 
 test('the direct demo uses the same accepted depot without importing an invented player history',async()=>{
-  const {depotRun}=await import('../app/web/depot-demo.mjs');
+  const {depotRun}=await import('../app/web/offline-demo.mjs');
   const run=depotRun(),level=await generateRoom(pressRequest());
   assert.deepEqual(run.room,level.room);
   assert.deepEqual(run.current,makeState(level.room,run.startFact));
@@ -134,7 +134,7 @@ test('legacy prism history can select the depot even before families and pattern
 });
 
 test('the press skips spent loading branches, permits either order of venting and closing',async()=>{
-  const {depotRun}=await import('../app/web/depot-demo.mjs');
+  const {depotRun}=await import('../app/web/offline-demo.mjs');
   const run=depotRun(),{room}=run;
   const byName=name=>room.objects.find(o=>o.label===name);
   const press=byName('双程压机');
@@ -156,7 +156,7 @@ test('the press skips spent loading branches, permits either order of venting an
 });
 
 test('a reset which drops the entry fact gives a recovery instruction instead of a false promise',async()=>{
-  const {depotRun}=await import('../app/web/depot-demo.mjs');
+  const {depotRun}=await import('../app/web/offline-demo.mjs');
   const {room,current}=depotRun(),press=room.objects.find(o=>o.label==='双程压机');
   const reset=restoreFact(room,current,captureFact(room,current,'resource_water'));
   for(const valve of room.objects.filter(o=>o.kind==='valve')){

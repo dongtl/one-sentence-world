@@ -10,6 +10,16 @@ A browser puzzle game where one true sentence survives a reset. Carry a fact int
 
 **Explore → keep one true fact → reset → enter a puzzle shaped by that fact.**
 
+## Try Tide scales
+
+Run `npm start` and open [Tide scales](http://127.0.0.1:4173/?demo=balance). For a custom port, append `?demo=balance` to your game URL. Both demos run locally and save separately from one another and the main game.
+
+Start the winch. The filled mark shows the current tide and the dashed outline previews your next move. Use the lever to switch between **forward two** and **back three**. Stay between 0 and 5. When you first reach 1, use the winch again to mark the tide.
+
+Pay two power to open the gate now, or keep going to 5 and let the tide open it. The extra turns let you carry a full battery into the next puzzle.
+
+![The tide winch in reverse gear. Its scale shows a move from 4 back to 1.](docs/images/ui-v018-scales-en.png)
+
 ## Try the Two-stroke depot
 
 Run `npm start` and open [the depot](http://127.0.0.1:4173/?demo=depot). For a custom port, append `?demo=depot` to your game URL. This demo generates rooms offline and has a separate save. Refresh to resume, choose **Retry demo** to start at the depot again, or use **Back to game** to return to your main save.
@@ -86,10 +96,14 @@ Each run started with the same blooming seedling fact. Run `node scripts/verify-
 | 0.16 · 781045 | 20/20 | 19 | 20 | 20 | 17 | 16.6 |
 | 0.17 · 20261204 | 20/20 | 20 | 20 | 20 | 18 | 16.2 |
 | 0.17 · 781045 | 20/20 | 19 | 20 | 20 | 18 | 15.1 |
+| 0.18 · 20261204 | 20/20 | 20 | 20 | 20 | 18 | 16.6 |
+| 0.18 · 781045 | 20/20 | 20 | 20 | 20 | 18 | 14.7 |
 
 In v0.17 the verifier also records the order in which its winning replay uses devices. Using one station, then another, then the first again gives `aba`. Resets use `R`. The sequence ignores names, walks and waits. It uses one solver replay per room and never logs player clicks. The first run went from six distinct patterns to nine. The second stayed at eight. Prism rooms fell from four and three respectively to two per run. Both runs still required a reset in four rooms.
 
-These observations cover two offline samples only. Terrain and movement counts have no weight in the mechanics check. Tests for the model's floor plan interface and history prompt use simulated responses.
+In v0.18, both runs went from nine to eight rooms whose solution used both a collector and a processor. Each run included one Tide scales puzzle and nine distinct interaction patterns. Both still had one pair of consecutive rooms with the same title. Run `npm run verify:balance` to play through both endings.
+
+The generator counts sequence puzzles in the last ten rooms whose verified solution uses each station only once. After two, the model gets a suggestion to change the strategy. Offline generation can try a dial puzzle when the selected challenge and inherited fact permit it. These observations cover two offline samples. The model interface was tested with simulated responses.
 
 ## Music, sound, and narration
 
