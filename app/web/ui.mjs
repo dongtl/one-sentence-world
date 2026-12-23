@@ -15,7 +15,8 @@ import { BACKUP_KEY, SAVE_KEY, loadSavedRun, persistSavedRun } from './saves.mjs
 import { attachAudioControls } from './audio-ui.mjs';
 import {buildRunDiagnostic} from './diagnostics.mjs';
 import {renderAssistance,renderOperationNote,turnCost} from './assistance-ui.mjs';
-import {deviceRules} from '../game/assistance.mjs';
+import {deviceNumber,deviceReference,deviceRules,numberedName} from '../game/assistance.mjs';
+import {exitName} from '../game/station-names.mjs';
 import {deviceRoutes,planWalk} from '../game/navigation.mjs';
 import {hintInWorker} from './hints.mjs';
 import {normalizeDirector,directorLabel,resourceRoute,bloomRoute} from '../game/director.mjs';
@@ -34,6 +35,7 @@ const playerMarker = element('player-marker');
 const steps = element('tutorial-steps');
 const missionButton = element('mission-action');
 const inspectionButton = element('inspection-action');
+const inspectHint = element('inspect-hint');
 const memoryPanel = element('memory-panel');
 const phraseField = element('memory-phrase');
 const previewDialog = element('memory-dialog');
@@ -116,10 +118,16 @@ let hintLevel=0;
 let hintController;
 let hintTarget;
 let generationChoiceTouched=false;
-function clearHint(){hintController?.abort();hintController=null;hintTarget=null;hintLevel=0;element('hint-text').hidden=true;setText(element('request-hint'),'给我一点提示');}
-function refreshHint(){
+function cancelHint(){
   hintController?.abort();hintController=null;hintTarget=null;
+  inspectHint.hidden=true;
+  inspectHint.removeAttribute('aria-expanded');
+  delete inspectHint.dataset.objectId;
+}
+function clearHint(){cancelHint();hintLevel=0;element('hint-text').hidden=true;setText(element('request-hint'),'给我一点提示');}
+function refreshHint(){
   if(run.current.won){clearHint();return;}
+  cancelHint();
   if(!hintLevel)return;
   const text=element('hint-text');text.hidden=false;text.dataset.state='pending';
   setText(text,'正在根据当前状态分析…');
@@ -131,7 +139,13 @@ function refreshHint(){
     if(hintController!==controller||run.room!==room||run.current!==state||language!==locale||hintLevel!==level)return;
     text.dataset.state='ready';text.textContent=hint.text;
     // A hint can highlight a different tile, but must never retarget Operate.
-    hintTarget=hint.target;
+    const number=level>=2&&deviceNumber(room,hint.target);
+    if(number){
+      hintTarget=hint.target;
+      inspectHint.dataset.objectId=hintTarget;
+      inspectHint.textContent=locale==='en'?'Inspect #'+number:'查看 '+number+' 号';
+      inspectHint.hidden=false;
+    }
     render();
   }).catch(()=>{
     if(hintController===controller&&!controller.signal.aborted){text.dataset.state='failed';setText(text,'提示分析未能完成，可以稍后重试。');}
@@ -258,8 +272,10 @@ function makeMarker(room, { id, at, label, kind },ordinal) {
   button.dataset.kind = kind;
   button.dataset.objectId = id;
   if (run.startFact?.definition?.objectId === id) button.classList.add('carried-object');
-  button.title = translated(label);
-  button.setAttribute('aria-label', translated(label));
+  const exit=id===EXIT_MARKER;
+  const display=exit?exitName(room,language):translated(label);
+  button.title=numberedName(ordinal+1,display,language);
+  button.setAttribute('aria-label',button.title);
   button.setAttribute('aria-controls', 'inspector');
   const caption = document.createElement('span');
   caption.className = 'map-caption';
@@ -271,7 +287,7 @@ function makeMarker(room, { id, at, label, kind },ordinal) {
   entry.dataset.objectId=id;entry.setAttribute('aria-controls','inspector');
   const number=document.createElement('span');number.className='device-number';number.textContent=String(ordinal+1);
   const copy=document.createElement('span'),name=document.createElement('span'),status=document.createElement('span');
-  name.className='device-name';setText(name,label);status.className='device-status';copy.append(name,status);entry.append(number,copy);
+  name.className='device-name';name.textContent=display;status.className='device-status';copy.append(name,status);entry.append(number,copy);
   entry.addEventListener('click',event=>selectDevice(id,event.currentTarget));
   return {id,button,entry,status};
 }
@@ -348,8 +364,12 @@ function renderMission(mission) {
   actionButton(missionButton, missionAction);
 }
 
-function renderInspector(inspection,rules) {
-  setText(element('inspection-name'), inspection.name);
+function renderInspector(inspection,rules,id) {
+  const exit=id===EXIT_MARKER;
+  const number=exit?run.room.objects.length+1:deviceNumber(run.room,id);
+  const badge=element('inspection-number');
+  badge.hidden=!number;badge.textContent=number?String(number):'';
+  element('inspection-name').textContent=exit?exitName(run.room,language):translated(inspection.name);
   setText(element('inspection-description'), inspection.description);
   const status = element('inspection-status');
   status.hidden = !inspection.status;
@@ -668,7 +688,8 @@ function render() {
   element('branch-return-hint').hidden = rewind.hidden;
   renderMission(mission);
   renderResetResult();
-  renderInspector(inspection,rules);
+  inspectHint.disabled=busy;
+  renderInspector(inspection,rules,inspectionId);
   renderAssistance({run,locale:language,selected:inspectionId,busy,rules});
   if(previousInspection!==inspectionId||previousInspectionRoom!==room){
     document.querySelector('.inspector-body').scrollTop=0;
@@ -763,6 +784,10 @@ function finishMeters(detail,choice){
   }
 }
 
+function factSource(fact){
+  return deviceReference(run.room,fact.definition.objectId,language)||translated(fact.subject?.label??fact.definition.label);
+}
+
 function renderMemoryChoices() {
   const candidates = listMemoryFacts(run.room, run.current);
   const choices=currentResetChoices();
@@ -799,7 +824,7 @@ function renderMemoryChoices() {
     } else {
       detail.textContent=choices&&fact.definition.type==='boolean'
         ?(language==='en'?'This resets both resources to their defaults.':'保留装置状态会让水电都回到默认值。')
-        :(language==='en'?'Source · ':'来源 · ')+translated(fact.subject?.label??fact.definition.label);
+        :(language==='en'?'Source · ':'来源 · ')+factSource(fact);
       button.replaceChildren(title,detail);
     }
     button.dataset.type = fact.definition.type;
@@ -1010,7 +1035,7 @@ function revealPreview(record) {
   setText(element('preview-fact'), factLabel(fact));
   element('preview-phrase').textContent = '「' + factSentence(fact,language,run.room) + '」';
   element('preview-source').textContent = (language === 'en' ? 'Source object · ' : '来源对象 · ') +
-    translated(fact.subject?.label ?? fact.definition.label);
+    factSource(fact);
   setText(element('preview-identity'), fact.subject ? '同一个对象及其外观进入下一关，只继承所选状态。' :
     '只继承这一个资源值，其他状态由新房间设定。');
   element('preview-identity').hidden = !won;
@@ -1200,6 +1225,9 @@ element('request-hint').addEventListener('click',()=>{
   walking.cancel();
   if(awaitingInput()||run.current.won)return;
   hintLevel=Math.min(3,hintLevel+1);refreshHint();
+});
+inspectHint.addEventListener('click',()=>{
+  if(hintTarget&&!walking.active()&&!awaitingInput())selectDevice(hintTarget,inspectHint);
 });
 element('generation-cancel').addEventListener('click',()=>generationController?.abort());
 missionButton.addEventListener('click', () => {

@@ -117,6 +117,20 @@ export function deviceRules(room,current,id,locale='zh-CN',routes){
     pending:first===-1?pendingConditions(room,branches):[]};
 }
 
+export function deviceNumber(room,id){
+  return room.objects.findIndex(o=>o.id===id)+1;
+}
+
+export function numberedName(number,name,locale){
+  return english(locale)?'#'+number+' '+name:number+' 号「'+name+'」';
+}
+
+export function deviceReference(room,id,locale='zh-CN'){
+  const number=deviceNumber(room,id);
+  if(!number)return '';
+  return numberedName(number,text(room,room.objects[number-1].label,locale,'Device'),locale);
+}
+
 export function hintFor(room,state,{locale='zh-CN',level=1,maxStates=16000}={}){
   const en=english(locale),tier=Math.min(3,Math.max(1,level));
   if(state.won)return {status:'won',text:en?'Choose one true fact for the next world.':'选择一句真实的事实，写给下一个世界。'};
@@ -129,13 +143,13 @@ export function hintFor(room,state,{locale='zh-CN',level=1,maxStates=16000}={}){
     (en?'The exit is open. Walk to it.':'出口已打开，走到出口即可。');
   let target;
   if(tier>=2&&operation?.type==='restore')answer=en?'A reset preserves one true fact. Compare the resource and device states in the preview.':'重置可以留下一个真实状态。预览不同事实保留后的资源与装置状态。';
-  else if(tier>=2&&operation){target=operation.id;const object=room.objects.find(o=>o.id===target);
-    answer=(en?'Investigate ':'下一步可以研究：')+text(room,object.label,locale,'Device '+(room.objects.indexOf(object)+1))+
-      (en?'. Check its requirements and the clock before moving.':'。移动前先看看条件和倒计时。');}
+  else if(tier>=2&&operation){target=operation.id;
+    answer=(en?'Inspect ':'先查看 ')+deviceReference(room,target,locale)+
+      (en?'. Check requirements and timers before moving.':'。移动前先看看条件和倒计时。');}
   if(tier===3){
     if(next?.type==='move')answer=en?'Move one tile '+(next.dx===1?'right':next.dx===-1?'left':next.dy===1?'down':'up')+'.':
       '先向'+(next.dx===1?'右':next.dx===-1?'左':next.dy===1?'下':'上')+'移动一格。';
-    else if(next?.type==='interact')answer=(en?'Operate ':'操作')+text(room,room.objects.find(o=>o.id===next.id).label,locale,'the highlighted device')+(en?'.':'。');
+    else if(next?.type==='interact')answer=(en?'Operate ':'操作 ')+deviceReference(room,next.id,locale)+(en?'.':'。');
     else if(next?.type==='wait')answer=en?'Wait one turn.':'等待一回合。';
     else if(next?.type==='restore'){
       const fact=next.fact.version===2?next.fact:captureFact(room,state,'resource_'+next.fact.field);

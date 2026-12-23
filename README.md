@@ -159,6 +159,10 @@ Expand **Exact rules** for the conditions, priority and resource caps of each br
 
 **Undo last command** reverses one command, including an entire walk. Up to 40 commands survive a reload. A fact reset, room transition, restart or checkpoint return clears the undo history. **A little hint** gradually reveals the current obstacle, a useful device and one concrete step. It uses the actual current state and never moves the player.
 
+**Which device?** Ask for a second hint in [Windborne pollen](http://127.0.0.1:4173/?demo=pollen). Choose **Inspect #3** to see the saved flower's rules without moving or spending a turn. The number matches the map, catalogue, inspector and fact preview. Only clicking the button changes your selection. Numbers belong to the current room and never travel with the fact.
+
+New rooms keep the original device name and distinguish repeated names in each language. Older saves keep their original text, so use the numbers to tell identical labels apart. Run `npm run verify:identity` for the offline interface checks.
+
 Clicking a floor tile now plays **one real engine move at a time**. Each tile consumes its actual turn and clock ticks and saves the completed prefix. Press **Esc**, **Stop walking**, a manual movement key, or open the memory form to stop. Undo reverses the whole completed walking command, including after a reload. Reduced-motion mode removes decorative flashes and schedules steps without a visual delay.
 
 Generation distinguishes resource sequences, reversible routing, necessary fact resets and terrain crossings. The engine verifies that a reset puzzle cannot be solved without a reset. History penalizes repeated families and fingerprints. The finite rule set can still repeat. Original drawing recipes produce device art.

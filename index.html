@@ -164,8 +164,9 @@
         </div>
         <p id="branch-return-hint" class="branch-return-hint" hidden data-i18n="想比较另一种选择？点「回温室换一句」，回到同一个出口重新选择。">想比较另一种选择？点「回温室换一句」，回到同一个出口重新选择。</p>
       </section>
-        <section id="inspector" class="panel inspector" aria-labelledby="inspection-name" data-open="false">
+        <section id="inspector" class="panel inspector" aria-labelledby="inspection-number inspection-name" data-open="false">
             <div class="inspection-heading">
+              <span class="device-number" id="inspection-number" hidden></span>
               <h3 id="inspection-name" tabindex="-1" data-i18n="设备详情">设备详情</h3>
               <span id="inspection-status" class="inspection-status" hidden></span>
               <button id="inspection-close" class="quiet" type="button" data-i18n="收起详情">收起详情</button>
@@ -240,7 +241,10 @@
       </aside>
     </div>
     <section id="play-feedback" class="play-feedback" aria-label="操作反馈与提示" data-i18n-aria="操作反馈与提示">
-      <strong class="feedback-label" data-i18n="操作反馈与提示">操作反馈与提示</strong>
+      <div class="feedback-label">
+        <strong data-i18n="操作反馈与提示">操作反馈与提示</strong>
+        <button id="inspect-hint" type="button" aria-controls="inspector" hidden></button>
+      </div>
       <div id="feedback-content" class="feedback-content" tabindex="0" aria-label="当前反馈" data-i18n-aria="当前反馈">
         <p id="feedback-empty" class="muted" data-i18n="操作结果和提示会显示在这里。">操作结果和提示会显示在这里。</p>
         <p id="game-note" class="game-note" role="status"></p>

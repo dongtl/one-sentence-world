@@ -40,13 +40,21 @@ export function attachPlayPanels({inspector,catalogue,host=window}){
   return {open,close,escape,dispose(){host.removeEventListener('resize',layout);host.visualViewport?.removeEventListener('resize',layout)}};
 }
 export function attachFeedbackViewport(content,{host=window}={}){
-  const observer=new host.MutationObserver(records=>{
-    let latest;
-    for(const r of records){const node=(r.target.nodeType===3?r.target.parentElement:r.target).closest?.('#game-note,#hint-text,#narration-caption');if(node?.textContent&&!node.hidden)latest=node;}
-    if(!latest)return;
+  let latest;
+  function reveal(){
+    if(!latest?.textContent||latest.hidden)return;
     const top=latest.offsetTop,bottom=top+latest.offsetHeight;
     if(top<content.scrollTop||bottom>content.scrollTop+content.clientHeight)content.scrollTop=latest.offsetHeight>content.clientHeight?top:Math.max(0,bottom-content.clientHeight);
+  }
+  const observer=new host.MutationObserver(records=>{
+    for(const r of records.reverse()){
+      const node=(r.target.nodeType===3?r.target.parentElement:r.target).closest?.('#game-note,#hint-text,#narration-caption');
+      if(node?.textContent&&!node.hidden){latest=node;reveal();break;}
+    }
   });
   observer.observe(content,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['hidden']});
-  return {dispose(){observer.disconnect()}};
+  // A line can wrap after a resize without any text mutation.
+  const resize=new host.ResizeObserver(reveal);
+  resize.observe(content);
+  return {dispose(){observer.disconnect();resize.disconnect()}};
 }

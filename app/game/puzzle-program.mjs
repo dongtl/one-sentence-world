@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Dong.
 import {validateCarriedFact,validateRoomPlan,OBJECT_KINDS,mergeAssetLibrary} from './schema.mjs';
 import {sentenceKey} from './facts.mjs';
+import {stationLabels} from './station-names.mjs';
 import {floorPlan,assignSites} from './puzzle-layout.mjs';
 import {testConditions} from './engine.mjs';
 
@@ -16,6 +17,11 @@ const LAYOUTS={
   canal:['#########','#...~...#','#...~...#','#...~...#','#...~...#','#...~...#','#########']
 };
 const SLOTS=[[3,1],[5,1],[7,3],[3,5],[5,5],[7,5]];
+
+function checkPair(value,limit,enLimit){
+  requireValue(record(value)&&typeof value.zh==='string'&&value.zh.trim()&&value.zh.length<=limit&&
+    typeof value.en==='string'&&value.en.trim()&&value.en.length<=enLimit&&!/[\u3400-\u9fff]/u.test(value.en),'程序文案需要有界中英文');
+}
 
 export function compilePuzzle(input,{index,seed,remembered,library={}}) {
   requireValue(Number.isInteger(index)&&index>=1&&index<=1000000&&Number.isInteger(seed)&&seed>=0&&seed<=0xffffffff,'程序关卡参数无效');
@@ -35,8 +41,7 @@ export function compilePuzzle(input,{index,seed,remembered,library={}}) {
   const effectiveLibrary=fact.subject?.recipe?mergeAssetLibrary(library,{[fact.subject.kind]:fact.subject.recipe}):library;
   const en={...fact.translations.en};
   function pair(value,limit=120,enLimit=240){
-    requireValue(record(value)&&typeof value.zh==='string'&&value.zh.trim()&&value.zh.length<=limit&&
-      typeof value.en==='string'&&value.en.trim()&&value.en.length<=enLimit&&!/[\u3400-\u9fff]/u.test(value.en),'程序文案需要有界中英文');
+    checkPair(value,limit,enLimit);
     const zh=value.zh.trim();if(!Object.hasOwn(en,zh))en[zh]=value.en.trim();return zh;
   }
   const title=pair(input.title,45,180),intro=pair(input.intro,180,600);
@@ -127,13 +132,15 @@ export function compilePuzzle(input,{index,seed,remembered,library={}}) {
   const customKind=reuse?.[0]??allocate('a_'+namespace);
   const briefs={};
   const objects=[];
-  for(const [label,english,hint,hintEn,kind,at] of [
+  const stationLabel=stationLabels(fact,en);
+  for(const [zh,english,hint,hintEn,kind,at] of [
     ['水箱','Water tank','查看当前水量。','Inspect the current water level.','tank',[1,2]],
     ['电池','Battery','查看当前电量。','Inspect the current battery charge.','battery',[2,5]]]){
-    en[label]=english;en[hint]=hintEn;objects.push({id:allocate(kind+'_'+namespace),kind,label,hint,at,actions:[]});
+    const label=stationLabel({zh,en:english});
+    objects.push({id:allocate(kind+'_'+namespace),kind,label,hint:pair({zh:hint,en:hintEn}),at,actions:[]});
   }
   if(fact.subject&&!active){
-    const hint='这件对象保留了上一关的状态。';en[hint]='This object keeps the state carried from the last room.';
+    const hint=pair({zh:'这件对象保留了上一关的状态。',en:'This object keeps the state carried from the last room.'});
     objects.push({id:inherited.objectId,kind:fact.subject.kind,label:fact.subject.label,hint,at:[1,1],actions:[],stateField:inherited.field,
       ...(fact.subject.recipe?{visualWhen:[[inherited.field,'=',1]]}:{})});
   }
@@ -141,7 +148,8 @@ export function compilePuzzle(input,{index,seed,remembered,library={}}) {
     const carried=device.kind==='memory';
     requireValue(carried||OBJECT_KINDS.includes(device.kind),'程序装置需要内置功能种类');
     requireValue(Array.isArray(device.actions)&&device.actions.length>=1&&device.actions.length<=4,'程序装置需要一至四个动作');
-    const label=carried?fact.subject.label:pair(device.label,28,100),hint=pair(device.hint,120,300);
+    if(!carried)checkPair(device.label,28,100);
+    const label=carried?fact.subject.label:stationLabel(device.label),hint=pair(device.hint,120,300);
     const object={id:deviceIds.get(device.key),kind:carried?fact.subject.kind:device.key===outgoing.device?customKind:device.kind,
       label,hint,at:carried?[1,1]:device.at??sites[position-Number(active)],actions:device.actions.map(action=>{
         requireValue(record(action)&&Object.keys(action).every(key=>['when','set','add','text'].includes(key)),'程序动作包含不支持的字段');
@@ -161,14 +169,23 @@ export function compilePuzzle(input,{index,seed,remembered,library={}}) {
     outgoing.statements.zh.length===2&&outgoing.statements.en.length===2,'出关事实需要真与假两种中英文句子');
   const sentences=outgoing.statements.zh.map((text,i)=>pair({zh:text,en:outgoing.statements.en[i]},120,240));
   const inheritedSentences=new Set(inherited.statements.map(sentenceKey));
-  for(let value=0;value<2;value++)if(inheritedSentences.has(sentenceKey(sentences[value]))){
-    const suffix='（新装置 '+index+'）';const original=sentences[value];
-    sentences[value]=original.length+suffix.length<=120?original+suffix:label+' · '+index+' = '+value;
-    en[sentences[value]]=outgoing.statements.en[value];
+  for(let value=0;value<2;value++){
+    const original=sentences[value];
+    if(!inheritedSentences.has(sentenceKey(original))&&!objects.some(o=>o.label===original))continue;
+    // A name in a previous room can itself contain the generated suffix.
+    for(let attempt=1;;attempt++){
+      const tag=attempt===1?String(index):index+'-'+attempt;
+      const suffix='（新装置 '+tag+'）';
+      const candidate=original.length+suffix.length<=120?original+suffix:label+' · '+tag+' = '+value;
+      if(Object.hasOwn(en,candidate)||inheritedSentences.has(sentenceKey(candidate)))continue;
+      sentences[value]=candidate;
+      en[candidate]=outgoing.statements.en[value].trim();
+      break;
+    }
   }
   const definition={id:allocate('f_'+namespace),subjectId:allocate('d_'+namespace),property:outgoing.property.toLowerCase(),field:outgoingField,
     objectId:outgoingObject,type:'boolean',max:1,label,statements:sentences};
-  const exitHint='满足目标后，从出口离开。';en[exitHint]='Meet the objective, then leave through the exit.';
+  const exitHint=pair({zh:'满足目标后，从出口离开。',en:'Meet the objective, then leave through the exit.'});
   const raw={schemaVersion:2,id:allocate('r_'+namespace),technique:'generated',title,intro,grid:plan?.grid??LAYOUTS[layout],start:[1,5],
     exit:{at:[7,1],when:conditions(input.exit),hint:exitHint},fields,objects,
     memoryFacts:[...(fact.subject?[inherited]:[]),definition],timers:(input.timers??[]).map(resolve),translations:{en},
