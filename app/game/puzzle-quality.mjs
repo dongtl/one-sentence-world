@@ -315,18 +315,16 @@ export function analyzePuzzle(room,fact,solution,{maxStates=16000}={}) {
     [...changes].some(pair=>{const [a,b]=pair.split(':');return changes.has(b+':'+a)}))).length;
   const dependencyDepth=analyzeOrdering(room,graph,used,relevant,new Set(['water','power',fact.definition.field]));
   if(dependencyDepth>=3)tags.push('ordering');
-  const timerMatters=(conditions,id)=>conditions.some(condition=>condition[0]===id&&
-    (testConditions([condition],{[id]:0})!==testConditions([condition],{[id]:room.fields[id].max})));
-  const usedTimers=room.timers.filter(id=>everPositive.has(id)&&(selectedOperations.some(({operation})=>timerMatters(operation.when,id))||
-    timerMatters(room.exit.when,id)||(terrainUsed&&timerMatters(room.water??[],id))));
+  // Inspect each full guard as an interval. A catch at exactly 1 can fail
+  // at both 0 and max, while a guard spanning the whole range is irrelevant.
+  const guards=[room.exit.when,...selectedOperations.map(({operation})=>operation.when)];
+  if(terrainUsed)guards.push(room.water??[]);
+  const ranges=guards.map(conditions=>intervals(conditions,room));
+  const windows=id=>ranges.map(range=>range.get(id)).filter(span=>span&&span[0]<=span[1]);
+  const usedTimers=room.timers.filter(id=>everPositive.has(id)&&
+    windows(id).some(([low,high])=>low>0||high<room.fields[id].max));
   if(usedTimers.length)tags.push('timed');
-  const positiveWindow=(conditions,id)=>{
-    const guards=conditions.filter(c=>c[0]===id);if(!guards.length||testConditions(guards,{[id]:0}))return false;
-    for(let value=1;value<=room.fields[id].max;value++)if(testConditions(guards,{[id]:value}))return true;
-    return false;
-  };
-  const raceWindows=usedTimers.filter(id=>selectedOperations.some(({operation})=>positiveWindow(operation.when,id))||
-    positiveWindow(room.exit.when,id)||(terrainUsed&&positiveWindow(room.water??[],id))).length;
+  const raceWindows=usedTimers.filter(id=>windows(id).some(([low])=>low>0)).length;
   tags.sort();
   const interactions=selectedOperations.length,tier=Math.min(4,1+Number(interactions>=4)+Number(decisions.length>=2)+Number(usedTimers.length>0));
   // The exhaustive graph already proves reachability with reset edges removed.

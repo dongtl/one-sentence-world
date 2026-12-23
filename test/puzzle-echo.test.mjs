@@ -197,3 +197,29 @@ test('a precision signal relay shows three distinct states even with translated 
   };
   assert.equal(new Set([trace(0,0),trace(3,0),trace(0,1)]).size,3);
 });
+
+test('receiving on beat 1 proves a race window even though neither endpoint permits a free catch',async()=>{
+  const {echoRun}=await import('../app/web/offline-demo.mjs');
+  const {room,startFact}=echoRun();
+  const {actions,state}=play(room,startFact,{late:true});
+  assert.equal(state.values.power,3);
+  const proof=reviewPuzzle(room,startFact,actions,{target});
+  assert.equal(proof.timers,1);assert.equal(proof.raceWindows,1);
+});
+
+test('a model proposal whose shortest solution catches exactly on beat 1 passes the timed contract',async()=>{
+  const {placeEcho}=await import('../app/game/puzzle-synthesis.mjs');
+  const {deviceRecipe}=await import('./helpers/facts-fixtures.mjs');
+  const req={...request(1),index:1,generationMode:'ai'};
+  const program=placeEcho(req);
+  const shorter=--program.fields.pulse.max;
+  for(const rule of program.devices[0].actions)if(rule.set.pulse>0)rule.set.pulse=shorter;
+  const level=await generateRoom(req,{designAttempts:1,provider:{
+    modelName:'exact-timing-fixture',planPuzzle:async()=>program,draw:async()=>deviceRecipe
+  }});
+  assert.equal(level.source,'model');
+  const finish=replay(level.room,level.solution,req.remembered);
+  assert(finish.valid&&finish.state.won);
+  assert.equal(finish.state.values.power,3);
+  assert.equal(level.quality.raceWindows,1);
+});
