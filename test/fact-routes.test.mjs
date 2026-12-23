@@ -139,3 +139,27 @@ test('a simulated designer receives the auto challenge and a mismatched result c
   assert.equal(recoveries,1);
   verify('routing',restored.level.quality);
 });
+
+for (const field of ['water','power']) {
+  test('auto rejects a simulated '+(field==='water'?'crossing open on entry':'timed operation with an identical expired fallback'),async()=>{
+    const run=ends.get(field==='water'?'3,0':'1,3'),req=request(run,field);
+    const {level:original}=await advanceRun(run,req,offline);
+    const draft=structuredClone(original.design);
+    if(field==='water')draft.terrainWhen=[['water','>=',0]];
+    else {
+      const {actions}=draft.devices.find(d=>d.key==='processor');
+      const late=structuredClone(actions[0]);
+      late.when=late.when.filter(([id])=>id!=='window');
+      assert(late.when.length<actions[0].when.length);
+      actions.push(late);
+    }
+    const provider={modelName:'simulation',async planPuzzle(){return draft},async draw(){return deviceRecipe}};
+    const {level}=await advanceRun(run,{...req,generationMode:'ai'},{
+      generateRemote:body=>generateRoom(body,{provider,designAttempts:1}),
+      generateOffline(){assert.fail('expect server-side repair')}
+    });
+    assert.equal(level.source,'offline');
+    assert.match(level.attempts[0].reason,field==='water'?/水道/:/窗口/);
+    verify(field==='water'?'spatial':'timed',level.quality);
+  });
+}

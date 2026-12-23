@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (c) 2026 Dong.
-import {makeState,isBeside,testConditions,replay} from './engine.mjs';
+import {advance,makeState,isBeside,testConditions,replay} from './engine.mjs';
 import {analyzeOrdering} from './puzzle-ordering.mjs';
 import {buildPuzzleGraph} from './puzzle-graph.mjs';
 
@@ -271,10 +271,12 @@ export function analyzePuzzle(room,fact,solution,{maxStates=16000}={}) {
       decisions.push({values:group.values,area:group.area,options:options.slice(0,6)});
     }
   }
-  const selected=[],selectedOperations=[],witnessChanged=new Set();let before=makeState(room,fact).values;
-  const everPositive=new Set(room.timers.filter(id=>before[id]>0));
+  const selected=[],selectedOperations=[],witnessChanged=new Set();let prior=makeState(room,fact);
+  const everPositive=new Set(room.timers.filter(id=>prior.values[id]>0));
   let resets=0;
-  replay(room,solution,fact,(result,action)=>{if(action.type==='restore'){
+  replay(room,solution,fact,(result,action)=>{
+    const before=prior.values;
+    if(action.type==='restore'){
     resets++;const field=action.fact.field??action.fact.definition.field;
     selected.push(JSON.stringify({device:'reset',preserve:['water','power'].includes(field)?field:field===fact.definition.field?'memory':'progress',value:result.state.values[field]}));
   }else if(action.type==='interact'){
@@ -283,10 +285,19 @@ export function analyzePuzzle(room,fact,solution,{maxStates=16000}={}) {
     selected.push(JSON.stringify({device:room.assets?.[object.kind]?.role??object.kind,
       readsMemory:normalConditions(operation.when,room).some(([id])=>id===fact.definition.field),
       effects:Object.keys(room.fields).filter(id=>before[id]!==result.state.values[id]).map(id=>[role(id),Math.sign(result.state.values[id]-before[id])]).sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b)))}));
-    selectedOperations.push({object,operation,
+    // Re-evaluate first-match dispatch after this clock expires. A later
+    // unguarded action may still produce the same progress at zero.
+    const ranges=intervals(operation.when,room);
+    for(const id of room.timers){
+      if(!(ranges.get(id)?.[0]>0))continue;
+      const late=advance(room,{...prior,values:{...before,[id]:0}},action);
+      if(late.changed&&[...relevant].every(field=>room.timers.includes(field)||
+        late.state.values[field]===result.state.values[field]))ranges.delete(id);
+    }
+    selectedOperations.push({object,operation,ranges,
       delta:Object.fromEntries(['water','power'].map(id=>[id,result.state.values[id]-before[id]]))});
     for(const id of relevant)if(before[id]!==result.state.values[id])witnessChanged.add(id);
-  }for(const id of room.timers)if(result.state.values[id]>0)everPositive.add(id);before=result.state.values;});
+  }for(const id of room.timers)if(result.state.values[id]>0)everPositive.add(id);prior=result.state;});
   const tags=[];
   if(resets)tags.push('reset');
   if(terrainUsed)tags.push('spatial');
@@ -317,9 +328,8 @@ export function analyzePuzzle(room,fact,solution,{maxStates=16000}={}) {
   if(dependencyDepth>=3)tags.push('ordering');
   // Inspect each full guard as an interval. A catch at exactly 1 can fail
   // at both 0 and max, while a guard spanning the whole range is irrelevant.
-  const guards=[room.exit.when,...selectedOperations.map(({operation})=>operation.when)];
-  if(terrainUsed)guards.push(room.water??[]);
-  const ranges=guards.map(conditions=>intervals(conditions,room));
+  const ranges=[intervals(room.exit.when,room),...selectedOperations.map(op=>op.ranges)];
+  if(terrainUsed)ranges.push(intervals(room.water??[],room));
   const windows=id=>ranges.map(range=>range.get(id)).filter(span=>span&&span[0]<=span[1]);
   const usedTimers=room.timers.filter(id=>everPositive.has(id)&&
     windows(id).some(([low,high])=>low>0||high<room.fields[id].max));
@@ -355,10 +365,12 @@ export function reviewPuzzle(room,fact,solution,{history=[],target,maxStates}={}
   if(proof.minInteractions<minimum)fail('需要至少 '+minimum+' 次必要交互，检测器接门闩不能算新挑战');
   if(proof.decisions<(target?.minDecisions??1))fail('没有找到足够的真实资源、顺序或状态选择及其后果');
   if(!proof.tags.some(tag=>['resource','exchange','routing','timed'].includes(tag)))fail('缺少实际资源、换向或计时挑战');
+  if(target?.requiresTimeWindow&&proof.raceWindows<1)fail('所选回合竞速需要可以错过的正数倒计时窗口，仅等待归零不能替代竞速');
   if(target?.tags?.some(tag=>!proof.tags.includes(tag)))fail('实际玩法未体现目标机制：'+target.tags.filter(tag=>!proof.tags.includes(tag)).join(', '));
   if(target?.tags?.includes('reset')&&!proof.resetRequired)fail('保留与重启挑战必须证明关内重置不可省略');
+  if(target?.tags?.includes('spatial')&&testConditions(room.water??[],makeState(room,fact).values))
+    fail('地形通路挑战必须先打通水道，不能在开局时就允许通行');
   if(target?.requiresReversibleRouting&&proof.reversibleRoutes<1)fail('所选双路换向需要实际使用可逆档位，分阶段的单向操作不能替代可逆换向');
-  if(target?.requiresTimeWindow&&proof.raceWindows<1)fail('所选回合竞速需要可以错过的正数倒计时窗口，仅等待归零不能替代竞速');
   const previous=readPuzzleHistory(history);
   if(previous.some(item=>item.mechanics===proof.mechanics))fail('交互机制重复：最近二十关已经出现相同机制，请重新设计');
   if(previous.slice(-2).some(item=>item.strategy===proof.strategy))fail('近期解题策略重复，调整数值或位置不足以成为新关');
