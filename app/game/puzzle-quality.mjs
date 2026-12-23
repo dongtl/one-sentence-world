@@ -10,7 +10,7 @@ import {verifyBeacon} from './beacon-proof.mjs';
 import {verifyPrism} from './prism-proof.mjs';
 import {verifiesReturn} from './device-return.mjs';
 import {verifiedJourney} from './journey-proof.mjs';
-import {verifyKiln} from './kiln-proof.mjs';
+import {ceramicField,verifyKiln} from './kiln-proof.mjs';
 import {verifySprint} from './sprint-proof.mjs';
 
 const DIRECTIONS=[[0,-1],[1,0],[0,1],[-1,0]];
@@ -170,19 +170,24 @@ function graphFor(room,fact,maxStates){return buildPuzzleGraph(room,fact,maxStat
 // These optional controls map IDs to actions and make numeric promises.
 // Neither a cached label nor a stale timing in a local save is evidence.
 export function refreshDeliveryProof(room,fact,quality,snapshots=[]){
-  if(!quality?.ferry&&!quality?.cargo&&!quality?.pulse&&!quality?.beacon&&!quality?.prism&&!quality?.kiln)return quality;
-  const {ferry,cargo,pulse,beacon,prism,kiln,...rest}=quality;
-  if(kiln)delete rest.tradeFinishes;
+  const ceramic=fact?.definition?.field==='water'&&ceramicField(room);
+  if(!quality?.ferry&&!quality?.cargo&&!quality?.pulse&&!quality?.beacon&&!quality?.prism&&
+    !quality?.kiln&&!quality?.tradeFinishes&&!ceramic)return quality;
+  const {ferry,cargo,pulse,beacon,prism,kiln,tradeFinishes,...rest}=quality??{};
   if(fact?.definition?.type!==(prism?'boolean':'resource')||(room.timers.length&&!pulse))return rest;
   try{
     const budget=16000,graph=graphFor(room,fact,budget);
     if(!graph.exhaustive)return rest;
-    if(kiln){
-      const ends=verifyTrades(room,graph),verified=verifyKiln(room,fact,graph,ends);
-      if(verified&&snapshots.every(state=>graph.indexOf(state)!==undefined)){
-        rest.tradeFinishes=ends;
+    if(ceramic||kiln||tradeFinishes){
+      if(snapshots.some(state=>graph.indexOf(state)===undefined))return rest;
+      const ends=verifyTrades(room,graph);
+      if(!ends)return rest;
+      if(ceramic||kiln){
+        const verified=verifyKiln(room,fact,graph,ends);
+        if(!verified)return rest;
         rest.kiln=verified;
       }
+      rest.tradeFinishes=ends;
     }else if(prism){
       if(snapshots.some(state=>graph.indexOf(state)===undefined))return rest;
       const checked=verifyPrism(room,fact,graph);
@@ -586,7 +591,7 @@ export function reviewPuzzle(room,fact,solution,{history=[],target,maxStates}={}
   if(target?.reserve==='sprint'&&(!proof.sprint||proof.resets))
     fail('计时送达需要真正的行程和免费重发。Require one remote live delivery on every win. After expiry allow the same sender to restart without changing reserves or progress.');
   if(target?.useKiln&&!proof.kiln)
-    fail('双釉窑需要可循环的刻度和两种可达配方。Require both colors on every win. Both recipes must stay reachable after any number of coats. Fire only at the two exact reserve and wheel combinations.');
+    fail('双釉窑需要可循环的刻度和两种可达配方。Require both colors on every win. Both recipes must stay reachable after any number of coats. Fire only at the two exact reserve and wheel combinations. Exit needs lit=1 and fired=1. No operations after firing, even after keeping the ceramic.');
   if(target?.reserve==='mix'&&proof.reversibleRoutes)
     fail('配比挑战不应重复换向任务。Use resource transfers instead of a reversible switch.');
   if(target?.journey&&!proof.journey)fail('必须操作继承装置。Require #3 kind memory on every win. Keep memory read-only. '+

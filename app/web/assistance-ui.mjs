@@ -175,7 +175,7 @@ function kilnPhase({room,current,verification}){
   return [ends.water,ends.power].some(p=>v.water===p.water&&v.power===p.power)?'mark':'coat';
 }
 const phaseLabels={
-  done:['瓷器已烧成','Fired'],light:['等待点火','Ready to light'],lost:['重开找回水量','Restart for water'],
+  done:['瓷器已烧成','Fired'],light:['等待点火','Ready to light'],lost:['请重开本关','Restart the room'],
   fire:['可以烧成','Ready to fire'],mark:['还差刻度','Match the mark'],coat:['上釉中','Glazing']
 };
 export function kilnStatus(run,id,en){

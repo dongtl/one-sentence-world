@@ -3,13 +3,17 @@
 import {needsEdge} from './puzzle-graph.mjs';
 import {testConditions} from './engine.mjs';
 
+export function ceramicField(room){
+  return room.memoryFacts?.find(d=>d.objectId===room.objects[2]?.id&&d.property==='glazed')?.field;
+}
+
 // Read actual reachable transitions, including those off the winning
 // replay. A label or a pair of attractive but disconnected goals is not
 // evidence of a wheel that can be corrected after an overshoot.
 export function verifyKiln(room,fact,graph,ends){
   if(!ends||fact?.definition?.field!=='water'||room.objects.length!==5)return;
   const [,,oven,blue,gold]=room.objects;
-  const fired=room.memoryFacts.find(d=>d.objectId===oven.id&&d.property==='glazed')?.field;
+  const fired=ceramicField(room);
   const other=Object.keys(room.fields).filter(id=>!['water','power',fired].includes(id));
   const dial=other.find(id=>room.fields[id].max>=4),lit=other.find(id=>room.fields[id].max===1);
   if(!fired||!lit||!dial||other.length!==2||[fired,dial,lit].some(id=>room.fields[id].start))return;
@@ -19,9 +23,20 @@ export function verifyKiln(room,fact,graph,ends){
   const marks={},steps={},positions=new Set();
   for(const {state,edges} of graph.nodes){
     const v=state.values,open=testConditions(room.exit.when,v);
-    if(Boolean(v[fired])!==open)return;
-    if(open)continue;
     const actions=edges.filter(e=>e.action.type==='interact');
+    // A reset may keep the ceramic, but never the fire as a second fact.
+    // Include cold pieces and longer paths in the lock and exit checks.
+    if(Boolean(v[fired]&&v[lit])!==open)return;
+    if(v[fired]){
+      if(actions.length)return;
+      if(open){
+        const key=v.water>=2?'water':'power';
+        if(v.water!==ends[key].water||v.power!==ends[key].power||
+          (marks[key]!==undefined&&marks[key]!==v[dial]))return;
+        marks[key]=v[dial];
+      }
+      continue;
+    }
     if(!v[lit]){
       for(const e of actions){
         const w=graph.nodes[e.to].state.values;
@@ -36,11 +51,7 @@ export function verifyKiln(room,fact,graph,ends){
     for(const e of actions){
       const w=graph.nodes[e.to].state.values,id=e.action.id;
       if(id===oven.id){
-        const key=v.water>=2?'water':'power';
-        if(!w[fired]||w[dial]!==v[dial]||w.water!==v.water||w.power!==v.power||
-          v.water!==ends[key].water||v.power!==ends[key].power||
-          (marks[key]!==undefined&&marks[key]!==v[dial]))return;
-        marks[key]=v[dial];
+        if(!w[lit]||!w[fired]||w[dial]!==v[dial]||w.water!==v.water||w.power!==v.power)return;
         continue;
       }
       const delta=id===blue.id?1:id===gold.id?-1:0;

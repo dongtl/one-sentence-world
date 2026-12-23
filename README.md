@@ -87,7 +87,7 @@ Try the [offline kiln](http://127.0.0.1:4173/?demo=kiln) with a separate save. Y
 
 ![The solid square shows mark 4. The dashed square previews 5 after a blue coat. Celadon needs 3 and gold needs 6.](docs/images/ui-v039-kiln-en.png)
 
-Blue at #4 spends one charge for one water and advances one mark. Gold at #5 reverses the trade and advances four. After 10 comes 0. One coat of each restores your reserves and advances five marks. Try that twice from 4, then return to #3. For the gold piece, aim for mark 6 with zero water and three charge. Take one fact about the piece, water or charge through the exit.
+Blue at #4 spends one charge for one water and advances one mark. Gold at #5 reverses the trade and advances four. After 10 comes 0. One coat of each restores your reserves and advances five marks. Try that twice from 4, then return to #3. For the gold piece, aim for mark 6 with zero water and three charge. Walk to the exit before picking one fact about the piece, water or charge. Resetting in the room puts out the fire. A finished piece alone cannot open the door.
 
 The automatic offer looks back up to 20 rooms for a previous recipe. In the v0.39 recipe-first replay, the same 45-room run went from 20 gardens to 10 gardens and 10 kilns. Run `npm run measure:four -- --long` for that route or `npm run verify:kiln` for both finishes, undo and reload.
 

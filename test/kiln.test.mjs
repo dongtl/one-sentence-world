@@ -7,7 +7,7 @@ import {depotRun,seedlingRun} from '../app/web/offline-demo.mjs';
 import {loadSavedRun} from '../app/web/saves.mjs';
 import {generateRoom,checkDraft} from '../app/game/harness.mjs';
 import {captureFact,listMemoryFacts} from '../app/game/facts.mjs';
-import {findPlayableSolution,findSolution,replay} from '../app/game/engine.mjs';
+import {findPlayableSolution,findSolution,replay,restoreFact,testConditions} from '../app/game/engine.mjs';
 import {walkDevices,walkToExit} from '../app/game/navigation.mjs';
 import {directorTarget} from '../app/game/director.mjs';
 import {readPuzzleHistory,reviewPuzzle} from '../app/game/puzzle-quality.mjs';
@@ -147,6 +147,74 @@ test('a disconnected coat is rejected even when the winning replay still works',
     spans.map(limit=>({...action,when:[...action.when,limit]})));
   assert(replay(room,solution,body.remembered).state.won);
   assert.throws(()=>reviewPuzzle(room,body.remembered,solution,{target:directorTarget(body)}),/双釉窑/);
+});
+
+test('keeping the fired piece before leaving cannot unlock a third finish after reset',async()=>{
+  const {kilnRun}=await import('../app/web/offline-demo.mjs');
+  const run=kilnRun(),{room,current,startFact}=run;
+  const devices=findPlayableSolution(room,startFact).actions.filter(a=>a.type==='interact')
+    .map(a=>room.objects.find(o=>o.id===a.id));
+  const fired=walkDevices(room,current,devices);
+  assert(!fired.won&&testConditions(room.exit.when,fired.values));
+  const ceramic=listMemoryFacts(room,fired).find(f=>f.definition.property==='glazed');
+  const reset=restoreFact(room,fired,ceramic);
+  assert.equal(reset.values[ceramic.definition.field],1);
+  assert.equal(reset.values[run.verification.quality.kiln.lit],0);
+  assert(!testConditions(room.exit.when,reset.values),'A cold kiln must not unlock the exit');
+  assert.equal(findSolution(room,startFact,{initialState:reset}).status,'unsolved');
+  assert(reload({...run,current:reset}).verification.quality.kiln);
+});
+
+async function coldDraft(tamper){
+  const run=after(3),{body,level}=await follow(run),design=structuredClone(level.design);
+  tamper(design);
+  const {room,brief}=compilePuzzle(design,body);
+  const checked=checkDraft({...room,assets:level.room.assets},body.remembered,body.recent,
+    {protocolVersion:2,plan:{technique:'generated',requireMemory:true},library:body.library});
+  const forged={...level,...checked,source:'model',provenance:{source:'model',model:'mock'},design,brief};
+  return {run,body,level,forged};
+}
+
+test('the local check rejects a previously fired piece as the only exit condition',async()=>{
+  const {run,level,forged}=await coldDraft(d=>{d.exit=[['fired','=',1]]});
+  const received=await advanceRun(run,{...request(run),generationMode:'ai'},
+    {generateRemote:async()=>forged,generateOffline:async()=>level});
+  assert.equal(received.level.source,'offline');
+});
+
+test('model repair rejects free reserves after a reset even if the original win is intact',async()=>{
+  const {body,level,forged}=await coldDraft(d=>{
+    d.devices[1].actions.push({when:[['lit','=',0],['fired','=',1]],set:{power:3},add:{},
+      text:{zh:'余热回电。',en:'Recover charge.'}});
+  });
+  let calls=0;
+  const result=await generateRoom({...body,generationMode:'ai'},{provider:{modelName:'mock',
+    async planPuzzle(ctx){
+      if(calls)assert.match(ctx.feedback,/双釉窑/);
+      return ++calls===1?forged.design:level.design;
+    },async draw(){return Object.values(level.room.assets)[0]}}});
+  assert.equal(result.source,'model');
+  assert.equal(calls,2);
+  assert.throws(()=>reviewPuzzle(forged.room,body.remembered,forged.solution,{target:directorTarget(body)}),/双釉窑/);
+});
+
+test('a missing or false wheel flag cannot expose cached trade goals or change the next offer',async()=>{
+  const {next,level}=await follow(after(3));
+  for(const marker of [undefined,false]){
+    const edited=structuredClone(next);
+    edited.verification.quality.kiln=marker;
+    edited.verification.quality.tradeFinishes={water:{water:3,power:1},power:{water:1,power:3}};
+    const saved=reload(edited);
+    assert.deepEqual(saved.verification.quality.kiln,level.quality.kiln);
+    assert.deepEqual(saved.verification.quality.tradeFinishes,level.quality.tradeFinishes);
+    assert.equal(saved.puzzleHistory.at(-1).kiln,true);
+    assert.equal(directorTarget(proposal(exit(1,saved.puzzleHistory))).useKiln,undefined);
+    edited.room.exit.when=edited.room.exit.when.filter(([field])=>field!==level.quality.kiln.lit);
+    const invalid=reload(edited);
+    assert.equal(invalid.verification.quality.kiln,undefined);
+    assert.equal(invalid.verification.quality.tradeFinishes,undefined);
+    assert.equal(invalid.puzzleHistory.at(-1).tradeChoice,undefined);
+  }
 });
 
 test('the designer sees the wheel requirements only on the repeated recipe',async()=>{

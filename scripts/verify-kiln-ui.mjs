@@ -6,7 +6,8 @@ import {mkdir} from 'node:fs/promises';
 import {createGameServer} from '../server.mjs';
 import {ownedBrowser,poll} from './helpers/owned-browser.mjs';
 import {SAVE_KEY,BACKUP_KEY} from '../app/web/saves.mjs';
-import {findPlayableSolution,findSolution,replay} from '../app/game/engine.mjs';
+import {listMemoryFacts} from '../app/game/facts.mjs';
+import {findPlayableSolution,findSolution,replay,restoreFact} from '../app/game/engine.mjs';
 import {depotRun,gardenRun,kilnRun} from '../app/web/offline-demo.mjs';
 
 const output='work/kiln-ui',calls=[];
@@ -148,6 +149,17 @@ try{
     await operate(path.shift());
     assert.equal(await match(),field);
     assert.equal(await ovenState(),en?'Fired':'瓷器已烧成');
+    const fired=await saved();
+    const piece=listMemoryFacts(room,fired.current).find(f=>f.definition.property==='glazed');
+    const reset={...fired,current:restoreFact(room,fired.current,piece),undoHistory:[]};
+    await writeKey(key,JSON.stringify(reset));await reload();
+    assert.equal(await ovenState(),en?'Restart the room':'请重开本关');
+    assert.equal(await match(),null);
+    fired.verification.quality.kiln=false;
+    fired.verification.quality.tradeFinishes={water:{water:3,power:1},power:{water:1,power:3}};
+    await writeKey(key,JSON.stringify(fired));await reload();
+    assert.equal(await match(),field);
+    assert.equal(await mark(),kiln[field+'Mark']);
     await reload();
     await click('#map-markers [data-kind=exit]');await frame();await click('#inspection-action');await settled();
     assert((await saved()).current.won);

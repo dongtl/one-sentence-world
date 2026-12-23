@@ -59,7 +59,7 @@ export function kilnPuzzle({remembered,seed,index,attempt=0}){
       glaze('blue','pump',pair('青釉刷','Blue glaze'),1,a,period),
       glaze('gold','crank',pair('金釉刷','Gold glaze'),-1,b,period)
     ],
-    exit:[eq('fired',1)],
+    exit:[eq('lit',1),eq('fired',1)],
     outgoing:{device:'kiln',field:'fired',property:'glazed',label:pair('瓷器状态','Ceramic finish'),
       statements:{zh:['这件瓷器尚未烧成','这件瓷器已经烧成'],en:['The ceramic piece is unfired.','The ceramic piece is fired.']}}};
 }
