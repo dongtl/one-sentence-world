@@ -10,6 +10,7 @@ import { greenhouse, ROOM_NAMES } from '../game/rooms.mjs';
 import { factLabel, validateCarriedFact, validateRoom } from '../game/schema.mjs';
 import { EXIT_MARKER, factImpactText, inspectMarker, missionFor, previewFactChange, readResetRecord, resetConsequence, resetWarning } from './presentation.mjs';
 import { paintBoard } from './visuals.mjs';
+import {cargoInstruments} from './cargo-guide.mjs';
 import { advanceInWorker } from './generation-client.mjs';
 import { BACKUP_KEY, SAVE_KEY, loadSavedRun, persistSavedRun } from './saves.mjs';
 import { attachAudioControls } from './audio-ui.mjs';
@@ -62,7 +63,7 @@ const arrows = {
 };
 
 const example = new URLSearchParams(location.search).get('demo');
-const demo = ['depot','balance','echo','loom','tide','garden','pollen','winter','ferry'].includes(example)
+const demo = ['depot','balance','echo','loom','tide','garden','pollen','winter','ferry','rain','aurora'].includes(example)
   ? await (await import('./offline-demo.mjs'))[example+'Run']() : null;
 if (demo) {
   const back = document.createElement('a');
@@ -248,7 +249,7 @@ function meter(id, value) {
 
 function draw() {
   const boats=run.verification?.source==='offline'?run.verification.quality?.ferry:null;
-  paintBoard(canvas,run.room,run.current,themeController.current(),routeOverlay,boats);
+  paintBoard(canvas,run.room,run.current,themeController.current(),routeOverlay,boats,cargoInstruments(run.verification));
 }
 
 function placeMarker(node, room, x, y) {
@@ -753,6 +754,12 @@ function challengePreview(fact,mode='auto') {
   }
   const route=mode==='auto'?resourceRoute(fact,run.puzzleHistory):mode;
   if (!route) return null;
+  if(route==='cargo'){
+    const en=language==='en',full=fact.value===3;
+    return {label:en?(full?'Express or manual':'Manual start'):(full?'直启或手动':'手动启动'),
+      description:full?(en?'Spend 1 unit for an express start or start manually to keep it.':'下一关可以花 1 格直启，也可手动启动，省下这一格。'):
+        (en?'Start manually with 2 units. Express needs 3.':'带 2 格可以手动启动。满载 3 格才能直启。')};
+  }
   const consequences={
     reset:['必须在关内保留一句再重置。','Keep one fact through a required reset.'],
     spatial:['打通水道，到对岸完成任务。','Open a crossing and work on the far bank.'],
@@ -1050,7 +1057,7 @@ function revealPreview(record) {
     '重置并保留这一句');
   const trade=run.verification?.factRoute==='exchange';
   const flower=run.verification?.quality?.bloomRoute;
-  const warning=!won&&!branch&&(flower||trade||run.verification?.quality?.ferry||currentResetChoices()!==null)&&
+  const warning=!won&&!branch&&(flower||trade||run.verification?.quality?.ferry||run.verification?.quality?.cargo||currentResetChoices()!==null)&&
     resetWarning(run.room,fact,run.verification,language);
   element('preview-consequence').classList.toggle('unwinnable',Boolean(warning));
   if(warning){
@@ -1230,7 +1237,7 @@ element('request-hint').addEventListener('click',()=>{
 inspectHint.addEventListener('click',()=>{
   if(hintTarget&&!walking.active()&&!awaitingInput())selectDevice(hintTarget,inspectHint);
 });
-element('ferry-guide').addEventListener('click',event=>{
+for(const id of ['ferry-guide','cargo-guide'])element(id).addEventListener('click',event=>{
   const button=event.target.closest('button[data-object-id]');
   if(button&&!button.hidden)selectDevice(button.dataset.objectId,button);
 });

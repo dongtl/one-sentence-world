@@ -10,6 +10,7 @@ import {tideLockPuzzle} from './puzzle-tide.mjs';
 import {gardenPuzzle} from './puzzle-garden.mjs';
 import {bloomPuzzle} from './puzzle-bloom.mjs';
 import {ferryPuzzle} from './puzzle-ferry.mjs';
+import {cargoPuzzle} from './puzzle-cargo.mjs';
 import {synthesizeCrossingPuzzle} from './puzzle-crossing.mjs';
 import {floorPlan} from './puzzle-layout.mjs';
 import {pressPuzzle} from './puzzle-press.mjs';
@@ -35,6 +36,7 @@ function alternateFamily(context){
 // Keep its advertised challenge. Water fixes the family, so vary the need
 // to return to a switch. Charge leaves us free to vary the reset itself.
 export function synthesizeAlternative(context,visits,variant){
+  if(context.target?.factRoute==='cargo')return cargoPuzzle(context);
   const {target,history=[],remembered}=context;
   if(target.usesBloom)return bloomPuzzle(context);
   if(target.factRoute==='exchange')return placePuzzle(gardenPuzzle(context),context);
@@ -90,6 +92,7 @@ function placeLoom(context,beats){
   return loom;
 }
 export function synthesizePuzzle(context){
+  if(context.target?.factRoute==='cargo')return cargoPuzzle(context);
   if(context.target?.usesBloom)return bloomPuzzle(context);
   if(context.target?.factRoute==='exchange')return placePuzzle(gardenPuzzle(context),context);
   if(context.target?.preferResetFork&&!context.attempt)return placePuzzle(tideLockPuzzle(context),context);

@@ -17,13 +17,20 @@ export function readDirectorContract(input){
 }
 const routes={water:['reset','spatial'],power:['routing','timed']};
 export function readFactRoute(value){
-  return value==='exchange'||routes.water.includes(value)||routes.power.includes(value)?value:undefined;
+  return value==='cargo'||value==='exchange'||routes.water.includes(value)||routes.power.includes(value)?value:undefined;
+}
+export function cargoOffer(field,history){
+  const rows=readPuzzleHistory(history);
+  return ['water','power'].includes(field)&&rows.at(-1)?.ferryChoice===true&&
+    !rows.some(row=>row.cargoField===field)&&
+    !['ordering+resource+routing','ordering+resource'].some(p=>crowdedProfile(rows,p));
 }
 export function resourceRoute(remembered,history){
   const {definition,value}=remembered??{};
   if(definition?.type!=='resource'||!Object.hasOwn(routes,definition.field)||
     !Number.isInteger(value)||value<0||value>3)return;
   const pair=routes[definition.field],index=value<2?0:1;
+  if(value>=2&&cargoOffer(definition.field,history))return 'cargo';
   const rows=readPuzzleHistory(history),recent=rows.slice(-2);
   if(recent.length===2&&recent.every(item=>item.profile.split('+').includes(pair[index])))return pair[1-index];
   // A reset between crossings used to defeat the two-room repeat guard.
@@ -58,6 +65,7 @@ export function directorTarget(context){
       ...(flower==='timed'?{requiresTimeWindow:true}:{})};
     const factRoute=resourceRoute(context.remembered,context.history);
     if(!factRoute)return target;
+    if(factRoute==='cargo')return {...target,factRoute,tags:['resource'],minInteractions:4,minDecisions:2};
     const recent=readPuzzleHistory(context.history).slice(-5);
     const preferFerry=factRoute==='spatial'&&recent.length>=2&&!recent.some(row=>row.ferryChoice);
     const preferResetFork=factRoute==='reset'&&recent.some(row=>row.family==='reset')&&
@@ -97,6 +105,6 @@ export function directorTarget(context){
   return {...target,tags:[mode,chosen],...(mode==='routing'?{requiresReversibleRouting:true}:{}),...(mode==='timed'?{requiresTimeWindow:true}:{})};
 }
 export function directorLabel(mode,locale='zh-CN'){
-  const labels={auto:['自动选择','Choose automatically'],exchange:['资源博弈','Resource tradeoffs'],routing:['双路换向','Reversible routes'],timed:['回合竞速','Timed challenge'],reset:['保留与重启','Memory reset'],spatial:['地形通路','Terrain crossing']};
+  const labels={auto:['自动选择','Choose automatically'],cargo:['满载捷径','Cargo shortcut'],exchange:['资源博弈','Resource tradeoffs'],routing:['双路换向','Reversible routes'],timed:['回合竞速','Timed challenge'],reset:['保留与重启','Memory reset'],spatial:['地形通路','Terrain crossing']};
   return (labels[mode]??labels.auto)[locale==='en'?1:0];
 }

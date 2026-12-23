@@ -159,7 +159,9 @@ export function resetWarning(room,fact,verification,language,maxStates=2400) {
   if(status==='budget')return language==='en'
     ?'The preview could not verify a win after this reset. Go back if you want to keep playing from here.'
     :'预览暂时无法确认重置后能否通关。可以返回继续当前进度。';
-  const advice=verification?.quality?.ferry
+  const advice=verification?.quality?.cargo
+    ? ['启动至少需要 2 格原货物。返回继续，或重开本关恢复货物。','Starting requires at least 2 units of the original cargo. Go back or restart this room to recover it.']
+    : verification?.quality?.ferry
     ? ['返回继续交货，或重开本关恢复通航条件。','Go back to deliver the cargo or restart this room to restore departure access.']
     : verification?.quality?.bloomRoute
     ? ['返回继续操作，或重开本关找回带来的花。','Go back to continue, or restart the room to recover the flower.']

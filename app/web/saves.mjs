@@ -6,7 +6,7 @@ import { assertInheritance } from '../game/facts.mjs';
 import { readState } from '../game/state.mjs';
 import { mergeAssetLibrary, validateAssetLibrary, validateCarriedFact, validateRoom } from '../game/schema.mjs';
 import { readResetRecord } from './presentation.mjs';
-import {readPuzzleHistory} from '../game/puzzle-quality.mjs';
+import {readPuzzleHistory,refreshDeliveryProof} from '../game/puzzle-quality.mjs';
 import {readUndo} from './undo.mjs';
 import {readDirectorContract} from '../game/director.mjs';
 
@@ -50,10 +50,16 @@ function normalizeRun(data, greenhouse) {
   try { library = validateAssetLibrary(data.assetLibrary ?? {}); } catch { /* Retain the room's own valid art. */ }
   const verification = data.verification && Array.isArray(data.verification.attempts) &&
     Number.isInteger(data.verification.impact?.moves) ? data.verification : null;
+  const puzzleHistory=readPuzzleHistory(data.puzzleHistory);
+  if(verification?.quality?.ferry||verification?.quality?.cargo){
+    verification.quality=refreshDeliveryProof(room,startFact,verification.quality);
+    const latest=puzzleHistory.at(-1);
+    if(latest&&!verification.quality.ferry)delete latest.ferryChoice;
+  }
   return {formatVersion: 2, seed: data.seed, index: data.index, room, current, startFact,
     entryPhrase: phrase(data.entryPhrase), latestPhrase: phrase(data.latestPhrase),
     recent: Array.isArray(data.recent) ? data.recent.filter(item => typeof item === 'string' && item.length < 5200).slice(-6) : [],
-    puzzleHistory:readPuzzleHistory(data.puzzleHistory),undoHistory:readUndo(room,data.undoHistory,current),
+    puzzleHistory,undoHistory:readUndo(room,data.undoHistory,current),
     verification:verification?{...verification,...(verification.director?{director:readDirectorContract(verification.director)}:{})}:null,
     assetLibrary: mergeAssetLibrary(library, room.assets),
     greenhouseExit: data.index === 1 ? readCheckpoint(greenhouse, data.greenhouseExit) : null,

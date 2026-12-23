@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (c) 2026 Dong.
 import {greenhouse} from '../game/rooms.mjs';
-import {findPlayableSolution,makeState,replay} from '../game/engine.mjs';
+import {findPlayableSolution,findSolution,makeState,replay} from '../game/engine.mjs';
 import {captureFact,factSentence} from '../game/facts.mjs';
 import {checkDraft,generateRoom} from '../game/harness.mjs';
 import {advanceRun} from './progression.mjs';
@@ -30,6 +30,19 @@ export const gardenRun=seed=>demoRun(placed(gardenPuzzle),'garden-demo-v1',4,'re
 export const pollenRun=()=>flowerRun(20261204);
 export const ferryRun=()=>demoRun(ferryPuzzle,'ferry-demo-v1',4,'resource_water',
   {factRoute:'spatial',tags:['spatial','resource'],minDecisions:2});
+export const rainRun=()=>cargoRun('water');
+export const auroraRun=()=>cargoRun('power');
+async function cargoRun(field){
+  const run=ferryRun(),{room,startFact,seed}=run;
+  const exit={...room.exit,when:[...room.exit.when,[field,'=',3]]};
+  const full=findSolution({...room,exit},startFact);
+  run.current=replay(room,full.actions,startFact).state;
+  const remembered=captureFact(room,run.current,'resource_'+field);
+  const {nextRun}=await advanceRun(run,{protocolVersion:2,qualityVersion:1,index:run.index+1,seed,
+    remembered,phrase:factSentence(remembered),director:{version:1,mode:'auto'},generationMode:'offline'},
+    {generateOffline:body=>generateRoom(body)});
+  return nextRun;
+}
 export const winterRun=()=>flowerRun(29011);
 async function flowerRun(seed){
   const run=gardenRun(seed),{room,startFact,verification}=run;

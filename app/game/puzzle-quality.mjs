@@ -4,6 +4,7 @@ import {advance,makeState,isBeside,testConditions,replay} from './engine.mjs';
 import {analyzeOrdering} from './puzzle-ordering.mjs';
 import {buildPuzzleGraph} from './puzzle-graph.mjs';
 import {verifyFerry} from './puzzle-ferry.mjs';
+import {verifyCargo} from './puzzle-cargo.mjs';
 
 const DIRECTIONS=[[0,-1],[1,0],[0,1],[-1,0]];
 const TAGS=['resource','exchange','routing','ordering','timed','reset','spatial'];
@@ -80,7 +81,8 @@ export function readPuzzleHistory(input) {
     Number.isInteger(item.interactions)&&item.interactions>=0&&item.interactions<=200&&
     Number.isInteger(item.decisions)&&item.decisions>=0&&item.decisions<=10000&&
     Number.isInteger(item.tier)&&item.tier>=1&&item.tier<=4&&typeof item.title==='string'&&item.title.length<=100)
-    .map(({v,mechanics,strategy,profile,interactions,decisions,tier,title,family,pattern,productionChain,tradeChoice,bloomRoute,ferryChoice})=>({v,mechanics,strategy,profile,interactions,decisions,tier,title,...patternEntry(pattern),...chainEntry(productionChain),...bloomEntry(bloomRoute),
+    .map(({v,mechanics,strategy,profile,interactions,decisions,tier,title,family,pattern,productionChain,tradeChoice,bloomRoute,ferryChoice,cargoField})=>({v,mechanics,strategy,profile,interactions,decisions,tier,title,...patternEntry(pattern),...chainEntry(productionChain),...bloomEntry(bloomRoute),
+      ...(['water','power'].includes(cargoField)?{cargoField}:{}),
       ...(tradeChoice===true?{tradeChoice:true}:{}),
       ...(ferryChoice===true?{ferryChoice:true}:{}),
       ...(FAMILIES.includes(family)?{family}:{} )}));
@@ -103,12 +105,33 @@ export function puzzleHistoryEntry(proof,brief={}) {
   return {v:1,mechanics:proof.mechanics,strategy:proof.strategy,profile:proof.tags.join('+'),...patternEntry(proof.pattern),...chainEntry(proof.productionChain),
     ...(proof.tradeFinishes?{tradeChoice:true}:{}),
     ...(proof.ferry?{ferryChoice:true}:{}),
+    ...(proof.cargo?{cargoField:proof.cargo.field}:{}),
     ...bloomEntry(proof.bloomRoute),
     interactions:Math.min(200,proof.interactions),decisions:Math.min(10000,proof.decisions),tier:proof.tier??1,
     title:String(brief.title?.en??brief.title??brief.goal?.en??'Puzzle').slice(0,100),family:proof.family??familyFor(proof.tags)};
 }
 
 function graphFor(room,fact,maxStates){return buildPuzzleGraph(room,fact,maxStates,floorAreas);}
+
+// These optional controls map IDs to actions and make numeric promises.
+// Neither a cached label nor a stale timing in a local save is evidence.
+export function refreshDeliveryProof(room,fact,quality){
+  if(!quality?.ferry&&!quality?.cargo)return quality;
+  const {ferry,cargo,...rest}=quality;
+  if(fact?.definition?.type!=='resource'||room.timers.length)return rest;
+  try{
+    const budget=16000,graph=graphFor(room,fact,budget);
+    if(!graph.exhaustive)return rest;
+    if(ferry&&room.water?.length){
+      const routes=verifyFerry(room,graph);
+      if(routes)rest.ferry=routes;
+    }else if(cargo){
+      const proof=verifyCargo(room,fact,graph,token=>graphFor(room,token,budget),budget);
+      if(proof)rest.cargo=proof;
+    }
+  }catch{/* An unverified guide must never cost the player a valid save. */}
+  return rest;
+}
 
 function usedRules(room,graph,terrainUsed) {
   const byId=new Map(room.objects.map(object=>[object.id,object]));
@@ -306,7 +329,7 @@ function verifiedBloom(room,fact,graph,route,windows){
     e.action.fact.value!==room.fields[seed.field].start);
 }
 
-export function analyzePuzzle(room,fact,solution,{maxStates=16000,checkTrades=false,bloomRoute}={}) {
+export function analyzePuzzle(room,fact,solution,{maxStates=16000,checkTrades=false,checkCargo=false,bloomRoute}={}) {
   if(!Number.isInteger(maxStates)||maxStates<1||maxStates>16000)fail('玩法分析预算无效');
   let terrainUsed=false;
   const witness=replay(room,solution,fact,result=>{if(room.grid[result.state.y][result.state.x]==='~')terrainUsed=true;});
@@ -456,7 +479,9 @@ export function analyzePuzzle(room,fact,solution,{maxStates=16000,checkTrades=fa
     operation.when.some(([id])=>id===fact.definition.field))&&
     selectedOperations.some(({object,delta})=>object.kind==='console'&&(delta.water<0||delta.power<0));
   const ferry=terrainUsed&&!resets&&verifyFerry(room,graph);
+  const cargo=checkCargo&&!resets&&verifyCargo(room,fact,graph,token=>graphFor(room,token,maxStates),maxStates);
   return {version:1,exhaustive:true,states:graph.nodes.length,interactions,decisions:decisions.length,productionChain,
+    ...(cargo?{cargo}:{}),
     ...(ferry?{ferry}:{}),
     ...(checkTrades?{tradeFinishes:verifyTrades(room,graph)}:{}),
     ...(bloomRoute&&verifiedBloom(room,fact,graph,bloomRoute,positiveTimers)?{bloomRoute}:{}),
@@ -470,9 +495,11 @@ export function analyzePuzzle(room,fact,solution,{maxStates=16000,checkTrades=fa
 
 export function reviewPuzzle(room,fact,solution,{history=[],target,maxStates}={}) {
   const checkTrades=target?.factRoute==='exchange';
-  const proof=analyzePuzzle(room,fact,solution,{maxStates,checkTrades,bloomRoute:target?.usesBloom?target.factRoute:undefined});
+  const checkCargo=target?.factRoute==='cargo';
+  const proof=analyzePuzzle(room,fact,solution,{maxStates,checkTrades,checkCargo,bloomRoute:target?.usesBloom?target.factRoute:undefined});
   const fail=message=>{throw Object.assign(new Error(message),{quality:proof});};
   if(!proof.exhaustive)fail('玩法状态搜索超出预算，尚不能证明选择与难度');
+  if(checkCargo&&!proof.cargo)fail('捷径未通过验证。2 格只能手动启动，3 格可另花 1 格直启。手动路线需在两种起点都能走通并多保留 1 格，直启至少省 8 回合和 2 次操作。');
   if(target?.usesBloom&&!proof.bloomRoute)fail(target.factRoute==='timed'?
     '必须从继承的花启动授粉倒计时，所有通关路线都要在过期前给其他花授粉，过期能重采。':
     '必须操作继承的花，并保留新装置的变化过冬，不能用资源重置绕过留种。');

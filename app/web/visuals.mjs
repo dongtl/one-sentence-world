@@ -99,7 +99,46 @@ function ferry(ctx,water,aboard){
   for(const x of [5,24,43])stripe(ctx,x,53,13,3,colors.water);
 }
 
-export function paintDevice(ctx, room, object, values, theme, boats) {
+function instrument(ctx,room,object,values,cargo){
+  const water=cargo.field==='water';
+  const ready=object.actions.some(a=>testConditions(a.when,values));
+  if(object.id===cargo.express){
+    const color=ready?(water?colors.water:colors.gold):'#89a395';
+    box(ctx,11,12,42,37,6,colors.ink,color);
+    for(const x of [21,33])for(let i=-3;i<=3;i++)stripe(ctx,x+9-3*Math.abs(i),28+i*3,6,4,color);
+    stripe(ctx,17,49,30,4,color);
+  }else if(object.id===room.objects[4]?.id){
+    const brass=ready?colors.gold:'#b98061';
+    circle(ctx,32,10,5,brass);
+    circle(ctx,32,46,6,colors.gold);
+    circle(ctx,32,26,14,brass);
+    stripe(ctx,18,26,28,13,brass);
+    stripe(ctx,14,38,36,5,brass);
+    stripe(ctx,11,42,42,4,colors.ink);
+    stripe(ctx,23,20,5,14,'#fff6df');
+    if(ready)for(const x of [9,51])stripe(ctx,x,24,4,10,colors.gold);
+  }else if(object.id===room.objects[5]?.id){
+    if(water){
+      for(const [x,y,r] of [[20,26,10],[33,21,13],[45,27,9]])circle(ctx,x,y,r,colors.water);
+      stripe(ctx,19,28,28,8,colors.water);
+      for(const x of [18,30,42]){
+        stripe(ctx,x,40,4,9,colors.water);
+        stripe(ctx,x-2,46,8,5,colors.water);
+      }
+    }else{
+      // A narrow incoming beam splits into three rays at the prism.
+      stripe(ctx,4,32,20,4,'#fff6df');
+      for(let i=0;i<5;i++)for(const [slope,color] of [[-1,colors.water],[0,colors.gold],[1,'#db8168']])
+        stripe(ctx,36+4*i,32+slope*(4+2*i),4,4,color);
+      for(let i=0;i<9;i++)stripe(ctx,30-2*i,10+4*i,4+4*i,4,colors.ink);
+      for(let i=0;i<6;i++)stripe(ctx,30-2*i,18+4*i,4+4*i,4,colors.gold);
+      stripe(ctx,27,29,5,9,'#fff6df');
+    }
+  }else return false;
+  return true;
+}
+
+export function paintDevice(ctx, room, object, values, theme, boats, cargo) {
   if(theme!==undefined)contextThemes.set(ctx,theme);
   const bound = object.stateField ? values[object.stateField] : undefined;
   const recipe = room.assets?.[object.kind];
@@ -107,6 +146,7 @@ export function paintDevice(ctx, room, object, values, theme, boats) {
     drawRecipe(ctx, recipe, objectVisualActive(object,values));
     return;
   }
+  if(cargo&&instrument(ctx,room,object,values,cargo))return;
   if(boats&&(object.id===boats.water||object.id===boats.power)){
     const water=object.id===boats.water;
     ferry(ctx,water,values[room.water[0][0]]===(water?1:2));
@@ -299,7 +339,7 @@ function paintRoute(ctx,state,{tiles,blocked}) {
   ctx.restore();
 }
 
-export function paintBoard(canvas, room, state, theme='forest', route, boats) {
+export function paintBoard(canvas, room, state, theme='forest', route, boats, cargo) {
   const width = room.grid[0].length * cell;
   const height = room.grid.length * cell;
   const pixelRatio = Math.min(window.devicePixelRatio || 1, 2.5);
@@ -352,7 +392,7 @@ export function paintBoard(canvas, room, state, theme='forest', route, boats) {
     ctx.save();
     ctx.translate(object.at[0] * cell + 7, object.at[1] * cell + 1);
     ctx.scale(.76, .76);
-    paintDevice(ctx, room, object, state.values, undefined, boats);
+    paintDevice(ctx, room, object, state.values, undefined, boats, cargo);
     ctx.restore();
   }
 

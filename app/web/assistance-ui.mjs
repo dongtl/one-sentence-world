@@ -2,7 +2,8 @@
 // Copyright (c) 2026 Dong.
 import {roomReadout,conditionView,fieldLabel,deviceNumber} from '../game/assistance.mjs';
 import {loomGuide} from '../game/loom-guide.mjs';
-import {directorLabel,readFactRoute} from '../game/director.mjs';
+import {cargoOffer,directorLabel,readFactRoute} from '../game/director.mjs';
+import {cargoGuide} from './cargo-guide.mjs';
 import {translate} from '../game/i18n.mjs';
 import {makeState,testConditions} from '../game/engine.mjs';
 const element=id=>document.getElementById(id);
@@ -219,7 +220,7 @@ function renderBloom({room,current,verification,startFact},en){
   bar.hidden=false;
 }
 
-function renderFerry({room,current,verification,startFact},en,selected,busy){
+function renderFerry({room,current,verification,startFact,puzzleHistory},en,selected,busy){
   const bar=element('ferry-guide'),proof=verification?.quality?.ferry;
   bar.hidden=true;
   if(!proof||!room.water?.length)return;
@@ -229,7 +230,7 @@ function renderFerry({room,current,verification,startFact},en,selected,busy){
   let phase='choose',status='';
   const add=(device,text,load='')=>items.push({device,text,load});
   const available=o=>o.actions.find(a=>testConditions(a.when,values));
-  const builtIn=verification.source==='offline'&&verification.design?.devices?.map(d=>d.key).join('/')===
+  const builtIn=verification.source==='offline'&&Array.isArray(verification.design?.devices)&&verification.design.devices.map(d=>d?.key).join('/')===
     'waterBoat/powerBoat/signal/crane/tester/receipt';
   if(!testConditions(room.water,values)){
     if(boats.every(available)){
@@ -253,6 +254,9 @@ function renderFerry({room,current,verification,startFact},en,selected,busy){
       add(receipt,en?'Sign for cargo':'签收交货');
     }else{
       phase='jobs';
+      if((values[crane.stateField]||values[tester.stateField])&&cargoOffer(load,puzzleHistory)){
+        status=en?(home?'3 water':'3 charge')+' → shortcut next':(home?'留 3 水':'留 3 电')+' · 下关有捷径';
+      }
       add(signal,(en?'Signal ':'信号 ')+(values[signal.stateField]?'B':'A'));
       for(const [job,name] of [[crane,en?'Lift':'吊装'],[tester,en?'Test':'验货']]){
         const done=values[job.stateField],action=available(job);
@@ -261,7 +265,25 @@ function renderFerry({room,current,verification,startFact},en,selected,busy){
       }
     }
   }else return; // Model-authored jobs can have entirely different controls.
-  const title=element('ferry-status');
+  renderChoices(bar,room,{phase,status,items},en,selected,busy);
+}
+
+function renderCargo(run,en,selected,busy){
+  const bar=element('cargo-guide'),guide=cargoGuide(run,en);
+  bar.hidden=!guide;
+  if(!guide)return;
+  const meter=element('cargo-meter'),{gauge}=guide;
+  meter.hidden=!gauge;
+  if(gauge){
+    meter.parentElement.className='cargo-readout '+gauge.field;
+    if(meter.children.length!==gauge.goal)meter.replaceChildren(...Array.from({length:gauge.goal},()=>node('i')));
+    [...meter.children].forEach((tick,i)=>tick.classList.toggle('filled',i<gauge.value));
+  }
+  renderChoices(bar,run.room,guide,en,selected,busy);
+}
+
+function renderChoices(bar,room,{phase,status,items},en,selected,busy){
+  const title=bar.querySelector('strong');
   if(title.textContent!==status)title.textContent=status;
   bar.dataset.phase=phase;
   bar.querySelectorAll('button').forEach((button,i)=>{
@@ -283,6 +305,7 @@ export function renderAssistance({run,locale,selected,busy,rules}){
   renderTrades(run,rules,en);
   renderBloom(run,en);
   renderFerry(run,en,selected,busy);
+  renderCargo(run,en,selected,busy);
   const live=element('live-state');live.hidden=room.technique==='greenhouse';
   element('room-status').hidden=live.hidden;
   live.replaceChildren(...readout.filter(r=>!['water','power'].includes(r.field)).map(r=>{

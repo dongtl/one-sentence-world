@@ -18,6 +18,17 @@ Automatic selection occasionally proposes this fork for crossings. AI can design
 
 [See another river crossing](docs/images/ui-v016-route-en.png)
 
+### What is the third unit worth?
+
+At the ferry exit, keep a sentence about the cargo and leave the challenge on automatic. In these demos, two units require a manual round trip. With three units you can pay one to start immediately or take the trip to save it. From the same starting tile the shortest manual route takes 35 turns. Express takes 17.
+
+- [Rain tower](http://127.0.0.1:4173/?demo=rain) — Spend 1 water to add 3 rain. The wheel adds 1. Reach exactly 7.
+- [Polar lights](http://127.0.0.1:4173/?demo=aurora) — Start at 2. The prism spends 1 charge to double the light. The wheel adds 1. Can you reach 10 using just one charge?
+
+![Polar lights offers a paid express start or a manual start that keeps all three units of charge.](docs/images/ui-v029-aurora-en.png)
+
+Both links start with full cargo in separate offline saves. Select a station above the map to inspect it before spending anything. Wheel uses are limited. Undo a move to try another order. The campaign avoids recent repeats. Whenever this challenge appears, the engine tests the same board with two units and three, requiring express to save at least eight turns. Run `npm run verify:cargo` to replay the checks offline.
+
 ## Bring your flower into the next puzzle
 
 Run `npm start` and open either link. Each demo has its own save and runs without model requests.
