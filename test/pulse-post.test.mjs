@@ -159,3 +159,39 @@ test('recalculate a saved budget and withhold advice on a broken retry, bypass o
     assert.equal(read(copy).verification.quality.pulse,undefined,String(mutate));
   }
 });
+
+const invalidPulseVariants=[
+  ['restoring two charge lets the player buy a new transmission',([send])=>{
+    const rule=send.actions[0].when.find(([,op,value])=>op==='='&&value===3);
+    rule[1]='>=';
+    rule[2]=2;
+  }],
+  ['a bonus at the relay is lost on retry',([send,,relay])=>{
+    relay.actions[0].set.power=3;
+    send.actions[1].set.power=2;
+  }],
+  ['retaining delivered water enables a new empty-battery launch',([send])=>{
+    send.actions.push({...structuredClone(send.actions[0]),when:[['power','=',0],['water','=',3]]});
+  }]
+];
+
+for(const [reason,mutate] of invalidPulseVariants){
+  test('reject a misleading retry during model repair and load when '+reason,async()=>{
+    const req=request(29011);
+    const {nextRun,level}=await advanceRun(sample,req,offline);
+    const bad=structuredClone(level.design);
+    mutate(bad.devices);
+    const calls=[];
+    const result=await generateRoom({...req,generationMode:'ai'},{provider:{modelName:'fixture',
+      async planPuzzle(context){calls.push(context);return calls.length===1?bad:level.design},
+      async draw(){return deviceRecipe}}});
+    assert.equal(calls.length,2);
+    assert.match(calls[1].feedbackEvidence.message,/双线/);
+    assert.equal(result.source,'model');
+    mutate(nextRun.room.objects.slice(2));
+    const {run}=loadSavedRun({getItem:()=>JSON.stringify(nextRun)},{greenhouse:sample.room,
+      freshRun:()=>assert.fail('a broken optional guide must not invalidate the room')});
+    assert.equal(run.verification.quality.pulse,undefined);
+    assert.deepEqual(run.current,nextRun.current);
+  });
+}

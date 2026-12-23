@@ -510,7 +510,7 @@ export function reviewPuzzle(room,fact,solution,{history=[],target,maxStates}={}
   const proof=analyzePuzzle(room,fact,solution,{maxStates,checkTrades,checkCargo,checkPulse:target?.usesPulse,bloomRoute:target?.usesBloom?target.factRoute:undefined});
   const fail=message=>{throw Object.assign(new Error(message),{quality:proof});};
   if(!proof.exhaustive)fail('玩法状态搜索超出预算，尚不能证明选择与难度');
-  if(target?.usesPulse&&!proof.pulse)fail('双线送达未通过。Check #3 to #4 (2 spare turns) and #3 via #5 to #6 (1 spare). Finish at #7 with opposite 3/1 and 1/3 reserves. Allow a free retry at #3 after either timeout.');
+  if(target?.usesPulse&&!proof.pulse)fail('双线送达未通过。Start only at full charge, even after resets. Check #3 to #4 (2 spare turns) and #3 via #5 to #6 (1 spare). Keep both resources unchanged at #5 and on every retry. Sign at #7 with opposite 3/1 and 1/3 reserves.');
   if(checkCargo&&!proof.cargo)fail('捷径未通过验证。2 格只能手动启动，3 格可另花 1 格直启。手动路线需在两种起点都能走通并多保留 1 格，直启至少省 8 回合和 2 次操作。');
   if(checkCargo&&target.harbor){
     const {min,max}=target.harbor;
