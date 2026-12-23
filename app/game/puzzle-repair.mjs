@@ -43,7 +43,9 @@ export function engineRepairEvidence({program,plan,fact,target,error}){
     evidence.noResetRoute=route.slice(0,12);
   }}
   if(missingTags.includes('exchange'))evidence.exchangeAdvice='The displayed no-reset winning route bypasses the exchange. Make an existing real exchange operation set a new binary exchanged flag, and require that flag at the final device. Keep its actual negative and positive resource effects, and keep genuine alternative consequences; do not add a no-op verification button.';
-  if(missingTags.includes('reset')&&target.usesBloom){
+  if(missingTags.includes('reset')&&target.crossing==='beacon'){
+    evidence.resetPlan={advice:'After lighting the far beacon, require an actual reset retaining either the remaining water or the outgoing light. No supply can bypass that fork.'};
+  }else if(missingTags.includes('reset')&&target.usesBloom){
     evidence.resetPlan={advice:'Operate the inherited flower and put seeds in the new vault. Drain a resource before storing. Require the changed outgoing seed flag and the replenished resource after a real reset. Leave no resource-only path.'};
   }else if(missingTags.includes('reset')){
     const retained=fact.definition.type==='resource'?fact.definition.field:'water',other=retained==='water'?'power':'water';

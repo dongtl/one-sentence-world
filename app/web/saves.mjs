@@ -51,7 +51,7 @@ function normalizeRun(data, greenhouse) {
   const verification = data.verification && Array.isArray(data.verification.attempts) &&
     Number.isInteger(data.verification.impact?.moves) ? data.verification : null;
   const puzzleHistory=readPuzzleHistory(data.puzzleHistory);
-  if(verification?.quality?.ferry||verification?.quality?.cargo||verification?.quality?.pulse){
+  if(verification?.quality?.ferry||verification?.quality?.cargo||verification?.quality?.pulse||verification?.quality?.beacon){
     verification.quality=refreshDeliveryProof(room,startFact,verification.quality);
   }
   const latest=puzzleHistory.at(-1);

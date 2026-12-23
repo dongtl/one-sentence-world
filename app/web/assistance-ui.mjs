@@ -7,6 +7,7 @@ import {builtInFerry,ferryDecision,nextHarbor} from './ferry-tradeoff.mjs';
 import {harborName} from '../game/harbors.mjs';
 import {cargoGuide} from './cargo-guide.mjs';
 import {pulseGuide} from './pulse-guide.mjs';
+import {beaconGuide} from './beacon-guide.mjs';
 import {translate} from '../game/i18n.mjs';
 import {makeState,testConditions} from '../game/engine.mjs';
 const element=id=>document.getElementById(id);
@@ -329,6 +330,14 @@ export function renderAssistance({run,locale,selected,busy,rules}){
   const post=element('pulse-guide'),guide=pulseGuide(run,en);
   post.hidden=!guide;
   if(guide)renderChoices(post,room,guide,en,selected,busy);
+  const beacon=beaconGuide(run,en),bar=element('beacon-guide');
+  bar.hidden=!beacon;
+  if(beacon){
+    renderChoices(bar,room,beacon,en,selected,busy);
+    const keep=element('beacon-memory');
+    keep.hidden=beacon.phase!=='choice';keep.disabled=busy;
+    keep.textContent=en?'Choose one fact':'选一句带回岸边';
+  }
   renderFerry(run,en,selected,busy);
   renderCargo(run,en,selected,busy);
   const live=element('live-state');live.hidden=room.technique==='greenhouse';

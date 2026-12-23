@@ -18,6 +18,17 @@ Try **“This seedling is blooming.”** Harvest seeds at station 3 and store th
 
 Use **Choose another memory** to try a water crossing or a timed charge challenge from the same exit. The demo runs offline with a separate save. In the campaign, automatic selection can also send the seedling on a pollen run. The card tells you which story to expect. Picking a challenge manually takes priority.
 
+### Which fact will bring the ship home?
+
+Choose **“The water tank is full”** at the greenhouse exit. Sail from #3 and light the beacon at #4. The tide cuts you off. You can return to the first bank with one sentence. Which supply do you want at the next exit?
+
+![The returning tide. The beacon is lit, two units of water remain and the battery is empty.](docs/images/ui-v034-tide-en.png)
+
+* **Keep the remaining water** to turn the wheel at #5. Cross again and relight #4. You finish with a full battery.
+* **Keep the light** to power the fog collector at #6. Cross with a full tank and the beacon still lit.
+
+Guide the ship home at #7 and leave through #8. Keeping the empty battery strands the ship. Use **Restart room** to try again. In the campaign, the same full tank can also lead to [Twin ferries](http://127.0.0.1:4173/?demo=ferry). The preview stays the same when you return to the same greenhouse exit.
+
 ### One telegram before the storm
 
 Choose **“The battery is full”** and leave the challenge on automatic. At **Storm Post**, send from #3. The demo gives you 9 turns. Reading and thinking cost nothing. The two route buttons above the map count both walking and operating devices.
@@ -35,6 +46,8 @@ Missed the signal? Return to #3 and resend for free, even after using the relay.
 Before the flower update, keeping the flower and keeping the charge led to identical sequences of device operations in 5 of 16 offline openings. Now every flower route requires using the seedling. Six openings led to pollination and ten to winter. A second sample of 12 split evenly. All 84 rooms across the three choices were solvable. Disabling the plant's actions made all 28 flower rooms unsolvable.
 
 In v0.32, 26 of 28 full-charge openings still accepted the same winning replay after five extra waits just after the timer started. In v0.33, none did. All 56 direct and relay trips succeeded using the same automatic walks as the inspector. Run `npm run verify:pulse` for both last-turn deliveries, a missed signal on each leg, undo, reload and the responsive layout.
+
+In v0.33 the same four device operations worked in all 28 full-tank openings. In v0.34 we played both returns in 16 lighthouse rooms and all four deliveries in 12 ferry rooms. All 80 trips reached the exit. Run `npm run verify:tidal` to try the choices, an empty battery, reloading and restarting in a separate test profile.
 
 Run `npm run measure:seedling` and `npm run measure:seedling -- --holdout` to replay both samples on this version. Run `npm run verify:seedling` for three themes, both languages, pollen expiry, winter saves and returning to the greenhouse. Model tests use simulated responses.
 

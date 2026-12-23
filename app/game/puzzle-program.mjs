@@ -126,7 +126,8 @@ export function compilePuzzle(input,{index,seed,remembered,library={}}) {
   // A flower keeps its recipe when carried into the next room. Do not
   // reuse a control drawing for it or reuse its drawing on a later switch.
   const bloom=outgoingDevice.kind==='plant'&&outgoing.property==='bloom';
-  const art=bloom?'开花植物。':active&&outgoing.property==='honey'?'蜂蜜罐。':
+  const art=outgoingDevice.kind==='lamp'&&outgoing.property==='beacon'?'回潮灯塔。':
+    bloom?'开花植物。':active&&outgoing.property==='honey'?'蜂蜜罐。':
     active&&outgoing.property==='seeds'?'种子匣。':'';
   const reuse=!art&&index%3!==1?Object.entries(effectiveLibrary).reverse().find(([kind,recipe])=>kind!==fact.subject?.kind&&recipe.role==='control'):null;
   const customKind=reuse?.[0]??allocate('a_'+namespace);

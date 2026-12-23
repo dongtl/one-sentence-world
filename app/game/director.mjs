@@ -67,6 +67,13 @@ export function bloomRoute(remembered,history,seed,nextIndex){
   const profiles={timed:'resource+routing+timed',reset:'ordering+reset+resource+routing'};
   return order.find(route=>!rows.some(h=>h.bloomRoute===route)&&!crowdedProfile(rows,profiles[route]));
 }
+export function crossingOpening(fact,history,seed,nextIndex){
+  const d=fact?.definition;
+  if(nextIndex!==1||fact?.sourceRoomId!=='greenhouse'||fact.value!==3||d?.type!=='resource'||
+    d.id!=='resource_water'||d.field!=='water'||d.subjectId!=='world_tank'||d.property!=='amount'||
+    readPuzzleHistory(history).length)return;
+  return seed%2?'beacon':'ferry';
+}
 export function pulseOpening(fact,history,nextIndex){
   const d=fact?.definition;
   return nextIndex===1&&fact?.sourceRoomId==='greenhouse'&&fact.value===3&&
@@ -84,6 +91,9 @@ export function directorTarget(context){
     if(!factRoute)return target;
     if(context.director&&pulseOpening(context.remembered,context.history,context.index))
       return {...target,factRoute,usesPulse:true,tags:['timed','resource'],requiresTimeWindow:true};
+    const crossing=context.director&&crossingOpening(context.remembered,context.history,context.seed,context.index);
+    if(crossing)return {...target,factRoute,crossing,...(crossing==='beacon'?
+      {tags:['spatial','resource','reset']}:{tags:['spatial','resource'],preferFerry:true})};
     if(factRoute==='cargo'){
       const harbor=harborTarget(context.seed,context.index,context.remembered.definition.field);
       return {...target,factRoute,tags:['resource'],minInteractions:4,minDecisions:2,...(harbor?{harbor}:{})};

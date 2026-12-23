@@ -6,6 +6,7 @@ import {buildPuzzleGraph} from './puzzle-graph.mjs';
 import {verifyFerry} from './puzzle-ferry.mjs';
 import {verifyCargo} from './puzzle-cargo.mjs';
 import {verifyPulse} from './pulse-proof.mjs';
+import {verifyBeacon} from './beacon-proof.mjs';
 
 const DIRECTIONS=[[0,-1],[1,0],[0,1],[-1,0]];
 const TAGS=['resource','exchange','routing','ordering','timed','reset','spatial'];
@@ -117,8 +118,8 @@ function graphFor(room,fact,maxStates){return buildPuzzleGraph(room,fact,maxStat
 // These optional controls map IDs to actions and make numeric promises.
 // Neither a cached label nor a stale timing in a local save is evidence.
 export function refreshDeliveryProof(room,fact,quality){
-  if(!quality?.ferry&&!quality?.cargo&&!quality?.pulse)return quality;
-  const {ferry,cargo,pulse,...rest}=quality;
+  if(!quality?.ferry&&!quality?.cargo&&!quality?.pulse&&!quality?.beacon)return quality;
+  const {ferry,cargo,pulse,beacon,...rest}=quality;
   if(fact?.definition?.type!=='resource'||(room.timers.length&&!pulse))return rest;
   try{
     const budget=16000,graph=graphFor(room,fact,budget);
@@ -126,6 +127,9 @@ export function refreshDeliveryProof(room,fact,quality){
     if(pulse&&room.timers.length){
       const checked=verifiedPulse(room,fact,graph);
       if(checked)rest.pulse=checked;
+    }else if(beacon&&room.water?.length){
+      const checked=verifiedBeacon(room,fact,graph);
+      if(checked)rest.beacon=checked;
     }else if(ferry&&room.water?.length){
       const routes=verifyFerry(room,graph);
       if(routes)rest.ferry=routes;
@@ -338,7 +342,14 @@ function verifiedPulse(room,fact,graph){
   if(proof&&requiresFreshDelivery(room,graph,room.objects[2],room.timers[0]))return proof;
 }
 
-export function analyzePuzzle(room,fact,solution,{maxStates=16000,checkTrades=false,checkCargo=false,bloomRoute,checkPulse=false}={}) {
+function verifiedBeacon(room,fact,graph){
+  if(Number.isFinite(graph.distanceWithoutReset[0]))return;
+  const proof=verifyBeacon(room,fact,graph);
+  if(proof&&needsEdge(graph,e=>e.action.type==='interact'&&e.action.id===room.objects[3].id&&
+    graph.nodes[e.to].state.values.water===proof.water))return proof;
+}
+
+export function analyzePuzzle(room,fact,solution,{maxStates=16000,checkTrades=false,checkCargo=false,bloomRoute,checkPulse=false,checkBeacon=false}={}) {
   if(!Number.isInteger(maxStates)||maxStates<1||maxStates>16000)fail('玩法分析预算无效');
   let terrainUsed=false;
   const witness=replay(room,solution,fact,result=>{if(room.grid[result.state.y][result.state.x]==='~')terrainUsed=true;});
@@ -490,9 +501,11 @@ export function analyzePuzzle(room,fact,solution,{maxStates=16000,checkTrades=fa
   const ferry=terrainUsed&&!resets&&verifyFerry(room,graph);
   const cargo=checkCargo&&!resets&&verifyCargo(room,fact,graph,token=>graphFor(room,token,maxStates),maxStates);
   const pulse=checkPulse&&!resets&&verifiedPulse(room,fact,graph);
+  const beacon=checkBeacon&&verifiedBeacon(room,fact,graph);
   return {version:1,exhaustive:true,states:graph.nodes.length,interactions,decisions:decisions.length,productionChain,
     ...(cargo?{cargo}:{}),
     ...(pulse?{pulse}:{}),
+    ...(beacon?{beacon}:{}),
     ...(ferry?{ferry}:{}),
     ...(checkTrades?{tradeFinishes:verifyTrades(room,graph)}:{}),
     ...(bloomRoute&&verifiedBloom(room,fact,graph,bloomRoute,positiveTimers)?{bloomRoute}:{}),
@@ -507,9 +520,12 @@ export function analyzePuzzle(room,fact,solution,{maxStates=16000,checkTrades=fa
 export function reviewPuzzle(room,fact,solution,{history=[],target,maxStates}={}) {
   const checkTrades=target?.factRoute==='exchange';
   const checkCargo=target?.factRoute==='cargo';
-  const proof=analyzePuzzle(room,fact,solution,{maxStates,checkTrades,checkCargo,checkPulse:target?.usesPulse,bloomRoute:target?.usesBloom?target.factRoute:undefined});
+  const proof=analyzePuzzle(room,fact,solution,{maxStates,checkTrades,checkCargo,checkPulse:target?.usesPulse,
+    checkBeacon:target?.crossing==='beacon',bloomRoute:target?.usesBloom?target.factRoute:undefined});
   const fail=message=>{throw Object.assign(new Error(message),{quality:proof});};
   if(!proof.exhaustive)fail('玩法状态搜索超出预算，尚不能证明选择与难度');
+  if(target?.crossing==='beacon'&&!proof.beacon)fail('灯塔两条记忆未通过。From #4 with 1–2 water, no charge and light on, require a real reset. Keep water for #5 → #4 → #7 ending at 0/3, or keep light for #6 → #7 ending at 3/0.');
+  if(target?.crossing==='ferry'&&!proof.ferry)fail('双线渡运未通过。Both ferries need a 2-unit delivery and a 3-unit delivery with a real return to shore.');
   if(target?.usesPulse&&!proof.pulse)fail('双线送达未通过。Start only at full charge, even after resets. Check #3 to #4 (2 spare turns) and #3 via #5 to #6 (1 spare). Keep both resources unchanged at #5 and on every retry. Sign at #7 with opposite 3/1 and 1/3 reserves.');
   if(checkCargo&&!proof.cargo)fail('捷径未通过验证。2 格只能手动启动，3 格可另花 1 格直启。手动路线需在两种起点都能走通并多保留 1 格，直启至少省 8 回合和 2 次操作。');
   if(checkCargo&&target.harbor){
