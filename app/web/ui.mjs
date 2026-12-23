@@ -1025,7 +1025,6 @@ async function nextStage(record) {
   const elapsed=()=>{element('generation-elapsed').textContent=(language==='en'?'Elapsed ':'已等待 ')+Math.floor((performance.now()-started)/1000)+(language==='en'?'s · Your current room is preserved.':' 秒 · 本关进度仍保留。')};
   elapsed();const timer=setInterval(elapsed,1000);
   let verified;
-  const liveEvents = [];
   const active = new Map();
   let lastEvent;
   generationProgress.hidden = false;
@@ -1038,10 +1037,11 @@ async function nextStage(record) {
   };
   function report(event) {
     if (!validTeamEvent(event)) return;
-    liveEvents.push(event);
     lastEvent = event;
     const key = event.stage + '/' + (event.subject ?? '');
-    if (event.status === 'running') active.set(key, event);
+    // The rejected attempt has ended. Its running stages must not hide the reason.
+    if (event.stage === 'fallback' && event.status === 'running') active.clear();
+    else if (event.status === 'running') active.set(key, event);
     else active.delete(key);
     refreshGenerationProgress();
   }

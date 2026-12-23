@@ -55,20 +55,28 @@ export async function advanceRun(run, request, {generateRemote, generateOffline,
       promptVersion:result.provenance?.promptVersion,
       model: source === 'model' ? result.provenance?.model ?? null : null}};
   }
-  let level;
+  let level,received=false;
   if(body.generationMode==='offline'){
     level=checkedLevel(await generateOffline(structuredClone(body),onProgress),true);
   }else try {
-    level = checkedLevel(await generateRemote(structuredClone(body), onProgress), false);
+    const candidate=await generateRemote(structuredClone(body),onProgress);
+    received=true;
+    level = checkedLevel(candidate, false);
   } catch (remoteError) {
     signal?.throwIfAborted();
     const bypass=['memory-bypass','memory-not-causal'].includes(remoteError?.evidence?.reason);
-    onProgress?.({stage:'fallback',status:'running',
-      detail:bypass?'本地复核发现无需记忆也能通关，正在换用内置关卡。':'连接中断，正在准备内置关卡',
-      detailEn:bypass?'Local replay found a win without the memory. Preparing an offline room.':'Connection interrupted. Preparing an offline room.'});
+    const [detail,detailEn]=!received
+      ? ['连接中断，正在准备内置关卡。','Connection interrupted. Preparing an offline room.']
+      : bypass
+        ? ['本地复核发现无需记忆也能通关，正在换用内置关卡。','Local replay found a win without the memory. Preparing an offline room.']
+        : ['返回的关卡未通过本地复核，正在换用内置关卡。','The proposed room failed local validation. Preparing an offline room.'];
+    const recovery={stage:'fallback',status:'running',detail,detailEn};
+    onProgress?.({...recovery});
     signal?.throwIfAborted();
     try { level = checkedLevel(await generateOffline(structuredClone(body), onProgress), true); }
     catch (offlineError) { signal?.throwIfAborted();throw new AggregateError([remoteError,offlineError], '暂时无法生成下一关，本关进度仍保留。'); }
+    // Retain only our own notice and the verified replacement's timeline.
+    level.collaboration=[recovery,...(level.collaboration??[])].map((event,i)=>({...event,seq:i+1}));
   }
   signal?.throwIfAborted();
   const room = level.room;

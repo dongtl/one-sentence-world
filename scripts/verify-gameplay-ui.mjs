@@ -70,6 +70,30 @@ try{
     try{await load(replay(level.room,level.solution,fact).state);await poll(()=>evaluate('!document.querySelector("#next-generation-mode option[value=ai]").disabled'),'Configured choice unavailable');assert.equal(await evaluate('document.querySelector("#next-generation-mode").value'),'ai');await click('#open-memory');await select('#next-generation-mode','offline');await click('#memory-choices button');await poll(()=>evaluate('document.querySelector("#memory-dialog").open'),'Next preview absent');assert.match(await evaluate('document.querySelector("#director-preview").textContent'),/内置/);await click('#preview-confirm');await poll(()=>evaluate('JSON.parse(localStorage.getItem("one-sentence-world/run/1")).index===2&&!document.querySelector("#memory-submit").disabled'),'Offline room not delivered',30000);assert.equal(await evaluate('remoteNextCalls'),0);assert.equal((await saved()).verification.source,'offline');}
     finally{await command('Page.removeScriptToEvaluateOnNewDocument',{identifier:injected.identifier})}
   });
+  await check('local validation notice reaches the live banner and survives reload in both languages',async()=>{
+    const injected=await command('Page.addScriptToEvaluateOnNewDocument',{source:`
+      const originalFetch=fetch;
+      globalThis.fetch=(url,...args)=>{
+        if(String(url)==='/api/health')return Promise.resolve(Response.json({mode:'model'}));
+        if(String(url)==='/api/next')return Promise.resolve(Response.json({protocolVersion:2,source:'model',solution:[]}));
+        return originalFetch(url,...args);
+      }`});
+    try{
+      await load(replay(level.room,level.solution,fact).state);
+      await poll(()=>evaluate('!document.querySelector("#next-generation-mode option[value=ai]").disabled'),'Configured choice unavailable');
+      await evaluate(`globalThis.notices=[];const banner=document.querySelector('#generation-live');
+        new MutationObserver(()=>notices.push(banner.textContent)).observe(banner,{childList:true,subtree:true});`);
+      await click('#open-memory');await select('#next-generation-mode','ai');await click('#memory-choices button');
+      await poll(()=>evaluate('document.querySelector("#memory-dialog").open'),'No confirmation');
+      await click('#preview-confirm');
+      await poll(async()=> (await saved()).index===2,'Recovery not delivered',30000);
+      assert.match(await evaluate('notices.join(" ")'),/未通过本地复核/);
+      await command('Page.reload');await ready();
+      const trace=()=>evaluate('document.querySelector("#trace .team-timeline").textContent');
+      assert.match(await trace(),/未通过本地复核/);
+      await select('#language','en');assert.match(await trace(),/local validation/);
+    }finally{await command('Page.removeScriptToEvaluateOnNewDocument',{identifier:injected.identifier})}
+  });
   await check('required-reset and terrain-crossing rules are playable through the actual UI',async()=>{
     await playScene();scene=await generateRoom({protocolVersion:2,qualityVersion:1,index:1,seed:781045,remembered:fact,generationMode:'offline',director:{version:1,mode:'spatial'}});assert(scene.quality.tags.includes('spatial'));await playScene();
   });

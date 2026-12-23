@@ -103,7 +103,7 @@ test('a remote room solved by exactly the same moves without memory is not a net
   const run={...demo,current},remembered=captureFact(run.room,current,'resource_power');
   const req={...request(),remembered,index:run.index+1,seed:run.seed};
   const events=[];
-  const {level}=await advanceRun(run,req,{
+  const {level,nextRun}=await advanceRun(run,req,{
     async generateRemote(body){
       const candidate=await generateRoom(body);
       const action=candidate.room.objects.find(o=>o.label==='入射镜').actions[0];
@@ -117,6 +117,33 @@ test('a remote room solved by exactly the same moves without memory is not a net
   assert.equal(level.impact.type,'required');
   assert.match(events[0].detail,/无需记忆/);
   assert.match(events[0].detailEn,/without the memory/);
+  assert.equal(nextRun.verification.collaboration[0].detailEn,events[0].detailEn);
+});
+
+test('local checks and request failures have separate bilingual notices that survive recovery',async()=>{
+  const current=replay(demo.room,findPlayableSolution(demo.room,demo.startFact).actions,demo.startFact).state;
+  const run={...demo,current},remembered=captureFact(run.room,current,'resource_power');
+  const req={...request(),remembered,index:run.index+1,seed:run.seed};
+  for(const rejected of [false,true]){
+    const events=[];
+    const {nextRun,level}=await advanceRun(run,req,{
+      async generateRemote(body){
+        if(rejected)throw Error('private diagnostic');
+        return {...await generateRoom(body),solution:[],collaboration:[{detail:'private diagnostic'}]};
+      },
+      onProgress:e=>events.push(e),generateOffline:body=>generateRoom(body)
+    });
+    const first=events[0];
+    assert.equal(first.stage,'fallback');
+    assert.match(first.detail,rejected?/连接中断/:/未通过本地复核/);
+    assert.match(first.detailEn,rejected?/Connection interrupted/:/local validation/);
+    const trace=nextRun.verification.collaboration;
+    assert.equal(trace[0].detail,first.detail);
+    assert.equal(trace[0].detailEn,first.detailEn);
+    assert.deepEqual(trace,level.collaboration);
+    assert(!JSON.stringify(trace).includes('private diagnostic'));
+    assert.equal(nextRun.current.values.power,remembered.value);
+  }
 });
 
 test('live choice preview requires two verified routes and never exposes the winning sequence',async()=>{
