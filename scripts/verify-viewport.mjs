@@ -55,7 +55,10 @@ try{
           if(width<=800||height<=540){await click('#inspection-close');assert.equal(await evaluate('document.querySelector("#inspector").dataset.open'),'false');}
         }
         assert.equal(await evaluate('localStorage.getItem("one-sentence-world/run/1")'),raw,'Viewing/resizing changed saved game');
-        await click('#wait-turn');await frames();const feedback=await rects();assert(inView(feedback.feedback,width,height),'Feedback strip is offscreen');assert(inView(feedback.note,width,height),'Latest result is offscreen');
+        // This untimed fixture has no wait button. The keyboard shortcut
+        // produces a non-mutating explanation in the feedback strip.
+        await evaluate('document.activeElement.blur()');await nativeKey('.','Period',190);
+        const feedback=await rects();assert(inView(feedback.feedback,width,height),'Feedback strip is offscreen');assert(inView(feedback.note,width,height),'Latest result is offscreen');
       }
     });
   }
@@ -85,7 +88,7 @@ try{
     await fresh();const id=level.room.objects.find(o=>o.actions.length).id;await pointer('#map-markers [data-object-id="'+id+'"]');
     for(const panel of ['.help-panel','#trace']){
       await pointer(panel+'>summary');assert(await evaluate('document.querySelector('+JSON.stringify(panel)+').open'));
-      for(const selector of ['#inspection-action','#open-memory','#wait-turn','#request-hint'])assert(await evaluate(`(()=>{const n=document.querySelector(${JSON.stringify(selector)}),r=n.getBoundingClientRect();return n.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2))})()`),'Support panel covers '+selector);
+      for(const selector of ['#inspection-action','#open-memory','#undo-turn','#request-hint'])assert(await evaluate(`(()=>{const n=document.querySelector(${JSON.stringify(selector)}),r=n.getBoundingClientRect();return n.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2))})()`),'Support panel covers '+selector);
       await evaluate('document.querySelector('+JSON.stringify('#map-markers [data-object-id="'+id+'"]')+').focus({preventScroll:true})');await nativeKey('Enter','Enter',13);assert.equal(await evaluate('document.querySelector('+JSON.stringify(panel)+').open'),false,'Selecting a device must dismiss support prose');
     }
   });

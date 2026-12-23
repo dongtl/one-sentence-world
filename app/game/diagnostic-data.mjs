@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Dong.
 // Nested, typed projections also apply to rejected/untrusted model proposals.
 import {validateRoom,validateCarriedFact} from './schema.mjs';
-import {readPuzzleHistory} from './puzzle-quality.mjs';
+import {readPuzzleHistory,readInteractionPattern} from './puzzle-quality.mjs';
 import {roomTexts} from './i18n.mjs';
 import {readDirectorContract} from './director.mjs';
 const object=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
@@ -38,7 +38,7 @@ const difference=shape({step:integer,action:text(240),kept:text(640),removed:tex
 const choice=shape({values,area:text(32),options:array(shape({objectId:text(64),operation:integer,from:position,before:values,
   travel:array(shape({type:text(12),dx:integer,dy:integer}),64),canWin:boolean,remainingInteractions:nullable(integer),after:values,resetField:text(64)}),6)});
 const quality=shape({version:integer,exhaustive:boolean,states:integer,interactions:integer,decisions:integer,
-  choiceWitness:nullable(choice),choiceSamples:array(choice,8),tags:array(text(16),8),mechanics:text(16),strategy:text(16),
+  choiceWitness:nullable(choice),choiceSamples:array(choice,8),tags:array(text(16),8),mechanics:text(16),strategy:text(16),pattern:readInteractionPattern,
   tier:integer,minInteractions:integer,timers:integer,reversibleRoutes:integer,raceWindows:integer,dependencyDepth:integer,
   resets:integer,resetRequired:boolean,resetAnalysis:text(12),family:text(16)});
 const impact=shape({type:text(16),moves:integer,baselineMoves:nullable(integer),difference});

@@ -53,6 +53,7 @@ h2, h3 { line-height: 1.35; }
 .header-inner, .page { width: min(calc(100% - 64px), 1232px); margin-inline: auto; }
 .header-inner { min-height: 66px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .brand { display: flex; align-items: center; gap: 11px; font-size: 19px; font-weight: 750; white-space: nowrap; }
+.brand a { color: inherit; text-underline-offset: 3px; }
 .brand-mark { display: grid; place-items: center; flex: 0 0 auto; width: 36px; height: 36px; border-radius: 8px; background: var(--mint); }
 .brand-mark::before { content: ""; width: 17px; height: 17px; border: 5px solid var(--mint-ink); border-radius: 4px; }
 .header-actions { display: flex; gap: 18px; align-items: center; }

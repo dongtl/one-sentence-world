@@ -8,12 +8,16 @@ import {semanticRecipe} from './semantic-art.mjs';
 import {synthesizeResetPuzzle} from './puzzle-reset.mjs';
 import {synthesizeCrossingPuzzle} from './puzzle-crossing.mjs';
 import {floorPlan} from './puzzle-layout.mjs';
+import {pressPuzzle} from './puzzle-press.mjs';
 
 function randomFor(seed,index,attempt){let state=(seed^Math.imul(index,2654435761)^Math.imul(attempt+1,2246822519))>>>0;
   return maximum=>{state^=state<<13;state^=state>>>17;state^=state<<5;return (state>>>0)%maximum;};}
 
 export function synthesizePuzzle(context){
-  const program=buildProgram(context);
+  return placePuzzle(buildProgram(context),context);
+}
+
+export function placePuzzle(program,context){
   const attempt=context.attempt??0;
   // A given topology can be too long for a clock. Keep the last quarter
   // of the existing retry budget for the original compact placements.
@@ -38,6 +42,12 @@ export function synthesizePuzzle(context){
     }
     const order=left.flatMap((slot,i)=>attempt%2?[right[i],slot]:[slot,right[i]]).filter(Boolean);
     for(const device of program.devices)device.at??=order.shift();
+    // Keep the switch used before and after collection on the entry side.
+    // The processing bench and final station can then share one crossing.
+    const selector=program.devices.find(d=>d.key==='selector');
+    const bench=program.devices.find(d=>d.key==='processor');
+    if(attempt<8&&selector?.at[0]>4&&bench?.at[0]<4)
+      [selector.at,bench.at]=[bench.at,selector.at];
   }
   return {...program,layout};
 }
@@ -49,7 +59,16 @@ function buildProgram({index,seed,remembered,history=[],target=puzzleTarget({ind
   }
   if(target.tags.includes('reset'))return synthesizeResetPuzzle({index,seed,remembered,target,attempt});
   if(target.tags.includes('spatial'))return synthesizeCrossingPuzzle({index,seed,remembered,target,attempt});
-  if(target.tags.includes('routing')&&attempt%2===0)return synthesizeRoutingPuzzle({index,seed,remembered,target,attempt});
+  if(target.tags.includes('routing')&&attempt%2===0){
+    const routing=history.filter(h=>h?.family==='routing');
+    const switchback=h=>h?.pattern==='abcbd'||(!h?.pattern&&h?.title==='Prism return room');
+    if(attempt===0&&switchback(routing.at(-1))&&!target.tags.includes('timed')&&remembered.definition.type==='boolean')
+      return pressPuzzle({index,remembered});
+    // If switchbacks are already common in this run, sample other
+    // dependencies first. The original grammar stays in the retry budget.
+    if(attempt>=8||routing.filter(switchback).length<2)
+      return synthesizeRoutingPuzzle({index,seed,remembered,target,attempt});
+  }
   const fact=validateCarriedFact(remembered),random=randomFor(seed,index,attempt);
   const routing=target.tags.includes('routing'),timed=target.tags.includes('timed'),ordered=target.tags.includes('ordering');
   const emptyCarry=fact.definition.type==='resource'&&fact.value===0;

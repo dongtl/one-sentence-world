@@ -10,6 +10,14 @@ A browser puzzle game where one true sentence survives a reset. Carry a fact int
 
 **Explore → keep one true fact → reset → enter a puzzle shaped by that fact.**
 
+## Try the Two-stroke depot
+
+Run `npm start` and open [the depot](http://127.0.0.1:4173/?demo=depot). For a custom port, append `?demo=depot` to your game URL. This demo generates rooms offline and has a separate save. Refresh to resume, choose **Retry demo** to start at the depot again, or use **Back to game** to return to your main save.
+
+Choose a supply valve and head to the press. Until you load it, you can close the valve and change your mind. Water mode saves one operation and leaves a full tank but an empty battery. Power mode requires cooling and leaves one water and two power. Which fact will you keep for the next room? Select a device to preview the cost, then confirm the operation once you arrive.
+
+![The power valve is open. Loading the press will consume one water, add one power and heat the press.](docs/images/ui-v017-depot-en.png)
+
 ## Themes and fitting the game to your screen
 
 Choose **Forest**, **Graphite**, or **Warm paper** in the header. The page, terrain, built-in devices and generated device recipes change together; the geometry, rules, inherited fact and gameplay save stay the same. Graphite is the neutral default. The preference is saved independently and can be changed during a run. Sound settings are in the header **Sound** menu, with independent music/effects/local voice/mute.
@@ -76,8 +84,12 @@ Each run started with the same blooming seedling fact. Run `node scripts/verify-
 | 0.15 · 20261204 | 20/20 | 3 | 5 | 14 | 15 | 15.8 |
 | 0.16 · 20261204 | 20/20 | 20 | 20 | 20 | 16 | 16.9 |
 | 0.16 · 781045 | 20/20 | 19 | 20 | 20 | 17 | 16.6 |
+| 0.17 · 20261204 | 20/20 | 20 | 20 | 20 | 18 | 16.2 |
+| 0.17 · 781045 | 20/20 | 19 | 20 | 20 | 18 | 15.1 |
 
-Both new runs required a reset in four rooms. Layout and movement counts have no weight in the mechanics check. Four prism rooms in the first run still share a switching pattern. The table covers offline generation only. A simulated model response exercised the new floor plan interface.
+In v0.17 the verifier also records the order in which its winning replay uses devices. Using one station, then another, then the first again gives `aba`. Resets use `R`. The sequence ignores names, walks and waits. It uses one solver replay per room and never logs player clicks. The first run went from six distinct patterns to nine. The second stayed at eight. Prism rooms fell from four and three respectively to two per run. Both runs still required a reset in four rooms.
+
+These observations cover two offline samples only. Terrain and movement counts have no weight in the mechanics check. Tests for the model's floor plan interface and history prompt use simulated responses.
 
 ## Music, sound, and narration
 
@@ -172,7 +184,7 @@ Use the language selector in the header to switch between English and Chinese at
 | --- | --- | --- |
 | Move to a floor tile | Click the tile to follow an available path | Tap the tile to follow an available path |
 | Move one tile | WASD or arrow keys | On-screen direction buttons below the map |
-| Wait one turn | Press `.` or click “Wait one turn” | Tap “Wait one turn” below the map |
+| Wait one turn during a countdown | Press `.` or click “Wait one turn” | Tap “Wait one turn” below the map. Rooms without timers hide this button |
 | Inspect a device | Click it to read its name, purpose, and requirements | Tap it to read its name, purpose, and requirements |
 | Walk to or operate a device | Use the text button in its details; E also operates a nearby device | Use the text button in its details |
 | Follow the next objective | Read the current objective and use its action button | Read the current objective and use its action button |

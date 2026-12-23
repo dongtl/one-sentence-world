@@ -39,7 +39,8 @@ export function conditionView(room,state,condition,locale='zh-CN'){
   let currentText,meaning=label+' '+(op==='>='?'≥':op==='<='?'≤':'=')+' '+value;
   if(op==='='&&fact?.type==='boolean'){
     const owner=room.objects.find(o=>o.id===fact.objectId),name=owner?text(room,owner.label,locale,'Device '+(room.objects.indexOf(owner)+1)):label;
-    meaning=name+' · '+text(room,fact.statements[value],locale,label+' = '+value);
+    const statement=text(room,fact.statements[value],locale,label+' = '+value);
+    meaning=statement.includes(name)?statement:name+' · '+statement;
     currentText=text(room,fact.statements[current],locale,label+' = '+current);
   }else if(op==='='&&room.fields[field].max===1&&!reversible(room,field)&&!room.timers.includes(field))
     meaning=value===1?label:(en?'Not yet: ':'尚未：')+label;

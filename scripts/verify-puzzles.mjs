@@ -49,6 +49,7 @@ export function summarizePuzzleChecks(results,{expected=20,model=false}={}){
     allModel:model&&accepted.length===expected&&modelAccepted===expected,
     mechanics:new Set(accepted.map(row=>row.quality.mechanics)).size,
     strategies:new Set(accepted.map(row=>row.quality.strategy)).size,
+    interactionPatterns:new Set(accepted.map(row=>row.quality.pattern).filter(Boolean)).size,
     terrains:distinct('terrain'),stationSets:distinct('sites'),walks:distinct('walk'),
     meanWalkingTurns:routes.length?Number((routes.reduce((total,r)=>total+r.walk.length,0)/routes.length).toFixed(1)):null,
     profiles:[...new Set(accepted.map(row=>row.quality.tags.join('+')))],

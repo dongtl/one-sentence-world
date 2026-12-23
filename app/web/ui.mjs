@@ -58,13 +58,33 @@ const arrows = {
   arrowleft: [-1, 0], a: [-1, 0], arrowright: [1, 0], d: [1, 0]
 };
 
+const demo = new URLSearchParams(location.search).get('demo') === 'depot'
+  ? (await import('./depot-demo.mjs')).depotRun() : null;
+if (demo) {
+  const back = document.createElement('a');
+  back.id = 'return-to-game';
+  back.href = '/';
+  back.dataset.i18n = '返回主游戏';
+  document.querySelector('.brand [data-i18n]').replaceWith(back);
+  element('new-game').dataset.i18n = '重玩示例';
+  element('restart-title').dataset.i18n = '重玩示例？';
+  restartDialog.querySelector('.preview-note').dataset.i18n = '仅重置试玩进度，主游戏存档不变。';
+  restartDialog.querySelector('[value=confirm]').dataset.i18n = '重玩示例';
+  element('restart-help').dataset.i18n = '重开本关可重新选择路线，重玩示例会回到货运站。';
+}
+
 function freshRun() {
+  if (demo) return structuredClone(demo);
   return { formatVersion: 2, index: 0, seed: crypto.getRandomValues(new Uint32Array(1))[0], room: greenhouse,
     current: makeState(greenhouse), startFact: null, entryPhrase: '', latestPhrase: '',
     recent: [], puzzleHistory:[],undoHistory:[],verification: null, assetLibrary: {}, greenhouseExit: null, resetRecord: null };
 }
 
-const browserStorage = {getItem: key => localStorage.getItem(key),setItem: (key,value) => localStorage.setItem(key,value)};
+// Main saves, old backups and their exports use one boundary. Preferences
+// (language, theme and audio) still follow the player between pages.
+const storageKey = key => demo && (key === SAVE_KEY || key === BACKUP_KEY) ? 'demo/depot/' + key : key;
+const browserStorage = {getItem: key => localStorage.getItem(storageKey(key)),
+  setItem: (key,value) => localStorage.setItem(storageKey(key),value)};
 let saveContext = loadSavedRun(browserStorage, {freshRun,greenhouse});
 let run = saveContext.run;
 let language = savedLanguage();
@@ -541,7 +561,7 @@ function render() {
   element('mission-brief').hidden=!challenge||current.won;
   element('mission-brief').textContent=challenge??'';
   element('room-intro').hidden=Boolean(challenge);
-  setText(element('room-tag'), '第 ' + String(index + 1).padStart(2, '0') + ' 关 / ' + type);
+  setText(element('room-tag'), demo ? '离线试玩' : '第 ' + String(index + 1).padStart(2, '0') + ' 关 / ' + type);
   setText(element('room-title'), room.title);
   setText(element('room-intro'), room.technique === 'greenhouse' ? '幼苗需要满水和电力。让它开花，再从出口离开。' : room.intro);
   element('world-rule').hidden = room.technique !== 'greenhouse';
@@ -607,7 +627,10 @@ function render() {
     (current.won ? '预览下一关的记忆' : '预览保留后的世界'));
   submit.disabled = busy;
   element('restart-room').disabled = busy;
-  element('wait-turn').disabled = busy || current.won;
+  const wait = element('wait-turn');
+  wait.hidden = room.timers.length === 0;
+  wait.disabled = busy || current.won || !room.timers.some(id => current.values[id] > 0);
+  wait.title = wait.disabled && !current.won && !busy ? translated('附近没有正在计时的设备') : '';
   element('stop-walk').hidden=!walking.active();
   boardWrap.dataset.walking=String(walking.active());
   element('new-game').disabled = busy;
@@ -633,7 +656,7 @@ function render() {
     else setText(element('mission-description'),'下方是出口真正需要的状态。查看设备的条件和后果，再决定操作顺序。');
   }
   renderMarkers(room, current, hintTarget??mission.target, inspectionId,routes);
-  setText(element('generation-mode'), stateOfModel === 'model' ? 'AI 已配置' : '内置生成');
+  setText(element('generation-mode'), demo ? '离线试玩' : stateOfModel === 'model' ? 'AI 已配置' : '内置生成');
   const chooser=element('next-generation-mode');
   chooser.querySelector('[value=ai]').disabled=stateOfModel!=='model';chooser.disabled=busy;
   if(stateOfModel!=='model')chooser.value='offline';
@@ -1211,7 +1234,7 @@ element('export-diagnostics').addEventListener('click',()=>{
 });
 staticLanguage();
 render();
-fetch('/api/health').then(response => response.json()).then(data => {
+if (!demo) fetch('/api/health').then(response => response.json()).then(data => {
   stateOfModel = data.mode;
   if(!generationChoiceTouched)element('next-generation-mode').value=data.mode==='model'?'ai':'offline';
   render();

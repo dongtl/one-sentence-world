@@ -9,6 +9,8 @@ import {makeState,replay,findPlayableSolution} from '../app/game/engine.mjs';
 import {greenhouse} from '../app/game/rooms.mjs';
 import {captureFact} from '../app/game/facts.mjs';
 import {puzzleFact,choiceRoom} from '../test/helpers/puzzle-fixtures.mjs';
+import {pressRequest,paths} from '../test/helpers/press-fixture.mjs';
+import {resolveSceneColor} from '../app/web/themes.mjs';
 import {ownedBrowser,poll} from './helpers/owned-browser.mjs';
 const out=resolve('work/gameplay-ui-v012');await mkdir(out,{recursive:true});
 const fact=puzzleFact(),level=await generateRoom({protocolVersion:2,qualityVersion:1,index:1,seed:781045,remembered:fact,generationMode:'offline',director:{version:1,mode:'reset'}});
@@ -95,6 +97,21 @@ try{
   const forecast=()=>evaluate('document.querySelector("#operation-forecast").innerText');
   const rawSave=()=>evaluate('localStorage.getItem("one-sentence-world/run/1")');
   const settled=()=>poll(()=>evaluate('document.querySelector("#stop-walk").hidden'),'Walk did not finish');
+  await check('wait is absent without clocks and advances only an active countdown',async()=>{
+    scene={room:choiceRoom()};remembered=fact;await load();
+    const wait=()=>evaluate('(()=>{const b=document.querySelector("#wait-turn");return [b.checkVisibility(),b.disabled]})()');
+    assert.deepEqual(await wait(),[false,true]);
+    scene=timed;remembered=timed.fact;await load();
+    assert.deepEqual(await wait(),[true,true]);
+    const before=replay(scene.room,clockStart,remembered).state;
+    await load(before);assert.deepEqual(await wait(),[true,false]);
+    await click('#wait-turn');
+    const after=(await saved()).current,timer=scene.room.timers[0];
+    assert.equal(after.turn,before.turn+1);
+    assert.equal(after.values[timer],before.values[timer]-1);
+    for(let i=0;i<after.values[timer];i++)await click('#wait-turn');
+    assert.deepEqual(await wait(),[true,true]);
+  });
   await check('a hint arriving after a manual choice highlights its suggestion without changing the selected device',async()=>{
     scene={room:choiceRoom()};remembered=fact;await load();
     await evaluate(`globalThis.hintWorkers=[];const NativeWorker=Worker;globalThis.Worker=class{
@@ -129,16 +146,32 @@ try{
     assert.deepEqual([actual.mode,actual.water,actual.power],[1,1,2]);
     assert.equal(await evaluate('document.querySelector("#inspection-name").innerText'),'换向开关');
   });
-  await check('an unreachable clock deadline keeps its warning color throughout the approach',async()=>{
-    scene=timed;remembered=timed.fact;
-    await load(replay(scene.room,[...clockStart,up],remembered).state);
+  async function checkBlockedApproach(marker){
+    const before=(await saved()).current.turn;
+    const theme=await evaluate('document.querySelector("#theme").value');
+    const warning=resolveSceneColor('#f0c889',theme);
     await evaluate(`globalThis.routeStrokes=[];const c=document.querySelector('#board').getContext('2d');
       const original=c.setLineDash.bind(c);
       c.setLineDash=dashes=>{if(dashes.join(',')==='3,9')routeStrokes.push(c.strokeStyle);return original(dashes)}`);
-    await click(consoleMarker);
-    const before=await evaluate('routeStrokes.at(-1)');assert(before);
-    const active=await evaluate(`routeStrokes.length=0;document.querySelector('#inspection-action').click();routeStrokes.at(-1)`);
-    await settled();assert.equal(active,before);
+    await click(marker);
+    assert.equal(await evaluate('routeStrokes.at(-1)'),warning);
+    const copy=await forecast();
+    const firstStep=await evaluate(`(()=>{
+      routeStrokes.length=0;document.querySelector('#inspection-action').click();
+      return {color:routeStrokes.at(-1),turn:JSON.parse(localStorage.getItem('one-sentence-world/run/1')).current.turn};
+    })()`);
+    assert.equal(firstStep.turn,before+1);
+    assert.equal(firstStep.color,warning);
+    await settled();assert.equal((await saved()).current.won,false);
+    return copy;
+  }
+  await check('an unreachable clock deadline keeps the warning color in each theme after the first step',async()=>{
+    scene=timed;remembered=timed.fact;
+    for(const theme of ['forest','paper','graphite']){
+      await load(replay(scene.room,[...clockStart,up],remembered).state);
+      await select('#theme',theme);
+      await checkBlockedApproach(consoleMarker);
+    }
   });
   await check('a currently open exit keeps the warning on a walk that arrives too late',async()=>{
     const room=structuredClone(timed.room);
@@ -148,14 +181,7 @@ try{
     const late=replay(room,[...clockStart,left,left],remembered);
     assert(late.valid&&!late.state.won&&late.state.values[room.timers[0]]>0);
     await load(late.state);
-    await evaluate(`globalThis.routeStrokes=[];const c=document.querySelector('#board').getContext('2d');
-      const original=c.setLineDash.bind(c);
-      c.setLineDash=dashes=>{if(dashes.join(',')==='3,9')routeStrokes.push(c.strokeStyle);return original(dashes)}`);
-    await click('#map-markers [data-kind=exit]');
-    assert.match(await forecast(),/抵达时出口已锁定/);
-    const before=await evaluate('routeStrokes.at(-1)');assert(before);
-    const active=await evaluate(`routeStrokes.length=0;document.querySelector('#inspection-action').click();routeStrokes.at(-1)`);
-    await settled();assert.equal((await saved()).current.won,false);assert.equal(active,before);
+    assert.match(await checkBlockedApproach('#map-markers [data-kind=exit]'),/抵达时出口已锁定/);
   });
   await check('the catalogue accounts for travel before selection and changes status when a route becomes viable',async()=>{
     scene=timed;remembered=timed.fact;
@@ -229,11 +255,89 @@ try{
     await click('#map-markers [data-object-id="tank_gqnp_5"]');
     assert.equal(await evaluate('document.querySelector("#operation-forecast").hidden'),true);
   });
+  await check('the same depot has two playable endings with different reserves in Chinese and English',async()=>{
+    const request=pressRequest();remembered=request.remembered;scene=await generateRoom(request);
+    const devices=scene.room.objects.filter(o=>o.actions.length);
+    for(const path of paths){
+      const en=path.keep==='power';
+      await load(undefined,1440,900);
+      await select('#language',en?'en':'zh-CN');
+      await select('#theme',en?'paper':'forest');
+      const challenge=await evaluate('document.querySelector("#mission-brief").textContent');
+      assert.match(challenge,en?/water.*power/i:/蓄水.*蓄电/);
+      for(const [i,key] of path.keys.entries()){
+        const device=devices[scene.design.devices.findIndex(d=>d.key===key)];
+        const marker='#map-markers [data-object-id="'+device.id+'"]';
+        await click(marker);
+        const before=(await saved()).current;
+        if(Math.abs(before.x-device.at[0])+Math.abs(before.y-device.at[1])!==1){
+          await click('#inspection-action');await settled();
+        }
+        const current=(await saved()).current;
+        assert(await evaluate('!document.querySelector("#inspection-action").hidden'),key+' cannot be operated');
+        if(i===1){
+          assert.match(await forecast(),en?/Water 2 → 1|Power 2 → 3/:/电量 2 → 0|水量 2 → 3/);
+          await capture(join(out,'depot-'+(en?'en':'zh-CN')+'.png'));
+        }
+        await click('#inspection-action');assert.equal((await saved()).current.turn,current.turn+1);
+        if(i===1){
+          assert.match(await evaluate('document.querySelector("#game-note").innerText'),en?/vent/i:/关掉蓄水阀/);
+          assert(await evaluate('document.querySelector("#inspection-action").hidden'));
+        }
+      }
+      await click('#map-markers [data-kind=exit]');await click('#inspection-action');await settled();
+      const end=(await saved()).current;assert(end.won);
+      assert.deepEqual([end.values.water,end.values.power],[path.water,path.power]);
+      await click('#open-memory');
+      assert(await evaluate('Boolean(document.querySelector(\'#memory-choices [data-fact=resource_'+path.keep+']\'))'));
+    }
+  });
   scene=level;remembered=fact;
   const artifact=process.argv.find(a=>a.startsWith('--replay-model='))?.slice('--replay-model='.length);
   if(artifact)await check('previously accepted real-model rules and drawings replay without new model calls',async()=>{
     const data=JSON.parse(await readFile(artifact,'utf8'));scene=data.level;remembered=data.request.remembered;assert.equal(scene.source,'model');await playScene();await load();await capture(join(out,'historical-model-zh.png'));await select('#language','en');await capture(join(out,'historical-model-en.png'));
   });
   scene=level;remembered=fact;await load();await capture(join(out,'desktop-zh.png'));await select('#language','en');await capture(join(out,'desktop-en.png'));await load(undefined,390,844);await capture(join(out,'phone.png'));
+  await check('the offline depot link keeps its own progress and never touches the main save or provider',async()=>{
+    const normal=await rawSave(),base='http://127.0.0.1:'+server.address().port;
+    await evaluate('localStorage.setItem("one-sentence-world/backup/0.6","keep-this-backup")');
+    const injected=await command('Page.addScriptToEvaluateOnNewDocument',{source:`
+      if(location.search==='?demo=depot'){
+        globalThis.apiCalls=[];
+        const nativeFetch=fetch;
+        globalThis.fetch=(url,...args)=>{
+          if(new URL(url,location.href).pathname.startsWith('/api/')){
+            apiCalls.push(String(url));return Promise.reject(new Error("Offline demo called the API"));
+          }
+          return nativeFetch(url,...args);
+        };
+      }`});
+    const checkIsolation=async()=>{
+      assert.deepEqual(await evaluate('apiCalls'),[]);
+      assert.equal(await rawSave(),normal);
+      assert.equal(await evaluate('localStorage.getItem("one-sentence-world/backup/0.6")'),'keep-this-backup');
+    };
+    try{
+      await command('Page.navigate',{url:base+'/?demo=depot'});await ready();
+      assert.equal(await evaluate('document.querySelector("#room-title").textContent'),'双程货运站');
+      assert.match(await evaluate('document.querySelector("#room-tag").textContent'),/试玩/);
+      assert.equal(await evaluate('document.querySelector("#next-generation-mode").value'),'offline');
+      for (const type of ['keyDown','keyUp']) await command('Input.dispatchKeyEvent',{type,key:'ArrowUp'});
+      assert.match(await evaluate('document.querySelector("#turn").textContent'),/01/);
+      await checkIsolation();
+      await command('Page.reload');await ready();
+      assert.match(await evaluate('document.querySelector("#turn").textContent'),/01/);
+      await select('#language','en');
+      assert.equal(await evaluate('document.querySelector("#room-title").textContent'),'Two-stroke depot');
+      await click('#new-game');
+      assert.match(await evaluate('document.querySelector("#restart-dialog").innerText'),/demo/i);
+      await click('#restart-dialog [value=confirm]');
+      await poll(()=>evaluate('document.querySelector("#turn").textContent.includes("00")'),'Demo did not restart');
+      await checkIsolation();
+      await click('#return-to-game');
+      await poll(()=>evaluate('!location.search&&Boolean(document.querySelector("#room-title")?.textContent)'),'Demo could not return to game');
+      assert.equal(await rawSave(),normal);
+    }finally{await command('Page.removeScriptToEvaluateOnNewDocument',{identifier:injected.identifier})}
+  });
   assert.deepEqual(page.errors,[]);if(checks.some(c=>!c.passed))throw Error('Gameplay UI regressions failed');
 }finally{await writeFile(join(out,'checks.json'),JSON.stringify(checks,null,2));await page.close();server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}

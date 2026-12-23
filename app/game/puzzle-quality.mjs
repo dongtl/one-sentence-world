@@ -13,6 +13,32 @@ const hash=text=>{let a=2166136261,b=0x9e3779b9;for(let i=0;i<text.length;i++){
   a=Math.imul(a^text.charCodeAt(i),16777619);b=Math.imul(b^text.charCodeAt(i),2246822519);
 }return (a>>>0).toString(16).padStart(8,'0')+(b>>>0).toString(16).padStart(8,'0');};
 const shortHash=value=>typeof value==='string'&&/^[a-f0-9]{16}$/.test(value);
+export function readInteractionPattern(pattern){
+  if(typeof pattern!=='string'||!/^[a-nR]{1,128}$/.test(pattern))return;
+  let next=97;
+  for(const letter of pattern){
+    if(letter==='R')continue;
+    const code=letter.charCodeAt(0);
+    if(code>next)return;
+    if(code===next)next++;
+  }
+  if(next>97)return pattern;
+}
+const patternEntry=pattern=>readInteractionPattern(pattern)?{pattern}:{};
+
+// Repeated letters mean a return to the same station. No room IDs, names,
+// locations or player inputs are collected. This is a solver witness only.
+export function interactionPattern(solution){
+  const letters=new Map();
+  let pattern='';
+  for(const action of solution){
+    if(action.type==='restore')pattern+='R';
+    if(action.type!=='interact')continue;
+    if(!letters.has(action.id))letters.set(action.id,String.fromCharCode(97+letters.size));
+    pattern+=letters.get(action.id);
+  }
+  return pattern;
+}
 
 export function readPuzzleHistory(input) {
   if(!Array.isArray(input))return [];
@@ -21,7 +47,7 @@ export function readPuzzleHistory(input) {
     Number.isInteger(item.interactions)&&item.interactions>=0&&item.interactions<=200&&
     Number.isInteger(item.decisions)&&item.decisions>=0&&item.decisions<=10000&&
     Number.isInteger(item.tier)&&item.tier>=1&&item.tier<=4&&typeof item.title==='string'&&item.title.length<=100)
-    .map(({v,mechanics,strategy,profile,interactions,decisions,tier,title,family})=>({v,mechanics,strategy,profile,interactions,decisions,tier,title,
+    .map(({v,mechanics,strategy,profile,interactions,decisions,tier,title,family,pattern})=>({v,mechanics,strategy,profile,interactions,decisions,tier,title,...patternEntry(pattern),
       ...(FAMILIES.includes(family)?{family}:{} )}));
 }
 
@@ -39,7 +65,7 @@ export function puzzleTarget({index=1,seed=0,history=[]}={}) {
 }
 
 export function puzzleHistoryEntry(proof,brief={}) {
-  return {v:1,mechanics:proof.mechanics,strategy:proof.strategy,profile:proof.tags.join('+'),
+  return {v:1,mechanics:proof.mechanics,strategy:proof.strategy,profile:proof.tags.join('+'),...patternEntry(proof.pattern),
     interactions:Math.min(200,proof.interactions),decisions:Math.min(10000,proof.decisions),tier:proof.tier??1,
     title:String(brief.title?.en??brief.title??brief.goal?.en??'Puzzle').slice(0,100),family:proof.family??familyFor(proof.tags)};
 }
@@ -299,6 +325,7 @@ export function analyzePuzzle(room,fact,solution,{maxStates=16000}={}) {
     new Set(object.actions.filter(action=>Object.hasOwn(action.set,id)).map(action=>action.set[id])).size>1)).length;
   return {version:1,exhaustive:true,states:graph.nodes.length,interactions,decisions:decisions.length,
     choiceWitness:decisions[0]??null,choiceSamples:decisions.slice(0,8),tags,mechanics:exact.signature,strategy:hash(selected.join('|')),tier,
+    ...patternEntry(interactionPattern(solution)),
     minInteractions:graph.distance[0],timers:usedTimers.length,reversibleRoutes,raceWindows,dependencyDepth,
     resets,resetRequired,resetAnalysis:resetRequired?'unsolved':'solved',
     family:resetRequired?'reset':terrainUsed?'crossing':
