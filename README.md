@@ -20,6 +20,21 @@ After catching, light the harbor in receive mode to keep your power. Switch back
 
 ![Echo lighthouse with six beats left and a four-step return route.](docs/images/ui-v019-echo-en.png)
 
+### Keep the water or the charge?
+
+Leave the lighthouse with **1 water and 3 charge**. With **Choose automatically**, keeping the water requires a one-fact reset in the next room. Keeping the full battery gives you a timed challenge. Compare both cards before confirming. You can edit your sentence or choose a challenge manually. No room is generated while you compare the cards.
+
+![The water card promises a required reset. The battery card promises a timed challenge.](docs/images/ui-v020-routes-en.png)
+
+| Resource kept | 0 or 1 unit | 2 or 3 units |
+| --- | --- | --- |
+| Water | Memory reset | Terrain crossing |
+| Charge | Reversible routes | Timed challenge |
+
+These are preferences. When both previous rooms already used the preferred mechanic, the other one in the row takes over. The preview shows the resulting challenge. A manual selection takes priority. Device facts keep their object and let recent play guide the next challenge. A reset before reaching the exit still stays in the same room.
+
+In v0.20, all four lighthouse endings produced different water and charge solutions in offline play. We replayed all eight paths and none worked without the retained fact. The same check runs on 80 recorded resource choices. These are sample results. Mechanics can recur. Run `npm run verify:fact-routes` to test the bilingual previews and saved results with an isolated Chromium profile.
+
 ## Try Tide scales
 
 Open [Tide scales](http://127.0.0.1:4173/?demo=balance). For a custom port, append `?demo=balance` to your game URL.

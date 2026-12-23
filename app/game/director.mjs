@@ -14,9 +14,32 @@ export function readDirectorContract(input){
   if(input==null)return null;
   try{const {version,mode}=normalizeDirector({version:input.version,mode:input.mode});return {version,mode}}catch{return null}
 }
+const routes={water:['reset','spatial'],power:['routing','timed']};
+export function readFactRoute(value){
+  return routes.water.includes(value)||routes.power.includes(value)?value:undefined;
+}
+export function resourceRoute(remembered,history){
+  const {definition,value}=remembered??{};
+  if(definition?.type!=='resource'||!Object.hasOwn(routes,definition.field)||
+    !Number.isInteger(value)||value<0||value>3)return;
+  const pair=routes[definition.field],index=value<2?0:1;
+  const recent=readPuzzleHistory(history).slice(-2);
+  return recent.length===2&&recent.every(item=>item.profile.split('+').includes(pair[index]))?
+    pair[1-index]:pair[index];
+}
 export function directorTarget(context){
   const target=puzzleTarget(context),{mode}=normalizeDirector(context.director);
-  if(mode==='auto')return target;
+  if(mode==='auto'){
+    const factRoute=resourceRoute(context.remembered,context.history);
+    if(!factRoute)return target;
+    // On a well-stocked crossing, try spending some of the carried water
+    // at the near bank before allowing a straight walk across.
+    const secondaryPacks=factRoute==='spatial'?[['exchange'],['routing'],[],['timed'],['exchange','routing'],['exchange','timed']]:
+      factRoute==='reset'?[[],['routing'],['timed'],['exchange'],['exchange','routing'],['exchange','timed']]:null;
+    return {...target,factRoute,tags:[factRoute,'resource'],...(secondaryPacks?{secondaryPacks}:{}),
+      ...(factRoute==='routing'?{requiresReversibleRouting:true}:{}),
+      ...(factRoute==='timed'?{requiresTimeWindow:true}:{})};
+  }
   if(mode==='reset'||mode==='spatial'){
     const packs=mode==='reset'?[['exchange'],['routing'],['timed'],['exchange','routing'],['exchange','timed'],['routing','timed']]:
       [['exchange'],['routing'],['timed'],['exchange','routing'],['exchange','timed']];

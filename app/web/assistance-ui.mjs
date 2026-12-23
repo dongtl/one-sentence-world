@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (c) 2026 Dong.
 import {roomReadout,conditionView,fieldLabel} from '../game/assistance.mjs';
-import {directorLabel} from '../game/director.mjs';
+import {directorLabel,readFactRoute} from '../game/director.mjs';
 import {translate} from '../game/i18n.mjs';
 const element=id=>document.getElementById(id);
 function node(tag,text,className){const n=document.createElement(tag);if(text!=null)n.textContent=text;if(className)n.className=className;return n}
@@ -147,8 +147,8 @@ export function renderAssistance({run,locale,selected,busy,rules}){
   element('director-panel').hidden=!current.won;
   element('director-mode').disabled=busy;element('director-inspiration').disabled=busy;
   const fulfilled=element('director-fulfilled'),contract=run.verification?.director;
-  fulfilled.hidden=!contract||contract.mode==='auto';
-  if(contract)fulfilled.textContent=(en?'Verified challenge: ':'已兑现的挑战：')+directorLabel(contract.mode,locale)+
-    (run.verification.source==='offline'?(en?' · Procedural recovery; inspiration was not used.':' · 本关由内置规则接手，未使用灵感。'):
-      (en?' · AI wrote the playable rules.':' · AI 编写了本关的可玩规则。'));
+  const automatic=!contract||contract.mode==='auto';
+  const route=automatic?readFactRoute(run.verification?.factRoute):contract.mode;
+  fulfilled.hidden=!route;
+  fulfilled.textContent=route?(en?'Verified challenge · ':'已验证挑战 · ')+directorLabel(route,locale):'';
 }

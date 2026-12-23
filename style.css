@@ -292,8 +292,10 @@ kbd { font: 700 11px/1.1 ui-monospace, Consolas, monospace; color: var(--text); 
 }
 .branch-choices strong { color: var(--text); font-size: 14px; }
 .branch-choices span { color: var(--muted); line-height: 1.45; }
-.branch-choices button[data-fact="water"] strong { color: var(--water); }
-.branch-choices button[data-fact="power"] strong { color: var(--gold); }
+.branch-choices button {min-width:0;overflow-wrap:anywhere;align-content:start;}
+.branch-choices .challenge-name {font-size:14px;font-weight:700;}
+.branch-choices button[data-fact="resource_water"] .challenge-name {color:var(--water);}
+.branch-choices button[data-fact="resource_power"] .challenge-name {color:var(--gold);}
 .error { color: var(--error); margin-bottom: 7px; font-size: 13px; }
 #memory-submit { width: 100%; }
 .trace-content { margin-top: 7px; font-size: 13px; }
@@ -444,6 +446,8 @@ dialog h2 { font-size: 23px; }
 .director-panel h3 { font-size: 15px; }
 .director-panel .muted { font-size: 12px; margin-top: 5px; }
 .director-panel label { display: block; font-size: 12px; margin-top: 10px; }
+.challenge-settings {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:8px;}
+.challenge-settings label {margin:0 0 4px;}
 .director-panel select, .director-panel textarea { display: block; width: 100%; min-width: 0; font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 7px; }
 .director-panel textarea { resize: vertical; }
 .director-preview { color: var(--mint); margin-top: 8px; }

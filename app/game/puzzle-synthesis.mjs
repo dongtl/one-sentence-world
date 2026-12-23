@@ -18,12 +18,18 @@ import {planWalk} from './navigation.mjs';
 function randomFor(seed,index,attempt){let state=(seed^Math.imul(index,2654435761)^Math.imul(attempt+1,2246822519))>>>0;
   return maximum=>{state^=state<<13;state^=state>>>17;state^=state<<5;return (state>>>0)%maximum;};}
 
+const recentPrisms=history=>history.slice(-6).filter(row=>row.title==='Prism return room').length;
 export function synthesizePuzzle(context){
   const program=buildProgram(context);
   // Keep specialist proposals and the original fallback budget. Only interrupt
   // another production candidate after the same work in the previous room.
   const {attempt=0,history=[]}=context;
   if(program.devices[0].key==='collector'&&attempt<8&&varietyEvidence(history).lastProductionChain){
+    // The usual reset/crossing substitutions also describe the water choice.
+    // For charge, try a prism instead. Its return trip can carry a real clock.
+    if((context.target?.factRoute==='timed'||context.target?.factRoute==='routing')&&
+      (attempt>=4||recentPrisms(history)<2))
+      return placePuzzle(synthesizeRoutingPuzzle(context),context);
     if(context.remembered.definition.type==='boolean'&&!history.some(row=>row.title===echoTitle.en)){
       const echo=placeEcho(context);
       if(echo)return echo;
@@ -112,7 +118,9 @@ function buildProgram({index,seed,remembered,history=[],target=puzzleTarget({ind
       return pressPuzzle({index,remembered});
     // If switchbacks are already common in this run, sample other
     // dependencies first. The original grammar stays in the retry budget.
-    if(!offerScale&&(attempt>=8||routing.filter(switchback).length<2))
+    const repeatPrism=target.factRoute==='routing'&&
+      (history.at(-1)?.title==='Prism return room'||recentPrisms(history)>=2);
+    if(!offerScale&&(attempt>=8||(!repeatPrism&&routing.filter(switchback).length<2)))
       return synthesizeRoutingPuzzle({index,seed,remembered,target,attempt});
   }
   if(offerScale)return balancePuzzle({index,remembered});

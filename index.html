@@ -184,20 +184,25 @@
           <p id="memory-description" class="muted" data-i18n="重置前写一句已经成立的话。只保留这一项，其他状态回到关卡起点。">重置前写一句已经成立的话。只保留这一项，其他状态回到关卡起点。</p>
           <p id="autosave-status" class="autosave-status"></p>
           <section id="director-panel" class="director-panel" hidden>
-            <label for="next-generation-mode" data-i18n="下一关的生成方式">下一关的生成方式</label>
-            <select id="next-generation-mode" aria-describedby="next-generation-note"><option value="ai" data-i18n="AI 设计">AI 设计</option><option value="offline" data-i18n="快速内置生成">快速内置生成</option></select>
+            <h3 class="sr-only" data-i18n="下一关挑战">下一关挑战</h3>
+            <div class="challenge-settings">
+              <div>
+                <label for="next-generation-mode" data-i18n="下一关的生成方式">下一关的生成方式</label>
+                <select id="next-generation-mode" aria-describedby="next-generation-note"><option value="ai" data-i18n="AI 设计">AI 设计</option><option value="offline" data-i18n="快速内置生成">快速内置生成</option></select>
+              </div>
+              <div>
+                <label for="director-mode" data-i18n="下一关想怎么玩">下一关想怎么玩</label>
+                <select id="director-mode">
+                  <option value="auto" data-i18n="自动选择">自动选择</option>
+                  <option value="exchange" data-i18n="资源博弈">资源博弈</option>
+                  <option value="routing" data-i18n="双路换向">双路换向</option>
+                  <option value="timed" data-i18n="回合竞速">回合竞速</option>
+                  <option value="reset" data-i18n="保留与重启">保留与重启</option>
+                  <option value="spatial" data-i18n="地形通路">地形通路</option>
+                </select>
+              </div>
+            </div>
             <p id="next-generation-note" class="muted"></p>
-            <h3 data-i18n="下一关挑战">下一关挑战</h3>
-            <p class="muted" data-i18n="你留下的事实会成为新谜题的条件。">你留下的事实会成为新谜题的条件。</p>
-            <label for="director-mode" data-i18n="下一关想怎么玩">下一关想怎么玩</label>
-            <select id="director-mode">
-              <option value="auto" data-i18n="自动选择">自动选择</option>
-              <option value="exchange" data-i18n="资源博弈">资源博弈</option>
-              <option value="routing" data-i18n="双路换向">双路换向</option>
-              <option value="timed" data-i18n="回合竞速">回合竞速</option>
-              <option value="reset" data-i18n="保留与重启">保留与重启</option>
-              <option value="spatial" data-i18n="地形通路">地形通路</option>
-            </select>
             <label for="director-inspiration" data-i18n="给下一关的灵感（可选）">给下一关的灵感（可选）</label>
             <textarea id="director-inspiration" rows="2" maxlength="160" aria-describedby="director-note"></textarea>
             <p id="director-note" class="muted" data-i18n="挑战类型会经过验关；灵感由 AI 参考创作，内置接手时只兑现类型。">挑战类型会经过验关；灵感由 AI 参考创作，内置接手时只兑现类型。</p>

@@ -4,7 +4,7 @@
 import {validateRoom,validateCarriedFact} from './schema.mjs';
 import {readPuzzleHistory,readInteractionPattern} from './puzzle-quality.mjs';
 import {roomTexts} from './i18n.mjs';
-import {readDirectorContract} from './director.mjs';
+import {readDirectorContract,readFactRoute} from './director.mjs';
 const object=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
 const text=(max=2048)=>value=>typeof value==='string'?value.slice(0,max):undefined;
 const number=value=>Number.isFinite(value)?value:undefined;
@@ -46,13 +46,13 @@ const factBinding=shape({definitionId:text(64),subjectId:text(64),objectId:nulla
 const factProof=shape({carried:factBinding,next:nullable(factBinding),difference});
 const assetProof=array(shape({kind:text(64),label:text(120),step:integer,mode:text(16),wasActive:boolean,active:boolean,opensCrossing:boolean}),3);
 export const projectVerification=shape({source:text(12),provenance,qualityVersion:integer,quality,brief,design:projectProgram,director:readDirectorContract,
-  impact,factProof,assetProof,diagnosticId:nullable(text(64)),diagnosticSaved:nullable(boolean),attempts,collaboration:stages});
+  factRoute:readFactRoute,impact,factProof,assetProof,diagnosticId:nullable(text(64)),diagnosticSaved:nullable(boolean),attempts,collaboration:stages});
 export function projectRoom(value){try{const room=validateRoom(value);if(room.translations)room.translations.en=Object.fromEntries(roomTexts(room)
   .filter(key=>Object.hasOwn(room.translations.en,key)).map(key=>[key,room.translations.en[key]]));return room;}catch{return undefined;}}
 export function projectFact(value){try{const fact=validateCarriedFact(value);if(fact.translations){const keys=[fact.subject?.label,fact.definition.label,...fact.definition.statements];
   fact.translations.en=Object.fromEntries(keys.filter(key=>key&&Object.hasOwn(fact.translations.en,key)).map(key=>[key,fact.translations.en[key]]));}return fact;}catch{return undefined;}}
 export const projectGenerationRecord=shape({id:nullable(text(64)),index:integer,seed:integer,qualityVersion:integer,director:readDirectorContract,
-  source:text(12),model:nullable(text(120)),target:shape({tier:integer,tags:array(text(16),5),minInteractions:integer,minDecisions:integer,requiresReversibleRouting:boolean,requiresTimeWindow:boolean}),
+  source:text(12),model:nullable(text(120)),target:shape({tier:integer,tags:array(text(16),5),minInteractions:integer,minDecisions:integer,requiresReversibleRouting:boolean,requiresTimeWindow:boolean,factRoute:readFactRoute}),
   history:readPuzzleHistory,remembered:projectFact,brief:nullable(brief),quality:nullable(quality),
   programs:array(shape({attempt:integer,program:projectProgram,compiled:boolean,rejection:text(900)}),4),
   design:nullable(projectProgram),room:nullable(projectRoom),attempts,searchFailures:array(shape({attempt:integer,reason:text(900)}),512),

@@ -9,6 +9,7 @@ export function languageFor(preference) {
 }
 
 const english = new Map(Object.entries({
+  '水箱有 1 格水':'The tank has 1 unit of water','电池还有 1 格电':'The battery has 1 unit of charge',
   '资源状态':'Resources',
   '关卡信息':'Room info','收起信息':'Close info','向上查看设备':'Show earlier devices','向下查看设备':'Show later devices',
   '走到设备旁':'Approach device','操作设备':'Operate device',

@@ -17,7 +17,7 @@ import {renderAssistance,renderOperationNote,turnCost} from './assistance-ui.mjs
 import {deviceRules} from '../game/assistance.mjs';
 import {deviceRoutes,planWalk} from '../game/navigation.mjs';
 import {hintInWorker} from './hints.mjs';
-import {normalizeDirector,directorLabel} from '../game/director.mjs';
+import {normalizeDirector,directorLabel,resourceRoute} from '../game/director.mjs';
 import {rememberCommand,undoCommand} from './undo.mjs';
 import {createThemeController} from './themes.mjs';
 import {attachViewportLayout,keepMarkerInView} from './viewport.mjs';
@@ -618,6 +618,7 @@ function render() {
     ? (index === 0 ? '把一句真实的事实带到下一关，它会成为新房间的初始条件。也可以自己写。' :
       '选择一条真实的资源或装置状态。下一关从这条事实开始，其余记忆被替换。')
     : '写下一条已经成立的事实。重置后保留这一项，角色和其余状态回到本关起点。');
+  element('autosave-status').hidden=current.won&&!storageWasBlocked;
   setText(element('autosave-status'), storageWasBlocked ? '当前浏览器无法保存进度。' :
     '游玩进度会自动保存；这里选择重置时留下的状态。');
   element('save-warning').hidden = !saveContext.warning;
@@ -674,10 +675,18 @@ function memoryText(field) {
   return memorySentence(field, run.current.values[field], language);
 }
 
-function offeredBranch(fact) {
-  // Every transition from this UI requests the free-program protocol. A carried
-  // resource must not advertise the legacy fixed bridge/circuit schedule.
-  return null;
+function challengePreview(fact,mode='auto') {
+  if (!run.current.won) return null;
+  const route=mode==='auto'?resourceRoute(fact,run.puzzleHistory):mode;
+  if (!route) return null;
+  const consequences={
+    reset:['必须在关内保留一句再重置。','Keep one fact through a required reset.'],
+    spatial:['打通水道，到对岸完成任务。','Open a crossing and work on the far bank.'],
+    routing:['来回换向，让不同线路协作。','Switch between routes to make them work together.'],
+    timed:['算好路程，在倒计时结束前完成操作。','Plan your walk and act before the timer runs out.'],
+    exchange:['用一种资源换另一种，留够出口所需。','Trade one resource for the other and budget for the exit.']
+  };
+  return {label:directorLabel(route,language),description:consequences[route][language==='en'?1:0]};
 }
 
 function renderMemoryChoices() {
@@ -700,10 +709,17 @@ function renderMemoryChoices() {
     const title = document.createElement('strong');
     title.textContent = factSentence(fact,language,run.room);
     const detail = document.createElement('span');
-    const branch = offeredBranch(fact);
-    detail.textContent = branch ? translated(branch.label) + ' · ' + translated(branch.description) :
-      (language === 'en' ? 'Source · ' : '来源 · ') + translated(fact.subject?.label ?? fact.definition.label);
-    button.replaceChildren(title,detail);
+    const branch=challengePreview(fact,element('director-mode').value);
+    if (branch && fact.definition.type==='resource') {
+      const label=document.createElement('span');
+      label.className='challenge-name';
+      label.textContent='→ '+branch.label;
+      detail.textContent=branch.description;
+      button.replaceChildren(title,label,detail);
+    } else {
+      detail.textContent=(language==='en'?'Source · ':'来源 · ')+translated(fact.subject?.label??fact.definition.label);
+      button.replaceChildren(title,detail);
+    }
     button.dataset.type = fact.definition.type;
     return button;
   });
@@ -883,9 +899,9 @@ async function readPhrase(phrase) {
 function revealPreview(record) {
   const { phrase, fact } = record;
   const won = run.current.won;
-  const branch = won ? offeredBranch(fact) : null;
+  const branch = challengePreview(fact,record.director?.mode);
   preview = record;
-  setText(element('preview-title'), branch ? '前往' + branch.label : won ? '预览下一关的记忆' : '预览保留后的世界');
+  setText(element('preview-title'), won ? '预览下一关的记忆' : '预览保留后的世界');
   element('preview-phrase').textContent = '「' + phrase + '」';
   const compare = !won && run.room.technique === 'greenhouse';
   element('preview-comparison').hidden = !compare;
@@ -917,13 +933,14 @@ function revealPreview(record) {
   element('preview-identity').hidden = !won;
   element('director-preview').hidden=!won;
   if(won)element('director-preview').textContent=(language==='en'?'Next challenge: ':'下一关挑战：')+
-    directorLabel(record.director?.mode??'auto',language)+' · '+translated(record.generationMode==='offline'?'快速内置生成':'AI 设计')+
+    (branch?.label??directorLabel('auto',language))+' · '+translated(record.generationMode==='offline'?'快速内置生成':'AI 设计')+
     (record.director?.inspiration&&record.generationMode!=='offline'?(language==='en'?' · Creative inspiration attached.':' · 已附上你的灵感。'):'');
   element('preview-carry').hidden = !won;
   element('preview-reset').hidden = won;
-  setText(element('preview-confirm'), branch ? '带这句去' + branch.label : won ? '确认并进入下一关' :
+  setText(element('preview-confirm'), won ? '确认并进入下一关' :
     '重置并保留这一句');
-  setText(element('preview-consequence'), branch ? branch.description : won ? '新的房间会从这句记录的状态开始。' :
+  if(branch)element('preview-consequence').textContent=branch.description;
+  else setText(element('preview-consequence'), won ? '新的房间会从这句记录的状态开始。' :
     resetConsequence(run.room, run.current, fact));
   if (!won) {
     renderStateChanges(element('preview-states'), factChangeRows(run.current, fact));
@@ -1204,6 +1221,7 @@ window.addEventListener('pagehide',event=>{walking.cancel();hintController?.abor
 window.addEventListener('pageshow',event=>{if(event.persisted)refreshHint()});
 element('stop-walk').addEventListener('click',()=>walking.cancel());
 element('next-generation-mode').addEventListener('change',()=>{generationChoiceTouched=true;render()});
+element('director-mode').addEventListener('change',renderMemoryChoices);
 audioMenu.addEventListener('toggle',()=>{if(audioMenu.open){roomDetails.open=false;walking.cancel();playPanels.close({restoreFocus:false});}});
 roomDetails.addEventListener('toggle',()=>{if(roomDetails.open){audioMenu.open=false;walking.cancel();playPanels.close({restoreFocus:false});}});
 languagePicker.addEventListener('change', () => {

@@ -10,11 +10,19 @@ test('已记录两条二十关链的八十个水电记忆选择都能生成下�
   const fixture=JSON.parse(readFileSync(new URL('./fixtures/puzzle-resource-transitions.json',import.meta.url)));
   const cases=fixture.cases.map(({context,remembered})=>{const data=fixture.contexts[context];return {...data,remembered,
     library:Object.fromEntries(Object.entries(data.library).map(([key,index])=>[key,fixture.assets[index]])),recent:data.recent.map(index=>fixture.signatures[index])};});
-  const failures=[];
-  for(const request of cases)try{const level=await generateRoom(request);assert(level.quality.exhaustive);
+  const failures=[],pairs=new Map();
+  for(const [i,request] of cases.entries())try{const level=await generateRoom(request);assert(level.quality.exhaustive);
     assert(replay(level.room,level.solution,request.remembered).state.won);
+    assert(!replay(level.room,level.solution).state.won);
+    const id=fixture.cases[i].context,pair=pairs.get(id)??{};
+    pair[request.remembered.definition.field]=[level.room.title,level.quality.pattern];
+    pairs.set(id,pair);
   }catch(error){failures.push({index:request.index,field:request.remembered.definition.field,value:request.remembered.value,error:error.message});}
   assert.deepEqual(failures,[]);
+  for(const [id,{water,power}] of pairs){
+    assert.notEqual(water[0],power[0],'Same title for water and charge at '+id);
+    assert.notEqual(water[1],power[1],'Same device order for water and charge at '+id);
+  }
 });
 test('真实模型房间完成计时任务后，再次重启无关时钟不能算选择',()=>{
   const {room,fact}=JSON.parse(readFileSync(new URL('./fixtures/puzzle-timer-choice.json',import.meta.url)));

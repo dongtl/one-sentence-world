@@ -5,7 +5,7 @@ import {assertInheritance} from '../game/facts.mjs';
 import {checkDraft} from '../game/harness.mjs';
 import {generationPlan} from '../game/rooms.mjs';
 import {mergeAssetLibrary, validateCarriedFact} from '../game/schema.mjs';
-import {puzzleTarget,readPuzzleHistory,reviewPuzzle,puzzleHistoryEntry} from '../game/puzzle-quality.mjs';
+import {readPuzzleHistory,reviewPuzzle,puzzleHistoryEntry} from '../game/puzzle-quality.mjs';
 import {compilePuzzle} from '../game/puzzle-program.mjs';
 import {validateRoom} from '../game/schema.mjs';
 import {projectProgram,projectVerification} from '../game/diagnostic-data.mjs';
@@ -27,7 +27,8 @@ export async function advanceRun(run, request, {generateRemote, generateOffline,
     ...(request.generationMode!=null?{generationMode:request.generationMode}:{}),
     recent: [...run.recent],library: structuredClone(library),...(request.qualityVersion===1?
       {qualityVersion:1,history:readPuzzleHistory(run.puzzleHistory),...(request.director!=null?{director:normalizeDirector(request.director)}:{})}:{})};
-  const plan = body.qualityVersion===1?{technique:'generated'}:generationPlan(body);
+  const target=body.qualityVersion===1?directorTarget(body):null;
+  const plan = target?{technique:'generated'}:generationPlan(body);
   function checkedLevel(result, offline) {
     signal?.throwIfAborted();
     if (!result || !['model','offline'].includes(result.source) || result.protocolVersion !== 2) throw new Error('生成结果未通过本地复核，请重试');
@@ -47,7 +48,7 @@ export async function advanceRun(run, request, {generateRemote, generateOffline,
           result.brief[key][locale].length<=640&&(locale!=='en'||!/[\u3400-\u9fff]/u.test(result.brief[key][locale])))))
         throw new Error('生成结果未通过本地复核，请重试');
       if(body.director&&stable(readDirectorContract(result.director))!==stable(readDirectorContract(body.director)))throw new Error('生成关卡未兑现所选挑战要求');
-      quality=reviewPuzzle(checked.room,fact,checked.solution,{history:body.history,target:directorTarget(body)});
+      quality=reviewPuzzle(checked.room,fact,checked.solution,{history:body.history,target});
     }
     const source = offline ? 'offline' : result.source;
     return {...result,...checked,...(quality?{qualityVersion:1,quality,brief:boundPlan.brief,design:projectProgram(boundPlan.program)}:{}),source,provenance: {source,
@@ -77,7 +78,7 @@ export async function advanceRun(run, request, {generateRemote, generateOffline,
       assetProof: level.assetProof,factProof: level.factProof,source: level.source,provenance: level.provenance,
       collaboration: level.collaboration ?? [],...(body.qualityVersion===1?{
         qualityVersion:1,quality:level.quality,brief:level.brief,design:level.design,...(body.director?{director:readDirectorContract(body.director)}:{}),
-        diagnosticId:level.diagnosticId??null,diagnosticSaved:level.diagnosticSaved??null}:{} )}};
+        factRoute:target.factRoute,diagnosticId:level.diagnosticId??null,diagnosticSaved:level.diagnosticSaved??null}:{} )}};
   if(body.qualityVersion===1)nextRun.verification=projectVerification(nextRun.verification);
   return {nextRun,level};
 }

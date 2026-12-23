@@ -11,7 +11,8 @@ import {captureFact,assertInheritance} from '../app/game/facts.mjs';
 import {greenhouse} from '../app/game/rooms.mjs';
 import {missingEnglish} from '../app/game/i18n.mjs';
 import {mergeAssetLibrary} from '../app/game/schema.mjs';
-import {puzzleTarget,puzzleHistoryEntry,reviewPuzzle} from '../app/game/puzzle-quality.mjs';
+import {puzzleHistoryEntry,reviewPuzzle} from '../app/game/puzzle-quality.mjs';
+import {directorTarget} from '../app/game/director.mjs';
 import {modelFromEnvironment} from '../app/server/provider.mjs';
 import {createGenerationLogger} from '../app/server/generation-log.mjs';
 import {createGameServer,loadOptionalEnvironment} from '../server.mjs';
@@ -24,7 +25,7 @@ export function inspectPuzzleLevel(level,request){
   assertInheritance(checked.room,request.remembered);assert.deepEqual(missingEnglish(checked.room),[]);
   const witness=replay(checked.room,level.solution,request.remembered);
   assert(witness.valid&&witness.state.won);assert(!replay(checked.room,level.solution).state.won);
-  const quality=reviewPuzzle(checked.room,request.remembered,checked.solution,{history:request.history,target:puzzleTarget(request)});
+  const quality=reviewPuzzle(checked.room,request.remembered,checked.solution,{history:request.history,target:directorTarget(request)});
   assert(checked.factProof.next);const nextFact=captureFact(checked.room,witness.state,checked.factProof.next.definitionId);
   assert.notEqual(nextFact.definition.subjectId,request.remembered.definition.subjectId);
   return {quality,nextFact,end:witness.state,signature:checked.signature};

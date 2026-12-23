@@ -1,0 +1,104 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// Copyright (c) 2026 Dong. Own disposable profile, loopback server and demo save.
+import assert from 'node:assert/strict';
+import {once} from 'node:events';
+import {mkdir} from 'node:fs/promises';
+import {createGameServer} from '../server.mjs';
+import {ownedBrowser,poll} from './helpers/owned-browser.mjs';
+import {SAVE_KEY} from '../app/web/saves.mjs';
+import {echoRun} from '../app/web/offline-demo.mjs';
+import {findPlayableSolution,replay} from '../app/game/engine.mjs';
+import {directorLabel} from '../app/game/director.mjs';
+
+const out='work/fact-routes',run=echoRun(),key='demo/echo/'+SAVE_KEY;
+const actions=findPlayableSolution(run.room,run.startFact).actions;
+const beacon=run.room.objects.find(o=>o.kind==='relay'&&o.actions.length);
+actions.splice(actions.findLastIndex(a=>a.id===beacon.id),0,{type:'wait'});
+run.current=replay(run.room,actions,run.startFact).state;
+assert(run.current.won);
+assert.deepEqual([run.current.values.water,run.current.values.power],[1,3]);
+
+const calls=[],server=createGameServer({provider:{}}).listen(0,'127.0.0.1');
+await once(server,'listening');
+server.on('request',req=>{if(req.url.startsWith('/api/'))calls.push(req.url)});
+let page;
+try {
+  await mkdir(out,{recursive:true});
+  page=await ownedBrowser();
+  const {command,evaluate,click,select,capture}=page;
+  const ready=()=>poll(()=>evaluate('Boolean(document.querySelector("#room-title")?.textContent)'),'No room');
+  const saved=()=>evaluate('JSON.parse(localStorage.getItem("'+key+'"))');
+  const text=selector=>evaluate('document.querySelector('+JSON.stringify(selector)+').textContent');
+  const card=field=>'#memory-choices [data-fact=resource_'+field+']';
+  const preview=()=>poll(()=>evaluate('document.querySelector("#memory-dialog").open'),'No preview');
+  const edit=async()=>{
+    await evaluate(`new Promise(resolve=>{
+      const dialog=document.querySelector('#memory-dialog');
+      dialog.addEventListener('close',()=>resolve(true),{once:true});
+      dialog.querySelector('[value=edit]').click();
+    })`);
+    await poll(()=>evaluate('!document.querySelector("#memory-dialog").open && document.activeElement.id==="memory-phrase"'),'Edit failed');
+    assert.equal((await saved()).index,1);
+  };
+  const size=async(width,height)=>{
+    await command('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:width<800});
+    await evaluate('new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))');
+    const fits=await evaluate(`(()=>{
+      const sheet=document.querySelector('#memory-sheet');
+      return sheet.scrollWidth<=sheet.clientWidth+1 && [...sheet.querySelectorAll('button[data-fact]')].every(b=>
+        b.checkVisibility() && b.scrollWidth<=b.clientWidth+1 && b.scrollHeight<=b.clientHeight+1)
+    })()`);
+    assert(fits,'Clipped memory choices at '+width+' x '+height);
+  };
+  await command('Page.navigate',{url:'http://127.0.0.1:'+server.address().port+'/?demo=echo'});await ready();
+  await evaluate('localStorage.setItem("'+SAVE_KEY+'","reserved")');
+  for(const lang of ['zh-CN','en']){
+    await evaluate('localStorage.setItem("'+key+'",'+JSON.stringify(JSON.stringify(run))+')');
+    await command('Page.reload');await ready();
+    await select('#language',lang);
+    const label=mode=>directorLabel(mode,lang);
+    await click('#open-memory');
+    assert((await text(card('water'))).includes(label('reset')),'No reset forecast');
+    assert((await text(card('power'))).includes(label('timed')),'No timer forecast');
+    for(const theme of ['forest','paper','graphite']){
+      await select('#theme',theme);
+      for(const [w,h] of [[320,568],[390,844],[1366,768]])await size(w,h);
+    }
+    await select('#theme',lang==='en'?'graphite':'paper');
+    await size(1280,800);
+    await capture(out+'/'+lang+'.png');
+    await select('#director-mode','routing');
+    for(const field of ['water','power'])assert((await text(card(field))).includes(label('routing')));
+    await click(card('water'));await preview();
+    assert((await text('#director-preview')).includes(label('routing')));
+    await edit();
+    await select('#director-mode','auto');
+    await click(card('water'));await preview();
+    assert((await text('#director-preview')).includes(label('reset')));
+    const consequence=await text('#preview-consequence');
+    await edit();
+    await evaluate(`document.querySelector('#memory-phrase').value=document.querySelector('[data-fact=resource_power] strong').textContent;
+      document.querySelector('#memory-form').requestSubmit()`);
+    await preview();
+    assert((await text('#director-preview')).includes(label('timed')));
+    assert.notEqual(await text('#preview-consequence'),consequence);
+    if(lang==='zh-CN'){await edit();await click(card('water'));await preview()}
+    const expected=lang==='en'?'timed':'reset';
+    await click('#preview-confirm');
+    await poll(async()=> (await saved()).index===2,'No verified room',30000);
+    assert.equal((await saved()).verification.factRoute,expected);
+    await command('Page.reload');await ready();
+    await click('#room-details summary');
+    assert(await evaluate('document.querySelector("#director-fulfilled").checkVisibility()'));
+    assert((await text('#director-fulfilled')).includes(label(expected)));
+    await click('#room-details-close');
+    await click('#open-memory');
+    assert(!(await text(card('water'))).includes(label('reset')));
+    await click(card('water'));await preview();
+    assert(await evaluate('document.querySelector("#director-preview").hidden'));
+    console.log('PASS',lang,expected,'after edits, confirmation, reload and in-room reset preview');
+  }
+  assert.equal(await evaluate('localStorage.getItem("'+SAVE_KEY+'")'),'reserved');
+  assert.deepEqual(calls,[]);assert.deepEqual(page.errors,[]);
+  console.log('PASS 18 theme, locale and size combinations, no API requests or gameplay save changes');
+} finally {await page?.close();server.close()}
