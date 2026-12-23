@@ -146,6 +146,54 @@ test('the designer is told how to keep an automatic resource necessary, never fo
   assert.doesNotMatch(messages[1][0].content,/no winning route without the carried/i);
 });
 
+test('reset repair receives the actual bypass without invented missing mechanics',async()=>{
+  const req=request('water',1),feedback=[];
+  const fresh=synthesizePuzzle({...req,target:directorTarget(req),attempt:0});
+  const broken=structuredClone(fresh);
+  broken.devices.find(d=>d.key==='reservoir').actions.push({
+    when:[['water','=',0]],set:{water:1},add:{},text:{zh:'恢复',en:'Restore'}
+  });
+  const level=await generateRoom(req,{provider:{
+    modelName:'fixture',
+    async planPuzzle({feedbackEvidence}){
+      feedback.push(feedbackEvidence);
+      return feedback.length===1?broken:fresh;
+    },
+    async draw(){return deviceRecipe;}
+  }});
+  assert.equal(feedback.length,2);
+  assert.equal(feedback[0].resetPlan.replenishedDefault,3);
+  const evidence=feedback[1];
+  assert.equal(evidence.reason,'memory-bypass');
+  assert.equal(evidence.withoutMemory.route[0].device,'reservoir');
+  assert.equal(evidence.withoutMemory.route[0].operation,1);
+  assert(evidence.withoutMemory.route.some(step=>step.reset));
+  assert.equal(evidence.missingTags,undefined);
+  assert.equal(evidence.measured,undefined);
+  assert.equal(level.source,'model');
+  assert(level.quality.resetRequired);
+  assert.equal(level.impact.type,'required');
+});
+
+test('the first timed production challenge explains the real order and deadline',async()=>{
+  let run={...demo,seed:20261204,
+    current:replay(demo.room,findPlayableSolution(demo.room,demo.startFact).actions,demo.startFact).state};
+  for(let turn=0;turn<2;turn++){
+    const remembered=captureFact(run.room,run.current,'resource_power');
+    const {level,nextRun}=await advanceRun(run,{...request('power',remembered.value,run.seed,run.index+1),
+      remembered,generationMode:'offline'},{generateOffline:body=>generateRoom(body)});
+    run={...nextRun,current:replay(nextRun.room,level.solution,remembered).state};
+    assert(run.current.won);
+  }
+  const {design,brief}=run.verification;
+  assert.equal(run.startFact.value,0);
+  const duration=design.devices.find(d=>d.key==='collector').actions[0].set.window;
+  assert(duration>0);
+  assert.match(brief.challenge.zh,new RegExp('采集.*'+duration+' 回合.*处理'));
+  assert.match(brief.challenge.en,new RegExp('Collection starts a '+duration+'-turn.*process','i'));
+  assert.doesNotMatch(brief.challenge.en,/Prepare the resources before/i);
+});
+
 test('after opening the canal, trading now and crossing first both lead to a win',async()=>{
   const req=request(),{room,solution}=await generateRoom(req);
   const first=solution.findIndex(a=>a.type==='interact');

@@ -69,8 +69,12 @@ export async function generatePuzzleRoom(request,{provider,onProgress,signal,onD
         if(previous){try{current=compilePuzzle(previous,context);const checked=inspect(current.room,current,false);lastEvidence={kind:'retained-draft',message:'Keep the verified rules valid while revising.',measured:checked.quality};}
           catch(error){seedFeedback=String(error.message).slice(0,900);lastEvidence=engineRepairEvidence({program:previous,plan:current,fact:remembered,target,error});}}
         const adapter={async design({attempt,feedback},activeSignal){
+          // Reset guidance starts with synthetic empty tags. A real bypass
+          // precedes quality scoring, so keep those tags out of its evidence.
+          const feedbackEvidence=designContract&&lastEvidence?.reason!=='memory-bypass'
+            ?{...designContract,...lastEvidence}:lastEvidence;
           const proposal=await provider.planPuzzle({...context,attempt,feedback:feedback??seedFeedback,
-            feedbackEvidence:designContract||lastEvidence?{...designContract,...lastEvidence}:null,previous},activeSignal);
+            feedbackEvidence,previous},activeSignal);
           const program=expandProgramPatch(proposal,previous);
           previous=program;const artifact={attempt:attempt+1,program};programs.push(artifact);
           try{current=compilePuzzle(program,context);artifact.compiled=true;

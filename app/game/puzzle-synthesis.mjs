@@ -269,13 +269,20 @@ function buildProgram({index,seed,remembered,history=[],target=puzzleTarget({ind
     (gated?'采集后可回流。':'')+'用一格'+name(outputResource)+'回收两格'+name(inputResource)+'，容量最多三格。先检查采集状态与剩余工序。',
     (gated?'Collect first. ':'')+'Spend 1 '+nameEn(outputResource)+' to recover 2 '+nameEn(inputResource)+', capped at 3. Check collection state and remaining work first.',null,
     [action([...collected,[outputResource,'>=',1],[inputResource,'<=',2]],{},{[outputResource]:-1,[inputResource]:2},'回流完成，检查资源配比。','Recirculation completed. Check the resource balance.')]));
+  const sequence=gated&&timed?{
+    zh:'采集后开始 '+window+' 回合倒计时，请在倒计时结束前完成处理。',
+    en:'Collection starts a '+window+'-turn timer. Finish processing before it expires.'
+  }:{
+    zh:(ordered?'处理必须发生在采集之后。':'')+(timed?'准备好资源再启动有限回合窗口。':''),
+    en:(ordered?'Processing must follow collection. ':'')+(timed?'Prepare the resources before starting the timed window.':'')
+  };
   const challengeZh='为'+products[0]+'分配有限水电，注意资源的三格上限。'+
     (routing?'两台设备使用不同线路，提前选择切换顺序。':'')+(exchange?'转换会改变资源配比，先比较收益和消耗。':'')+
-    (ordered?'处理必须发生在采集之后。':'')+(timed?'准备好资源再启动有限回合窗口。':'');
+    sequence.zh;
   const challengeEn='Allocate limited water and power to the '+products[1].toLowerCase()+', respecting the cap of 3. '+
     (routing?'Devices require different lines; choose the switching order. ':'')+
     (exchange?'Compare conversion costs and yields before spending resources. ':'')+
-    (ordered?'Processing must follow collection. ':'')+(timed?'Prepare the resources before starting the timed window.':'');
+    sequence.en;
   return {programVersion:1,title:{zh:products[0]+'调度室',en:products[1]+' control room'},
     intro:{zh:'利用继承状态完成采集、处理和'+products[0]+'目标，再走到出口。',en:'Use the carried state to collect, process and complete the '+products[1].toLowerCase()+', then leave.'},
     challenge:{zh:challengeZh,en:challengeEn},resources:resourceStarts,fields,devices,layout:['open','ring','split'][random(3)],
