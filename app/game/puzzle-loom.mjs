@@ -28,7 +28,7 @@ function shuttle(key,ids,display){
   return {key,kind:single?'crank':'switch',label,hint,stateField:display,actions};
 }
 
-export function loomPuzzle({remembered,index,seed,target}){
+export function loomPuzzle({remembered,index,seed,target},beats=9){
   const charge=remembered.value,timed=target?.requiresTimeWindow===true;
   // All starting patterns are different. Both pairs affect B, so only
   // the single needle can change the parity needed for the first imprint.
@@ -38,7 +38,6 @@ export function loomPuzzle({remembered,index,seed,target}){
   const [a,b,c]=bits(initial);
   const fields={a:bit('A','A',a),b:bit('B','B',b),c:bit('C','C',c),
     woven:bit('底纹已记录','Base recorded'),sent:bit('星门已点亮','Star gate lit')};
-  const beats=9;
   if(timed)fields.pulse={start:0,max:beats,label:pair('星门余拍','Gate beats')};
   const imprint=action([eq('memory',charge),eq('woven',0),...pattern(base)],{woven:1,...(timed?{pulse:beats}:{})},
     {water:-1,power:1},'已记下底纹。继续翻灯，选择水纹或电纹。','Base recorded. Toggle the lights for a water or charge finish.');

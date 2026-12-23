@@ -203,3 +203,56 @@ test('a matching pattern cannot claim the gate is ready when the walk consumes i
   assert.equal(view.arrival,0);
   assert(!view.goals.some(g=>g.ready));
 });
+
+test('a free retry from the far side of the loom leaves a beat to light the gate',async()=>{
+  const req={...request(3),seed:414};
+  const {room,solution}=await generateRoom(req);
+  const station=room.objects.find(o=>o.kind==='console'),gate=room.objects.find(o=>o.stateField===room.exit.when[0][0]);
+  assert.deepEqual(station.at,[6,3]);
+  const [clock]=room.timers;
+  let ready,last;
+  replay(room,solution,req.remembered,({state},action)=>{
+    if(action.type==='interact'&&action.id===gate.id)ready=last;
+    last=state;
+  });
+  assert(ready);
+  while(ready.values[clock]>0)ready=advance(room,ready,{type:'wait'}).state;
+  const origin=planWalk(room,ready,[5,3]).arrival;
+  const retry=advance(room,origin,{type:'interact',id:station.id});
+  assert.equal(retry.interactionIndex,1);
+  const walk=planWalk(room,retry.state,gate.at,true);
+  assert.equal(walk.actions.length,9);
+  assert.equal(walk.arrival.values[clock],1);
+  assert(advance(room,walk.arrival,{type:'interact',id:gate.id}).changed);
+});
+
+test('a goal is ready only if its action wins the first-match check at the device',async()=>{
+  const {loomRun}=await import('../app/web/offline-demo.mjs');
+  const {loomGuide}=await import('../app/game/loom-guide.mjs');
+  const {deviceRules}=await import('../app/game/assistance.mjs');
+  const {room,current}=loomRun();
+  const [station,ab,b,,gate]=room.objects.filter(o=>o.actions.length);
+  const a=ab.stateField;
+  let state=current;
+  function use(o){
+    const arrival=planWalk(room,state,o.at,true).arrival;
+    const result=advance(room,arrival,{type:'interact',id:o.id});
+    assert(result.changed);
+    state=result.state;
+  }
+  function check(o,id){
+    assert(loomGuide(room,state).goals.find(g=>g.id===id).ready);
+    const value=state.values[a];
+    o.actions.unshift({when:[[station.stateField,'=',state.values[station.stateField]],[a,'=',value]],
+      set:{[a]:1-value},add:{},text:'toggle'});
+    const rules=deviceRules(room,state,o.id);
+    const view=loomGuide(room,state,rules);
+    const result=advance(room,rules.route.arrival,{type:'interact',id:o.id});
+    assert.equal(result.interactionIndex,0);
+    assert.equal(view.next[0],result.state.values[a]);
+    assert.equal(view.goals.find(g=>g.id===id).ready,false,id);
+    o.actions.shift();
+  }
+  use(ab);use(b);check(station,'base');
+  use(station);use(ab);check(gate,'water');
+});

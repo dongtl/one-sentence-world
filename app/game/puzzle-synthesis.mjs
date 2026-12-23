@@ -37,7 +37,24 @@ function chargeAlternative(context,program,variety){
     return placePuzzle(program,context);
   if(attempt!==0||history.slice(-5).some(row=>row.title===loomTitle.en))
     return recentAlternatives(history)?placePuzzle(program,context):alternateFamily(context);
-  const loom=placePuzzle(loomPuzzle(context),context);
+  const loom=placeLoom(context);
+  if(!loom.timers)return loom;
+  // On a winding bank the shortest walk from one side of the loom can
+  // consume the whole clock. Reserve one final beat from every usable side.
+  const {room}=compilePuzzle(loom,context);
+  const start=makeState(room,context.remembered);
+  const station=loom.devices[0],gate=loom.devices.find(d=>d.key==='gate');
+  let beats=loom.fields.pulse.max;
+  for(const [y,row] of room.grid.entries())for(const [x,tile] of [...row].entries()){
+    if(tile!=='.'||!isBeside({x,y},station.at)||room.objects.some(o=>o.at[0]===x&&o.at[1]===y))continue;
+    const walk=planWalk(room,{...start,x,y},gate.at,true);
+    beats=Math.max(beats,walk.actions.length+1);
+  }
+  return beats===loom.fields.pulse.max?loom:placeLoom(context,beats);
+}
+
+function placeLoom(context,beats){
+  const loom=placePuzzle(loomPuzzle(context,beats),context);
   if(loom.timers){
     // A free retry must leave enough time to reach the gate with both
     // patterns. Put the rearm station on the same connected bank.

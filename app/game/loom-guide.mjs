@@ -33,13 +33,11 @@ export function loomGuide(room,state,rules={}){
   const forecast=ids.map((id,i)=>changes.find(e=>e.field===id)?.after??now[i]);
   const next=forecast.some((bit,i)=>bit!==now[i])?forecast:null;
   function mapGoal([id,action]){
-    let ready=testConditions(action.when,state.values);
-    if(ready&&recorded&&clock){
-      // A lit pattern can still miss its deadline on the way to the gate.
-      const gate=room.objects.find(o=>o.actions.includes(action));
-      const route=planWalk(room,state,gate.at,true);
-      ready=Boolean(route&&testConditions(action.when,route.arrival.values));
-    }
+    // A clock can expire en route. An earlier rule can also win even
+    // when every light matches the requested pattern.
+    const device=room.objects.find(o=>o.actions.includes(action));
+    const route=planWalk(room,state,device.at,true);
+    const ready=Boolean(route&&device.actions.find(a=>testConditions(a.when,route.arrival.values))===action);
     return {id,bits:bits(action),ready};
   }
   const goals=(recorded?[['water',water],['power',power]]:[['base',base]]).map(mapGoal);
