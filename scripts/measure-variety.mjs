@@ -35,13 +35,19 @@ async function play(field,seed){
     const result=replay(nextRun.room,level.solution,nextRun.startFact);
     assert(result.valid&&result.state.won);
     assert(!replay(nextRun.room,level.solution).state.won);
+    const withoutMemory=findPlayableSolution(nextRun.room);
+    assert.equal(withoutMemory.status,'unsolved',field+' / '+seed+' / room '+nextRun.index);
+    assert.equal(level.impact.type,'required');
+    assert.equal(level.impact.baselineMoves,null);
     assert.deepEqual(missingEnglish(nextRun.room),[]);
     assert(level.quality.exhaustive&&level.quality.pattern);
-    rows.push({title:level.brief.title.en,pattern:level.quality.pattern,chain:level.quality.productionChain});
+    rows.push({title:level.brief.title.en,pattern:level.quality.pattern,chain:level.quality.productionChain,
+      required:withoutMemory.status==='unsolved'});
     run={...nextRun,current:result.state};
   }
   const pairs=key=>rows.filter((row,i)=>i&&row[key]&&row[key]===rows[i-1][key]).length;
-  return {rooms:rows.length,adjacent:rows.length-1,matchingVisits:pairs('pattern'),
+  return {rooms:rows.length,required:rows.filter(row=>row.required).length,
+    adjacent:rows.length-1,matchingVisits:pairs('pattern'),
     matchingTitles:pairs('title'),consecutiveProduction:pairs('chain')};
 }
 

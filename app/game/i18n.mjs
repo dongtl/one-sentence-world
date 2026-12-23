@@ -191,6 +191,7 @@ const english = new Map(Object.entries({
   '出口': 'Exit',
   '查看本关的 Agent 协作': 'View agent collaboration',
   '取掉记忆时无解': 'Unsolvable without the memory',
+  '取掉保留的水量或电量后，仍有其他解法。请先使用继承状态，再开放能重新获得该数值的操作。': 'Another solution works without the carried water or charge. Use the inherited amount before enabling operations that can recreate it.',
   '模型': 'AI',
   '内置': 'Built-in',
   '需修正': 'Needs revision',

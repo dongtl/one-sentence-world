@@ -28,7 +28,7 @@ export async function advanceRun(run, request, {generateRemote, generateOffline,
     recent: [...run.recent],library: structuredClone(library),...(request.qualityVersion===1?
       {qualityVersion:1,history:readPuzzleHistory(run.puzzleHistory),...(request.director!=null?{director:normalizeDirector(request.director)}:{})}:{})};
   const target=body.qualityVersion===1?directorTarget(body):null;
-  const plan = target?{technique:'generated'}:generationPlan(body);
+  const plan = target?{technique:'generated',requireMemory:Boolean(target.factRoute)}:generationPlan(body);
   function checkedLevel(result, offline) {
     signal?.throwIfAborted();
     if (!result || !['model','offline'].includes(result.source) || result.protocolVersion !== 2) throw new Error('生成结果未通过本地复核，请重试');
@@ -62,7 +62,11 @@ export async function advanceRun(run, request, {generateRemote, generateOffline,
     level = checkedLevel(await generateRemote(structuredClone(body), onProgress), false);
   } catch (remoteError) {
     signal?.throwIfAborted();
-    onProgress?.({stage:'fallback',status:'running',detail:'连接中断，正在准备内置关卡',detailEn:'Connection interrupted. Preparing an offline room.'});
+    const bypass=remoteError?.evidence?.reason==='memory-bypass';
+    onProgress?.({stage:'fallback',status:'running',
+      detail:bypass?'本地复核发现无需记忆也能通关，正在换用内置关卡。':'连接中断，正在准备内置关卡',
+      detailEn:bypass?'Local replay found a win without the memory. Preparing an offline room.':'Connection interrupted. Preparing an offline room.'});
+    signal?.throwIfAborted();
     try { level = checkedLevel(await generateOffline(structuredClone(body), onProgress), true); }
     catch (offlineError) { signal?.throwIfAborted();throw new AggregateError([remoteError,offlineError], '暂时无法生成下一关，本关进度仍保留。'); }
   }

@@ -192,8 +192,13 @@ function buildProgram({index,seed,remembered,history=[],target=puzzleTarget({ind
   }
   if(offerScale)return balancePuzzle({index,remembered});
   const fact=validateCarriedFact(remembered),random=randomFor(seed,index,attempt);
-  const routing=target.tags.includes('routing'),timed=target.tags.includes('timed'),ordered=target.tags.includes('ordering');
+  const routing=target.tags.includes('routing'),timed=target.tags.includes('timed');
   const emptyCarry=fact.definition.type==='resource'&&fact.value===0;
+  // When the fact is zero, even consuming the default unit at the bench
+  // would recreate it. Positive amounts can still allow an early bench visit.
+  const gated=Boolean(target.factRoute);
+  const ordered=target.tags.includes('ordering')||(gated&&emptyCarry);
+  const collected=gated?[['collected','=',1]]:[];
   const exchange=target.tags.includes('exchange')||(!routing&&timed)||emptyCarry;
   let inputResource=random(2)?'power':'water';
   if(fact.definition.type==='resource'&&fact.value===0&&fact.definition.field===inputResource)
@@ -231,9 +236,11 @@ function buildProgram({index,seed,remembered,history=[],target=puzzleTarget({ind
   const outputLabel=products[0]+' '+index,outputLabelEn=products[1]+' '+index;
   const devices=[
     device('collector','pump',labels[0],labels[1],
-      modeHint(sourceMode)+'继承状态成立时，花 '+sourceCost+' 格'+name(inputResource)+(needsSupply?'回收 '+sourceGain+' 格'+name(outputResource)+'，各资源最多三格。':'完成校准，并切换保留对象的状态。')+(timed?'启动后窗口为 '+window+' 回合。':''),
-      modeHintEn(sourceMode)+'With the carried state, spend '+sourceCost+' '+nameEn(inputResource)+(needsSupply?' to recover '+sourceGain+' '+nameEn(outputResource)+'. Each resource caps at 3.':' to calibrate and switch the carried device state.')+(timed?' Starts a '+window+'-turn window.':''),
-      'collected',[action(sourceWhen,sourceSet,{[inputResource]:-sourceCost,...(needsSupply?{[outputResource]:sourceGain}:{})},'回收完成，检查剩余水电。','Collection completed. Check the remaining water and power.')]),
+      modeHint(sourceMode)+'继承状态成立时，花 '+sourceCost+' 格'+name(inputResource)+(needsSupply?'回收 '+sourceGain+' 格'+name(outputResource)+'，各资源最多三格。':fact.subject?'完成校准，并切换保留对象的状态。':'完成校准。')+(timed?'启动后窗口为 '+window+' 回合。':''),
+      modeHintEn(sourceMode)+'With the carried state, spend '+sourceCost+' '+nameEn(inputResource)+(needsSupply?' to recover '+sourceGain+' '+nameEn(outputResource)+'. Each resource caps at 3.':fact.subject?' to calibrate and switch the carried device state.':' to calibrate.')+(timed?' Starts a '+window+'-turn window.':''),
+      'collected',[action(sourceWhen,sourceSet,{[inputResource]:-sourceCost,...(needsSupply?{[outputResource]:sourceGain}:{})},
+        gated?'保留的 '+fact.value+' 格'+name(fact.definition.field)+'符合条件。消耗 '+sourceCost+' 格'+name(inputResource)+'完成采集。':'回收完成，检查剩余水电。',
+        gated?'Matched '+fact.value+' '+(fact.definition.field==='water'?'water':'charge')+'. Spent '+sourceCost+' '+nameEn(inputResource)+' to collect.':'Collection completed. Check the remaining water and power.')]),
     device('processor','console','处理工作台','Processing bench',
       modeHint(workMode)+(ordered?'先完成采集。':'')+'消耗 '+workInput+' 格'+name(outputResource)+'和 '+workOther+' 格'+name(inputResource)+'。'+(timed?'必须在窗口结束前操作。':''),
       modeHintEn(workMode)+(ordered?'Collect first. ':'')+'Costs '+workInput+' '+nameEn(outputResource)+' and '+workOther+' '+nameEn(inputResource)+'.'+(timed?' Operate before the window ends.':''),
@@ -250,18 +257,18 @@ function buildProgram({index,seed,remembered,history=[],target=puzzleTarget({ind
     const converterMode=routing?random(2):null;
     const cost=convertCost,gain=convertGain;
     devices.push(device('converter','valve','资源转换器','Resource converter',
-      modeHint(converterMode)+'每次用 '+cost+' 格'+name(convertInput)+'换 '+gain+' 格'+name(convertOutput)+'；输出最多三格，溢出部分丢失。',
-      modeHintEn(converterMode)+'Exchange '+cost+' '+nameEn(convertInput)+' for '+gain+' '+nameEn(convertOutput)+'. Output caps at 3; overflow is lost.',null,
-      [action([[convertInput,'>=',cost],[convertOutput,'<=',2],...(routing?modeCondition(converterMode):[])],{},
+      modeHint(converterMode)+(gated?'采集后可转换。':'')+'每次用 '+cost+' 格'+name(convertInput)+'换 '+gain+' 格'+name(convertOutput)+'，输出最多三格，溢出部分丢失。',
+      modeHintEn(converterMode)+(gated?'Collect first. ':'')+'Exchange '+cost+' '+nameEn(convertInput)+' for '+gain+' '+nameEn(convertOutput)+'. Output caps at 3. Overflow is lost.',null,
+      [action([...collected,[convertInput,'>=',cost],[convertOutput,'<=',2],...(routing?modeCondition(converterMode):[])],{},
         {[convertInput]:-cost,[convertOutput]:gain},'转换完成，注意容量上限。','Conversion completed. Watch the resource cap.')]));
   }
   if(routing)devices.push(device('selector','switch','线路换向器','Line selector','切换 A、B 线，不消耗水电。','Switch between lines A and B without spending resources.',
     'route',[action([['route','=',0]],{route:1},{},'已切换到 B 线。','Switched to line B.'),
       action([['route','=',1]],{route:0},{},'已切换到 A 线。','Switched to line A.')]));
   if(emptyCarry)devices.push(device('recirculator','crank','回流平衡器','Recirculation balancer',
-    '用一格'+name(outputResource)+'回收两格'+name(inputResource)+'，容量最多三格。先检查采集状态与剩余工序。',
-    'Spend 1 '+nameEn(outputResource)+' to recover 2 '+nameEn(inputResource)+', capped at 3. Check collection state and remaining work first.',null,
-    [action([[outputResource,'>=',1],[inputResource,'<=',2]],{},{[outputResource]:-1,[inputResource]:2},'回流完成，检查资源配比。','Recirculation completed. Check the resource balance.')]));
+    (gated?'采集后可回流。':'')+'用一格'+name(outputResource)+'回收两格'+name(inputResource)+'，容量最多三格。先检查采集状态与剩余工序。',
+    (gated?'Collect first. ':'')+'Spend 1 '+nameEn(outputResource)+' to recover 2 '+nameEn(inputResource)+', capped at 3. Check collection state and remaining work first.',null,
+    [action([...collected,[outputResource,'>=',1],[inputResource,'<=',2]],{},{[outputResource]:-1,[inputResource]:2},'回流完成，检查资源配比。','Recirculation completed. Check the resource balance.')]));
   const challengeZh='为'+products[0]+'分配有限水电，注意资源的三格上限。'+
     (routing?'两台设备使用不同线路，提前选择切换顺序。':'')+(exchange?'转换会改变资源配比，先比较收益和消耗。':'')+
     (ordered?'处理必须发生在采集之后。':'')+(timed?'准备好资源再启动有限回合窗口。':'');

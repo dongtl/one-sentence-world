@@ -28,6 +28,11 @@ export function expandProgramPatch(output,previous){
 }
 
 export function engineRepairEvidence({program,plan,fact,target,error}){
+  // The failure is a win without the incoming fact. The intended win with it
+  // says nothing about missing mechanics, which have not been measured yet.
+  if(error.evidence?.reason==='memory-bypass'){
+    return {...error.evidence,message:error.message};
+  }
   const measured=error.quality,missingTags=(target.tags??[]).filter(tag=>!measured?.tags?.includes(tag));
   const evidence={kind:measured?'quality':error.evidence?.kind??'rules',message:String(error.message??'Retained draft').slice(0,1200),
     ...(error.evidence??{}),...(measured?{measured:{minInteractions:measured.minInteractions,decisions:measured.decisions,tags:measured.tags,resetRequired:measured.resetRequired},required:target}:{}),missingTags};

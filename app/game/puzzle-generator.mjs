@@ -23,7 +23,11 @@ export async function generatePuzzleRoom(request,{provider,onProgress,signal,onD
     collaboration.push(stamped);onProgress?.(stamped);}
   function inspect(room,plan,report=true){
     let base;
-    try{base=checks.reviewRules(room);}catch(error){
+    try{base=checks.reviewRules(room,Boolean(target.factRoute));}catch(error){
+      if(error.evidence?.reason==='memory-bypass'){
+        const keys=new Map(room.objects.filter(o=>o.actions.length).map((o,i)=>[o.id,plan.program.devices[i].key]));
+        for(const step of error.evidence.withoutMemory.route)if(step.device)step.device=keys.get(step.device);
+      }
       if(report&&error.message.includes('找不到通关路径')){
         const evidence=puzzleFailureReport(room,remembered),aliases=new Map(Object.entries(plan.aliases??{}).map(([a,id])=>[id,a]));
         const values=v=>Object.fromEntries(Object.entries(v).map(([id,value])=>[aliases.get(id)??id,value]));
@@ -53,7 +57,7 @@ export async function generatePuzzleRoom(request,{provider,onProgress,signal,onD
     attempts.push({source,accepted:true,reason:source==='model'?'模型规则与玩法验收通过':'内置程序与玩法验收通过'});
     delivered={...level,source,protocolVersion:2,qualityVersion:1,attempts,collaboration,diagnosticId:diagnosticId??null,
       ...(request.director?{director:readDirectorContract(director)}:{}),
-      provenance:{source,model:source==='model'?String(provider?.modelName??'custom-provider'):null,promptVersion:'puzzle-director-v10'}};
+      provenance:{source,model:source==='model'?String(provider?.modelName??'custom-provider'):null,promptVersion:'puzzle-director-v11'}};
     return delivered;
   }
   try{

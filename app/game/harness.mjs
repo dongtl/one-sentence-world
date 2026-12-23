@@ -215,6 +215,19 @@ function checkRules(room, fact, recent, library, plan, protocolVersion = 1) {
   if (baseline.status === 'budget') {
     throw new Error('无法在预算内核对没有记忆的版本，请简化关卡');
   }
+  if (plan.requireMemory && baseline.status === 'solved') {
+    // Reuse the independently solved counterexample, including legal resets.
+    // Keep only the first few operations, never phrases or complete states.
+    const route = [];
+    replay(room, baseline.actions, undefined, (result, action, step) => {
+      if (route.length >= 12) return;
+      if (action.type === 'interact') route.push({step,device:action.id,operation:result.interactionIndex});
+      if (action.type === 'restore') route.push({step,reset:true});
+    });
+    const error = new Error('取掉保留的水量或电量后，仍有其他解法。请先使用继承状态，再开放能重新获得该数值的操作。');
+    error.evidence = {kind:'rules',reason:'memory-bypass',withoutMemory:{moves:baseline.actions.length,route}};
+    throw error;
+  }
   if (!difference) throw new Error('找不到继承事实改变路线的具体步骤');
   return {
     room,
@@ -254,7 +267,7 @@ export async function generateRoom({ protocolVersion = 1, qualityVersion, histor
     if(protocolVersion!==2||fact.version!==2)throw new Error('新玩法需要协议二和完整事实');
     return generatePuzzleRoom({protocolVersion,qualityVersion,index,seed,remembered:fact,recent,library,history,director},
       {provider,onProgress,signal,onDiagnostic,diagnosticId,initialProgram,designAttempts},{
-        reviewRules:room=>checkRules(room,fact,recent,library,{technique:'generated'},2),checkDrawing:drawingChecker(library,{}),
+        reviewRules:(room,requireMemory)=>checkRules(room,fact,recent,library,{technique:'generated',requireMemory},2),checkDrawing:drawingChecker(library,{}),
         newDrawingCheck:()=>drawingChecker(library,{})});
   }
   const plan = generationPlan({protocolVersion, index, remembered: fact, library});
