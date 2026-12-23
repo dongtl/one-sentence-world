@@ -3,39 +3,25 @@
 // Own headless process, disposable profile, own ephemeral offline server only.
 import assert from 'node:assert/strict';
 import {once} from 'node:events';
-import {existsSync} from 'node:fs';
-import {mkdir,mkdtemp,readFile,writeFile,rm} from 'node:fs/promises';
-import {spawn} from 'node:child_process';
-import {tmpdir} from 'node:os';
+import {mkdir,writeFile} from 'node:fs/promises';
 import {join,resolve} from 'node:path';
 import {setTimeout as delay} from 'node:timers/promises';
 import {createGameServer} from '../server.mjs';
 import {findPlayableSolution} from '../app/game/engine.mjs';
-const executable=[process.env.BROWSER_PATH,'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
-  'C:/Program Files/Google/Chrome/Application/chrome.exe','/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-  '/usr/bin/chromium','/usr/bin/google-chrome'].filter(Boolean).find(existsSync);
-if(!executable)throw Error('Set BROWSER_PATH to Chromium.');
+import {ownedBrowser,poll} from './helpers/owned-browser.mjs';
 const output=resolve('work/playtest-v090');await mkdir(output,{recursive:true});
-const profile=await mkdtemp(join(tmpdir(),'osw-v090-owned-'));
 const server=createGameServer({provider:{}}).listen(0,'127.0.0.1');await once(server,'listening');
-let browser,socket;
-async function poll(check,message){for(let i=0;i<180;i++){const r=await check();if(r)return r;await delay(100)}throw Error(message)}
+let page;
 try{
-  browser=spawn(executable,['--headless=new','--disable-gpu','--disable-background-networking','--no-first-run',
-    '--remote-debugging-port=0','--user-data-dir='+profile,'--window-size=1440,1000','about:blank'],{windowsHide:true,stdio:'ignore'});
-  const endpoint=await poll(async()=>{try{const [port]=(await readFile(join(profile,'DevToolsActivePort'),'utf8')).split(/\r?\n/);
-    return (await fetch('http://127.0.0.1:'+port+'/json/list').then(r=>r.json())).find(t=>t.url==='about:blank')?.webSocketDebuggerUrl}catch{return null}},'Owned browser not started');
-  socket=new WebSocket(endpoint);await once(socket,'open');let seq=0;const pending=new Map(),errors=[];
-  socket.addEventListener('message',e=>{const m=JSON.parse(e.data);if(m.method==='Runtime.exceptionThrown')errors.push(m.params.exceptionDetails);
-    const p=pending.get(m.id);if(!p)return;pending.delete(m.id);clearTimeout(p.timeout);m.error?p.reject(Error(m.error.message)):p.resolve(m.result)});
-  const command=(method,params={})=>new Promise((resolve,reject)=>{const id=++seq,timeout=setTimeout(()=>reject(Error('CDP '+method)),15000);pending.set(id,{resolve,reject,timeout});socket.send(JSON.stringify({id,method,params}))});
-  const evaluate=async expression=>{const r=await command('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.exception?.description??r.exceptionDetails.text);return r.result.value};
+  page=await ownedBrowser();
+  const {command,evaluate,errors}=page;
+  await command('Emulation.setDeviceMetricsOverride',{width:1440,height:1000,deviceScaleFactor:1,mobile:false});
   const click=async s=>{await evaluate('document.querySelector('+JSON.stringify(s)+').click()');await poll(()=>evaluate('document.querySelector("#stop-walk").hidden'),'Walking did not finish')};
   const key=async key=>{await evaluate('document.querySelector("#board").focus({preventScroll:true})');
     await command('Input.dispatchKeyEvent',{type:'keyDown',key});await command('Input.dispatchKeyEvent',{type:'keyUp',key})};
   const saved=()=>evaluate('JSON.parse(localStorage.getItem("one-sentence-world/run/1"))');
   const ready=()=>poll(()=>evaluate('Boolean(document.querySelector("#room-title")?.textContent&&document.querySelector("[data-fact]"))'),'Game not ready');
-  const screenshot=async name=>{const r=await command('Page.captureScreenshot',{format:'png'});await writeFile(join(output,name),Buffer.from(r.data,'base64'))};
+  const screenshot=name=>page.capture(join(output,name));
   const choose=async id=>{await click('[data-fact="'+id+'"]');await poll(()=>evaluate('document.querySelector("#memory-dialog").open'),'Preview absent')};
   const confirm=async index=>{const original=await evaluate('localStorage.getItem("one-sentence-world/run/1")');await click('#preview-confirm');
     await poll(()=>evaluate('!document.querySelector("#memory-dialog").open&&!document.querySelector("#memory-submit").disabled&&localStorage.getItem("one-sentence-world/run/1")!=='+JSON.stringify(original)),
@@ -46,7 +32,7 @@ try{
     else if(a.type==='wait')await click('#wait-turn');
     else {await choose(a.fact.definition?.id??'resource_'+a.fact.field);await confirm(run.index);assert.equal(await evaluate('document.querySelector("#undo-turn").disabled'),true,'No undo across a reset')}
   }assert.equal((await saved()).current.won,true,JSON.stringify({active:await evaluate('document.activeElement.id'),note:await evaluate('document.querySelector("#game-note").textContent'),state:(await saved()).current}))};
-  await command('Runtime.enable');await command('Page.navigate',{url:'http://127.0.0.1:'+server.address().port});await ready();
+  await command('Page.navigate',{url:'http://127.0.0.1:'+server.address().port});await ready();
   assert.equal(await evaluate('Boolean(document.querySelector("#undo-turn"))'),true,'Need undo control');
   await click('#mission-action');const walked=await saved();assert.equal(walked.undoHistory.length,1);assert(walked.current.turn>1);
   await command('Page.reload');await ready();await click('#undo-turn');const initial=await saved();assert.equal(initial.current.turn,0);
@@ -101,7 +87,7 @@ try{
     contracts:[first.verification.director,second.verification.director],cancelPreservedSave:true,viewports:[1440,390,320]},null,2));
   console.log('PASS | owned playtest: undo/refresh/reset boundary, live timers, rule branches, three hints, timed/routing contracts, visible wait/cancel with unchanged save, zh/en 1440/390/320.');
 }finally{
-  socket?.close();browser?.kill();if(browser)await Promise.race([once(browser,'exit').catch(()=>{}),delay(2000)]);
-  await new Promise(resolve=>server.close(resolve));const checked=resolve(profile);
-  if(checked.startsWith(resolve(tmpdir())+(process.platform==='win32'?'\\':'/'))&&checked.includes('osw-v090-owned-'))await rm(checked,{recursive:true,force:true,maxRetries:5,retryDelay:100}).catch(()=>{});
+  server.closeAllConnections();
+  await new Promise(resolve=>server.close(resolve));
+  await page?.close();
 }

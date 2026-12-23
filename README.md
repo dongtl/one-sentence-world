@@ -4,9 +4,9 @@ English · [简体中文](README.zh-CN.md)
 
 A browser puzzle game where one true sentence survives a reset. Carry a fact into the next room and let AI agents turn it into a new puzzle, with device drawings and a verified solution.
 
-![A route to the far bank and the effect of operating the calibrator](docs/images/ui-v015-route-en.png)
+![Two open fords. A dotted line leads to station 5 and the inspector shows the cost on arrival.](docs/images/ui-v016-route-en.png)
 
-*An offline crossing puzzle in v0.15.0. The dotted line leads to the next stop. Walking takes two turns. Operating the calibrator afterwards will cost one power.*
+*Mist-harbor far shore, generated offline in v0.16.0. The middle ford takes you to station 5 in six turns. Calibrating then costs one power, leaving one in reserve.*
 
 **Explore → keep one true fact → reset → enter a puzzle shaped by that fact.**
 
@@ -29,6 +29,8 @@ Swarm collaboration is a backend development reference. The separate constructio
 [Catalogue and header fix](docs/releases/0.14.0.md) · [Viewport verification](docs/releases/0.13.0.md) · [Gameplay and model evaluation](docs/releases/0.12.0.md) · [Native pen.dev design](design/gameplay-v014.pen)
 
 ## Direct the AI, then test its world
+
+**Keep a different fact and try another route.** From room two, revisit the greenhouse exit and choose a different true sentence. The game uses the run seed, room number and fact to plan passages, walls and station sites. In a crossing puzzle, look for the lift and resource tools on the near bank and the calibrator across the water. The AI receives a floor plan and six safe sites. It can also use legacy layouts. Offline synthesis can fall back to compact placements for difficult constraints such as short timers. Saved rooms keep their original maps.
 
 At a completed room, open **Direct the AI designer** in the memory panel:
 
@@ -64,6 +66,18 @@ The direct inspiration input is not written to save/diagnostic fields. AI-create
 ![Accepted real-model resource puzzle replayed in the v0.12 interface](docs/images/ui-v012-model-en.png)
 
 </details>
+
+### Layout playtests
+
+Each run started with the same blooming seedling fact. Run `node scripts/verify-puzzles.mjs --count=20 --seed=20261204` locally to repeat the offline check. We recorded movement directions from one winning replay per room and counted distinct sets of active device locations independently of names and numbering.
+
+| Version and seed | Solved | Grids | Device site sets | Walks | Strategy fingerprints | Mean steps |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0.15 · 20261204 | 20/20 | 3 | 5 | 14 | 15 | 15.8 |
+| 0.16 · 20261204 | 20/20 | 20 | 20 | 20 | 16 | 16.9 |
+| 0.16 · 781045 | 20/20 | 19 | 20 | 20 | 17 | 16.6 |
+
+Both new runs required a reset in four rooms. Layout and movement counts have no weight in the mechanics check. Four prism rooms in the first run still share a switching pattern. The table covers offline generation only. A simulated model response exercised the new floor plan interface.
 
 ## Music, sound, and narration
 

@@ -625,7 +625,7 @@ function render() {
     previousInspection=inspectionId;
     previousInspectionRoom=room;
   }
-  routeOverlay=walking.active()?{tiles:walkCommand.tiles.slice(walkCommand.cursor)}
+  routeOverlay=walking.active()?{tiles:walkCommand.tiles.slice(walkCommand.cursor),blocked:walkCommand.blocked}
     :rules.route&&{tiles:rules.route.tiles,blocked:rules.branches.length?!rules.branches.some(b=>b.selected):!rules.route.arrival.won};
   if(room.technique==='generated'&&!open&&!current.won){
     setText(element('mission-title'),'完成这项挑战');
@@ -760,7 +760,9 @@ function walkTo(at, adjacent = false) {
     return;
   }
   if(!path.actions.length){note=adjacent?'已到设备旁。':'';render();return;}
-  walkCommand={before:run.current,cursor:0,tiles:path.tiles};
+  const device=adjacent&&run.room.objects.find(o=>o.at[0]===at[0]&&o.at[1]===at[1]);
+  const blocked=Boolean(device&&!device.actions.some(a=>testConditions(a.when,path.arrival.values)));
+  walkCommand={before:run.current,cursor:0,tiles:path.tiles,blocked};
   walking.play(path.actions);
 }
 

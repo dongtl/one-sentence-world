@@ -7,11 +7,42 @@ import {synthesizeRoutingPuzzle} from './puzzle-routing.mjs';
 import {semanticRecipe} from './semantic-art.mjs';
 import {synthesizeResetPuzzle} from './puzzle-reset.mjs';
 import {synthesizeCrossingPuzzle} from './puzzle-crossing.mjs';
+import {floorPlan} from './puzzle-layout.mjs';
 
 function randomFor(seed,index,attempt){let state=(seed^Math.imul(index,2654435761)^Math.imul(attempt+1,2246822519))>>>0;
   return maximum=>{state^=state<<13;state^=state>>>17;state^=state<<5;return (state>>>0)%maximum;};}
 
-export function synthesizePuzzle({index,seed,remembered,history=[],target=puzzleTarget({index,seed,history}),attempt=0}) {
+export function synthesizePuzzle(context){
+  const program=buildProgram(context);
+  const attempt=context.attempt??0;
+  // A given topology can be too long for a clock. Keep the last quarter
+  // of the existing retry budget for the original compact placements.
+  if(attempt>=96)return program;
+  const crossing=program.layout==='canal';
+  const layout=crossing?'ford':'gallery';
+  const slots=floorPlan(layout,context).deviceSlots;
+  const near=slots.filter(([x])=>x<4),far=slots.filter(([x])=>x>4);
+  function rotate(points,by){return points.slice(by).concat(points.slice(0,by));}
+  const left=rotate(near,attempt%3),right=rotate(far,Math.floor(attempt/3)%3);
+  if(crossing){
+    // The crossing grammar declares near/far semantics using its original x.
+    for(const device of program.devices)device.at=(device.at[0]<4?left:right).shift();
+  }else{
+    // Avoid a forced out-and-back before the first job or after completion.
+    // Later attempts may move both anchors, e.g. to satisfy a short timer.
+    if(attempt<8){
+      const entry=program.devices.find(d=>d.actions.some(a=>a.when.some(([field])=>field==='memory')));
+      const finish=program.devices.find(d=>d.key===program.outgoing.device);
+      if(entry&&entry!==finish)entry.at=left.shift();
+      finish.at=right.shift();
+    }
+    const order=left.flatMap((slot,i)=>attempt%2?[right[i],slot]:[slot,right[i]]).filter(Boolean);
+    for(const device of program.devices)device.at??=order.shift();
+  }
+  return {...program,layout};
+}
+
+function buildProgram({index,seed,remembered,history=[],target=puzzleTarget({index,seed,history}),attempt=0}) {
   if(target.secondaryPacks?.length){
     const packs=target.secondaryPacks;target={...target,tags:[...new Set([...target.tags,...packs[attempt%packs.length]])]};
     attempt=Math.floor(attempt/packs.length);

@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Dong.
 import {validateCarriedFact,validateRoomPlan,OBJECT_KINDS,mergeAssetLibrary} from './schema.mjs';
 import {sentenceKey} from './facts.mjs';
+import {floorPlan,assignSites} from './puzzle-layout.mjs';
 
 const IDENTIFIER=/^[a-z][a-z0-9_]{0,23}$/i;
 const validId=value=>typeof value==='string'&&IDENTIFIER.test(value)&&!['constructor','prototype'].includes(value.toLowerCase());
@@ -73,8 +74,10 @@ export function compilePuzzle(input,{index,seed,remembered,library={}}) {
       const id=resolve(alias);requireValue(!Object.hasOwn(result,id),'程序效果存在别名冲突');result[id]=amount;
     }return result;
   };
-  const layout=input.layout??'open';requireValue(Object.hasOwn(LAYOUTS,layout),'程序布局类型无效');
-  if(layout==='canal')requireValue(Array.isArray(input.terrainWhen)&&input.terrainWhen.length>0,'canal 布局需要 terrainWhen 通行条件');
+  const layout=input.layout??'open';
+  requireValue(typeof layout==='string','程序布局类型无效');
+  const plan=Object.hasOwn(LAYOUTS,layout)?null:floorPlan(layout,{index,seed,remembered:fact});
+  if(layout==='canal'||layout==='ford')requireValue(Array.isArray(input.terrainWhen)&&input.terrainWhen.length>0,layout+' 布局需要 terrainWhen 通行条件');
   requireValue(Array.isArray(input.devices)&&input.devices.length>=1&&input.devices.length<=6,'程序需要一至六台互动装置');
   const deviceIds=new Map();
   for(const device of input.devices){
@@ -82,6 +85,7 @@ export function compilePuzzle(input,{index,seed,remembered,library={}}) {
     requireValue(Object.keys(device).every(key=>['key','kind','label','hint','stateField','actions','at'].includes(key)),'程序装置包含不支持的字段');
     deviceIds.set(device.key,allocate('o_'+namespace+'_'+deviceIds.size.toString(36)));
   }
+  const sites=plan?assignSites(plan,input.devices):SLOTS;
   const outgoing=input.outgoing;
   requireValue(record(outgoing)&&deviceIds.has(outgoing.device)&&validId(outgoing.property)&&
     Object.hasOwn(input.fields,outgoing.field)&&input.fields[outgoing.field].max===1,'出关事实必须绑定新的二值装置字段');
@@ -122,7 +126,7 @@ export function compilePuzzle(input,{index,seed,remembered,library={}}) {
     requireValue(Array.isArray(device.actions)&&device.actions.length>=1&&device.actions.length<=4,'程序装置需要一至四个动作');
     const label=pair(device.label,28,100),hint=pair(device.hint,120,300);
     const object={id:deviceIds.get(device.key),kind:device.key===outgoing.device?customKind:device.kind,
-      label,hint,at:device.at??SLOTS[position],actions:device.actions.map(action=>{
+      label,hint,at:device.at??sites[position],actions:device.actions.map(action=>{
         requireValue(record(action)&&Object.keys(action).every(key=>['when','set','add','text'].includes(key)),'程序动作包含不支持的字段');
         return {when:conditions(action.when),set:effects(action.set),add:effects(action.add),text:pair(action.text,90,240)};
       })};
@@ -145,7 +149,7 @@ export function compilePuzzle(input,{index,seed,remembered,library={}}) {
   const definition={id:allocate('f_'+namespace),subjectId:allocate('d_'+namespace),property:outgoing.property.toLowerCase(),field:outgoingField,
     objectId:outgoingObject,type:'boolean',max:1,label,statements:sentences};
   const exitHint='满足目标后，从出口离开。';en[exitHint]='Meet the objective, then leave through the exit.';
-  const raw={schemaVersion:2,id:allocate('r_'+namespace),technique:'generated',title,intro,grid:LAYOUTS[layout],start:[1,5],
+  const raw={schemaVersion:2,id:allocate('r_'+namespace),technique:'generated',title,intro,grid:plan?.grid??LAYOUTS[layout],start:[1,5],
     exit:{at:[7,1],when:conditions(input.exit),hint:exitHint},fields,objects,
     memoryFacts:[...(fact.subject?[inherited]:[]),definition],timers:(input.timers??[]).map(resolve),translations:{en},
     ...(input.terrainWhen?{water:conditions(input.terrainWhen)}:{})};

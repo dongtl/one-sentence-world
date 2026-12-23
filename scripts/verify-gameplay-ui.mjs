@@ -129,6 +129,17 @@ try{
     assert.deepEqual([actual.mode,actual.water,actual.power],[1,1,2]);
     assert.equal(await evaluate('document.querySelector("#inspection-name").innerText'),'换向开关');
   });
+  await check('an unreachable clock deadline keeps its warning color throughout the approach',async()=>{
+    scene=timed;remembered=timed.fact;
+    await load(replay(scene.room,[...clockStart,up],remembered).state);
+    await evaluate(`globalThis.routeStrokes=[];const c=document.querySelector('#board').getContext('2d');
+      const original=c.setLineDash.bind(c);
+      c.setLineDash=dashes=>{if(dashes.join(',')==='3,9')routeStrokes.push(c.strokeStyle);return original(dashes)}`);
+    await click(consoleMarker);
+    const before=await evaluate('routeStrokes.at(-1)');assert(before);
+    const active=await evaluate(`routeStrokes.length=0;document.querySelector('#inspection-action').click();routeStrokes.at(-1)`);
+    await settled();assert.equal(active,before);
+  });
   await check('the catalogue accounts for travel before selection and changes status when a route becomes viable',async()=>{
     scene=timed;remembered=timed.fact;
     const late=replay(scene.room,[...clockStart,up],remembered).state;

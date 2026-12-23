@@ -30,14 +30,27 @@ export function inspectPuzzleLevel(level,request){
   return {quality,nextFact,end:witness.state,signature:checked.signature};
 }
 
+// Descriptive only. A new map or route cannot pass a repeated rule set.
+export function routeSample(room,solution){
+  return {
+    terrain:room.grid.join('/'),
+    sites:room.objects.filter(o=>o.actions.length).map(o=>o.at.join(',')).sort().join('/'),
+    walk:solution.filter(a=>a.type==='move').map(a=>a.dx<0?'L':a.dx>0?'R':a.dy<0?'U':'D').join('')
+  };
+}
+
 export function summarizePuzzleChecks(results,{expected=20,model=false}={}){
   const accepted=results.filter(row=>row.passed);
+  const routes=accepted.map(row=>row.route).filter(Boolean);
+  const distinct=key=>new Set(routes.map(route=>route[key])).size;
   const modelAccepted=accepted.filter(row=>row.source==='model').length;
   return {expected,delivered:accepted.length,complete:accepted.length===expected,modelRequested:model,
     modelAccepted,offlineAccepted:accepted.filter(row=>row.source==='offline').length,
     allModel:model&&accepted.length===expected&&modelAccepted===expected,
     mechanics:new Set(accepted.map(row=>row.quality.mechanics)).size,
     strategies:new Set(accepted.map(row=>row.quality.strategy)).size,
+    terrains:distinct('terrain'),stationSets:distinct('sites'),walks:distinct('walk'),
+    meanWalkingTurns:routes.length?Number((routes.reduce((total,r)=>total+r.walk.length,0)/routes.length).toFixed(1)):null,
     profiles:[...new Set(accepted.map(row=>row.quality.tags.join('+')))],
     macroFamilies:[...new Set(accepted.map(row=>row.quality.family).filter(Boolean))],
     resetRequired:accepted.filter(row=>row.quality.resetRequired).length,
@@ -85,7 +98,7 @@ async function main(){
         if(!level)throw new Error('No delivered level.');
         const proof=inspectPuzzleLevel(level,request);
         row={index,passed:true,source:level.source,model:level.provenance?.model??null,title:level.room.title,
-          quality:proof.quality,brief:level.brief,attempts:level.attempts,diagnosticId:level.diagnosticId,durationMs:Math.round(performance.now()-start)};
+          quality:proof.quality,route:routeSample(level.room,level.solution),brief:level.brief,attempts:level.attempts,diagnosticId:level.diagnosticId,durationMs:Math.round(performance.now()-start)};
         await writeFile(join(directory,'room-'+String(index).padStart(2,'0')+'.json'),JSON.stringify({request,level,events},null,2)+'\n');
         remembered=proof.nextFact;library=mergeAssetLibrary(library,level.room.assets);
         history=[...history,puzzleHistoryEntry(proof.quality,level.brief)].slice(-20);recent=[...recent,proof.signature].slice(-6);
