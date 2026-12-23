@@ -15,6 +15,7 @@ import {convoyPuzzle} from '../game/puzzle-convoy.mjs';
 import {platePuzzle} from '../game/puzzle-plate.mjs';
 import {skyPuzzle} from '../game/puzzle-sky.mjs';
 import {bellsPuzzle} from '../game/puzzle-bells.mjs';
+import {shiftPuzzle} from '../game/puzzle-shift.mjs';
 import {tramPuzzle} from '../game/puzzle-tram.mjs';
 import {kilnPuzzle} from '../game/puzzle-kiln.mjs';
 import {placePuzzle,placeEcho,proceduralDrawings} from '../game/puzzle-synthesis.mjs';
@@ -57,6 +58,9 @@ export function skyRun(){
 }
 export const bellsRun=()=>demoRun(bellsPuzzle,'bells-demo-v1',5,'resource_power',
   {factRoute:'timed',reserve:'sprint',useBells:true,tags:['timed','resource'],requiresTimeWindow:true,minDecisions:2},20261204,4);
+export const shiftRun=()=>demoRun(c=>shiftPuzzle(c,{order:'312',goal:11,stop:0}),
+  'shift-demo-v1',7,'resource_power',
+  {factRoute:'timed',reserve:'sprint',tags:['timed','resource'],requiresTimeWindow:true,minDecisions:2},20261204,9);
 export const tramRun=()=>demoRun(tramPuzzle,'tram-demo-v1',4,'resource_power',
   {factRoute:'timed',reserve:'sprint',tags:['timed','resource'],requiresTimeWindow:true,minDecisions:2},20261204,4);
 export const tideRun=()=>demoRun(placed(tideLockPuzzle),'tide-demo-v1',4,'resource_water',

@@ -9,6 +9,7 @@ import {cargoGuide} from './cargo-guide.mjs';
 import {pulseGuide} from './pulse-guide.mjs';
 import {beaconGuide} from './beacon-guide.mjs';
 import {renderPlate} from './plate-guide.mjs';
+import {renderShift} from './shift-guide.mjs';
 import {renderConvoy} from './convoy-guide.mjs';
 import {waterBerths} from '../game/puzzle-convoy.mjs';
 import {renderSky} from './sky-guide.mjs';
@@ -41,7 +42,7 @@ export function turnCost(steps,en){
   return steps+(en?(steps===1?' turn':' turns'):' 回合');
 }
 
-function renderForecast(forecast,rules,room,current,en,bell,convoy){
+function renderForecast(forecast,rules,room,current,en,bell,guide){
   const {route,branches}=rules;
   const chosen=branches.find(b=>b.selected);
   const walking=Boolean(route?.actions.length);
@@ -66,8 +67,8 @@ function renderForecast(forecast,rules,room,current,en,bell,convoy){
       forecast.append(node('span',label+' '+from+' → '+to,'forecast-clock'));
     }
   }
-  if(convoy?.forecast){
-    forecast.append(node('span',convoy.forecast,'forecast-effect'));
+  if(guide?.forecast){
+    forecast.append(node('span',guide.forecast,'forecast-effect'));
     return;
   }
   if(!branches.length)return;
@@ -413,6 +414,7 @@ export function renderAssistance({run,locale,selected,busy,rules,routes}){
   renderSky(run,en,selected,busy,routes);
   const plateStatus=renderPlate(run,en,selected,busy);
   const convoy=renderConvoy(run,en,selected,busy);
+  const instrument=renderShift(run,en,selected,busy)??convoy;
   renderLoom(room,current,rules,en);
   renderTrades(run,rules,en);
   renderBloom(run,en);
@@ -440,7 +442,7 @@ export function renderAssistance({run,locale,selected,busy,rules,routes}){
     chip.append(node('span',r.label),node('strong',r.value+' / '+r.max+(r.timer?(en?' turns':' 回合'):'')));return chip;
   }));
   const goals=element('goal-conditions');goals.hidden=room.technique==='greenhouse';
-  if(convoy||plateStatus)goals.replaceChildren(node('li',convoy?.goal??plateStatus,'met'));
+  if(instrument||plateStatus)goals.replaceChildren(node('li',instrument?.goal??plateStatus,'met'));
   else goals.replaceChildren(...room.exit.when.map(c=>{
     const view=conditionView(room,current,c,locale);
     if(view.met&&view.currentText)return node('li','✓ '+view.text,'met');
@@ -450,7 +452,7 @@ export function renderAssistance({run,locale,selected,busy,rules,routes}){
   }));
   const details=element('device-rules'),forecast=element('operation-forecast'),content=element('rule-branches');
   details.hidden=!rules.branches.length;
-  renderForecast(forecast,rules,room,current,en,bellForecast(run,selected,en,rules.route),convoy);
+  renderForecast(forecast,rules,room,current,en,bellForecast(run,selected,en,rules.route),instrument);
   if(rules.branches.length){
     const arrival=Boolean(rules.route?.actions.length);
     const timing=arrival?(en?'on arrival ':'抵达时 '):(en?'now ':'当前 ');

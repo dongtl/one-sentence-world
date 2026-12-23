@@ -130,6 +130,18 @@
         <details id="room-status" class="room-status" hidden><summary data-i18n="装置与倒计时">装置与倒计时</summary><div id="live-state" class="live-state" aria-label="装置与倒计时" data-i18n-aria="装置与倒计时" hidden></div></details>
         <div class="counter-row">
           <div id="counter-meter" class="counter-meter" role="img" hidden></div>
+          <div id="shift-tools" hidden>
+            <strong id="shift-total"></strong>
+            <span id="shift-status" role="status"></span>
+            <div id="shift-keys">
+              <button type="button" aria-controls="inspector" data-stop="4" hidden></button>
+              <button type="button" aria-controls="inspector" data-stop="7" hidden></button>
+              <button type="button" aria-controls="inspector" data-stop="8" hidden></button>
+              <button type="button" aria-controls="inspector" data-stop="5" hidden></button>
+              <button type="button" aria-controls="inspector" data-stop="3" hidden></button>
+              <button type="button" aria-controls="inspector" data-stop="6" hidden></button>
+            </div>
+          </div>
           <div id="bell-tools" hidden>
             <button type="button" aria-controls="inspector"></button>
             <button type="button" aria-controls="inspector"></button>

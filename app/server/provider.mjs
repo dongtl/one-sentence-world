@@ -7,6 +7,7 @@ import {floorPlan} from '../game/puzzle-layout.mjs';
 import {pulseSites} from '../game/puzzle-pulse.mjs';
 import {bellSites} from '../game/puzzle-bells.mjs';
 import {plateOffer} from '../game/puzzle-plate.mjs';
+import {shiftOffer} from '../game/puzzle-shift.mjs';
 import {convoyOffer} from '../game/puzzle-convoy.mjs';
 import {skyOffer} from '../game/puzzle-sky.mjs';
 import {varietyEvidence} from '../game/puzzle-quality.mjs';
@@ -241,6 +242,8 @@ export function modelFromEnvironment(env, request = fetch) {
         variety.lastVisits&&!previous
           ? 'Compare with variety.lastVisits even across families. reset marks a one-fact reset in the preceding verified solution. returnVisit means revisiting a device after another station within one life. If the contract allows, vary one of these decisions. An extra station in a straight line or pressing the same button twice does not count. Preserve the requested challenge.'
           : '',
+        shiftOffer({target,director,remembered})
+          ? 'For this late tram prefer only {"tramShift":{"order":"231","goal":10,"stop":2}}. Choose a permutation of "123" for coil weights at #4, #7 and #8, goal 10 or 11 and stop 0 to 3 for the ticket desk. Subtract the carried charge and 6 from the goal to find which weights need doubling. A remainder of 3 allows two solutions. Vary the decision. The engine builds reversible pressure controls, exact dispatch, a free retry and both ticket rewards.' : '',
         convoyOffer({target,history,director,remembered})
           ? 'For this repeat crossing you may return exactly {"canalConvoy":{"start":"BD","water":"AB","power":"DE"}} instead of a program or patch. Design the initial berths of two water boats and two alternate orders for them. Each string is two distinct letters from A to E, sorted north to south. Every pair of strings must require at least three adjacent swaps (sum of the two letter distances). A water order leaves 3 water and 1 charge, a power order leaves 1 water and 3 charge. Consider how the starting choices split. The inherited #3 launches the boats. Four winches swap unlike neighbors. Dispatch at #8 on the far bank.'
           : '',

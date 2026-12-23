@@ -7,6 +7,7 @@ import { readState } from '../game/state.mjs';
 import { mergeAssetLibrary, validateAssetLibrary, validateCarriedFact, validateRoom } from '../game/schema.mjs';
 import { readResetRecord } from './presentation.mjs';
 import {plateChart} from '../game/puzzle-plate.mjs';
+import {shiftChart} from '../game/puzzle-shift.mjs';
 import {convoyChart} from '../game/puzzle-convoy.mjs';
 import {skyChart} from '../game/puzzle-sky.mjs';
 import {checkDeliverySnapshots,devicePairEntry,lighthouseEntry,readPuzzleHistory,refreshDeliveryProof} from '../game/puzzle-quality.mjs';
@@ -33,9 +34,9 @@ function readCheckpoint(greenhouse, candidate) {
   return {state, phrase: phrase(candidate.phrase), resetRecord: readResetRecord(greenhouse, candidate.resetRecord)};
 }
 
-// Only called when the entire convoy program matches. Repair both the
+// Only called when the entire instrument program matches. Repair both the
 // source text and the translation keyed by it, retaining saved art and IDs.
-function restoreConvoyText(room,source){
+function restoreInstrumentText(room,source){
   room.title=source.title;
   room.intro=source.intro;
   room.exit.hint=source.exit.hint;
@@ -75,8 +76,9 @@ function normalizeRun(data, greenhouse) {
     Number.isInteger(data.verification.impact?.moves) ? data.verification : null;
   const puzzleHistory=readPuzzleHistory(data.puzzleHistory);
   const input={room,startFact,index:data.index,seed:data.seed};
-  const instrument=convoyChart(input)??plateChart(input)??skyChart(input);
-  if(instrument?.convoySource)restoreConvoyText(room,instrument.convoySource);
+  const instrument=shiftChart(input)??convoyChart(input)??plateChart(input)??skyChart(input);
+  const original=instrument?.shiftSource??instrument?.convoySource;
+  if(original)restoreInstrumentText(room,original);
   if(instrument?.english)room.translations={en:{...room.translations?.en,...instrument.english}};
   if(instrument&&verification)verification.brief=structuredClone(instrument.brief);
   const {current,undoHistory,recovered,graph}=checkDeliverySnapshots(room,startFact,saved,readUndo(room,data.undoHistory,saved),instrument);

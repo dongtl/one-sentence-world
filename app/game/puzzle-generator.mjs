@@ -3,6 +3,7 @@
 import {generateWithTeam} from './generation-team.mjs';
 import {compilePuzzle} from './puzzle-program.mjs';
 import {expandStarPlate} from './puzzle-plate.mjs';
+import {expandShift} from './puzzle-shift.mjs';
 import {expandConvoy} from './puzzle-convoy.mjs';
 import {expandSkyRelay} from './puzzle-sky.mjs';
 import {synthesizePuzzle,synthesizeAlternative,proceduralDrawings} from './puzzle-synthesis.mjs';
@@ -84,7 +85,8 @@ export async function generatePuzzleRoom(request,{provider,onProgress,signal,onD
             ?{...designContract,...lastEvidence}:lastEvidence;
           const proposal=await provider.planPuzzle({...context,attempt,feedback:feedback??seedFeedback,
             feedbackEvidence,previous},activeSignal);
-          const program=proposal&&Object.hasOwn(proposal,'canalConvoy')?expandConvoy(proposal,context):
+          const program=proposal&&Object.hasOwn(proposal,'tramShift')?expandShift(proposal,context):
+            proposal&&Object.hasOwn(proposal,'canalConvoy')?expandConvoy(proposal,context):
             proposal&&Object.hasOwn(proposal,'starPlate')?expandStarPlate(proposal,context):
             proposal&&Object.hasOwn(proposal,'skyRelay')?expandSkyRelay(proposal,context):
             expandProgramPatch(proposal,previous);

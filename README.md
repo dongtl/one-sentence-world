@@ -81,6 +81,17 @@ On ordinary four-card exits, automatic mode keeps both device jobs. If a resourc
 
 In v0.38, `npm run measure:four` replayed 72 branches at 18 exits. Resource and device tasks overlapped at 15 exits before this change and none afterward. Five exits still share an abstract visit order. Run `npm run measure:four -- --long` to replay two 45-room paths from a simulated late starting point. Run `npm run verify:four` to check four screen sizes, both languages, three themes and a missed tram with a reload.
 
+### Same tram, different sentence
+
+Try the [Pressure tram](http://127.0.0.1:4173/?demo=shift). You carried **3 charge** and need **11 marks**. Power up at #3. Coils #4, #7 and #8 add up to six marks at low pressure. With your charge, that leaves a gap of two. Which coil should you double? What if you had brought just one charge?
+
+![A latched three-mark coil brings the total to six. At high pressure, selecting #8 previews ten marks.](docs/images/ui-v044-shift-en.png)
+
+* Switch pressure at #5. High reserves one water and doubles newly latched coils. Going low returns the water. Latched coils keep their marks. Select a coil marked ✓ and operate it again to release it.
+* Latch all three and hit the exact target. The clock starts when you dispatch at #3. Return to low pressure before dispatch to save one more water on a last-beat stamp. To take the ticket into the next room, choose “The ticket is stamped.”
+
+This offline example has a separate save. From room 9, automatic mode tries this rule first for ordinary tram jobs. A model can submit `tramShift` to choose the coil order, a target of 10 or 11 and the ticket stop. General model programs and fallback rooms must also pass delivery and retry checks. Run `npm run verify:shift` to check both languages, all three themes, touch controls and both rewards.
+
 ### Canal convoy
 
 Once the game is running, [try the canal convoy](http://127.0.0.1:4173/?demo=convoy). Use the seedling you carried in at #3 to launch five boats. Berths A through E run from top to bottom. Droplets mark water, bolts mark batteries. The two water boats start at B and D.

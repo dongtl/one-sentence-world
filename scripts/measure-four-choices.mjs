@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import {depotRun,echoRun,balanceRun} from '../app/web/offline-demo.mjs';
 import {advanceRun,choiceHistory,pairedExit} from '../app/web/progression.mjs';
 import {plateChart} from '../app/game/puzzle-plate.mjs';
+import {shiftChart} from '../app/game/puzzle-shift.mjs';
 import {convoyChart} from '../app/game/puzzle-convoy.mjs';
 import {skyChart} from '../app/game/puzzle-sky.mjs';
 import {directorTarget} from '../app/game/director.mjs';
@@ -78,7 +79,7 @@ if(process.argv.includes('--long')){
     const flights=[],plates=[],stores=[],crossings=[],manifests=new Set();
     let pairs=0;
     const recipes=[],patterns=new Set();
-    const races=[],scores=new Set(),orders=new Set();
+    const races=[],scores=new Set(),orders=new Set(),boosts=new Set();
     for(let n=0;n<45;n++){
       const offers=listMemoryFacts(run.room,run.current).map(f=>{
         const target=directorTarget({index:run.index+1,history:choiceHistory(run,f,'auto'),remembered:f,
@@ -124,6 +125,13 @@ if(process.argv.includes('--long')){
         assert(q.sprint);
         races.push(q.bells?'bells':'tram');
         if(q.bells)scores.add([q.bells.high,q.bells.low].join('+'));
+        else if(prefer==='sprint'){
+          const chart=shiftChart(run);
+          assert(chart&&q.minInteractions===7,'Expected a coil tram at '+run.index);
+          const high=chart.coils.map((k,i)=>run.current.values[k]===run.room.fields[k].max?chart.numbers[i]:0);
+          boosts.add(high.filter(Boolean).join('+'));
+          assert(!/(.)\1\1/.test(q.pattern),'Repeated tram control at '+run.index);
+        }
         orders.add(q.pattern);
       }
       if(run.verification.reserve==='mix'){
@@ -143,6 +151,8 @@ if(process.argv.includes('--long')){
       assert(races.includes('tram')&&races.includes('bells'));
       assert(races.every((name,i)=>!i||races[i-1]!==name),'Repeated sprint on the same journey');
       assert(scores.size>=2);
+      assert(boosts.size>=2,'All trams used the same pressure settings');
+      console.log(JSON.stringify({highPressure:[...boosts]}));
       const concerts=races.filter(name=>name==='bells').length;
       console.log(JSON.stringify({races:races.length,trams:races.length-concerts,concerts,scores:scores.size,patterns:orders.size}));
     }

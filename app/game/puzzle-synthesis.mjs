@@ -29,6 +29,7 @@ import {bellsPuzzle} from './puzzle-bells.mjs';
 import {plateOffer,platePuzzle} from './puzzle-plate.mjs';
 import {convoyOffer,convoyPuzzle} from './puzzle-convoy.mjs';
 import {skyOffer,skyPuzzle} from './puzzle-sky.mjs';
+import {shiftOffer,shiftPuzzle} from './puzzle-shift.mjs';
 import {tramPuzzle} from './puzzle-tram.mjs';
 import {kilnPuzzle} from './puzzle-kiln.mjs';
 
@@ -112,6 +113,7 @@ export function synthesizePuzzle(context){
   if((context.attempt??0)<4&&skyOffer(context))return skyPuzzle(context);
   if(context.target?.useKiln)return kilnPuzzle(context);
   if(context.target?.useBells)return bellsPuzzle(context);
+  if((context.attempt??0)<12&&shiftOffer(context))return shiftPuzzle(context);
   if(context.target?.reserve==='sprint')return tramPuzzle(context);
   if(context.target?.journey)return journeyPuzzle(context,placePuzzle);
   if(context.target?.deviceRoute)return instrumentPuzzle(context);

@@ -579,7 +579,37 @@ function drawWinch(ctx,letters,ready){
   ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(letters,31,40);
 }
 
-export function paintBoard(canvas, room, state, theme='forest', route, boats, cargo, beam, kiln, bells, sky, plate, convoy, selected) {
+// The badge occupies the upper left. Leave the copper windings below
+// it. Their number is the printed weight. A second lit row means doubled.
+function drawCoil(ctx,weight,marks){
+  const frame='#162636',copper=marks?colors.gold:'#b8825c';
+  box(ctx,5,18,50,33,6,frame,'#637c8a');
+  stripe(ctx,8,29,44,7,'#97b1c3');
+  for(let i=0;i<weight;i++){
+    const left=26+(i-(weight-1)/2)*12;
+    box(ctx,left,20,8,25,3,copper);
+    stripe(ctx,left+1,23,6,4,marks?'#ffecab':'#edb584');
+    stripe(ctx,left,39,8,3,'#87492c');
+  }
+  for(let row=0;row<2;row++){
+    const lit=marks>row*weight;
+    box(ctx,31,10-row*7,21,6,2,lit?colors.water:frame,frame);
+  }
+  if(marks)stripe(ctx,11,48,39,4,colors.water);
+}
+
+function drawTram(ctx,powered){
+  const navy='#172733',paint=powered?colors.gold:'#95aab3';
+  stripe(ctx,12,54,38,4,navy);
+  for(const x of [17,43])circle(ctx,x,50,6,navy);
+  box(ctx,10,12,40,38,6,paint,navy);
+  box(ctx,14,18,32,17,3,navy);
+  stripe(ctx,28,18,4,17,paint);
+  stripe(ctx,24,7,20,5,navy);
+  for(const x of [18,42])circle(ctx,x,42,4,powered?'#ffffda':navy);
+}
+
+export function paintBoard(canvas, room, state, theme='forest', route, boats, cargo, beam, kiln, bells, sky, plate, convoy, selected, shift) {
   const width = room.grid[0].length * cell;
   const height = room.grid.length * cell;
   const pixelRatio = Math.min(window.devicePixelRatio || 1, 2.5);
@@ -643,7 +673,12 @@ export function paintBoard(canvas, room, state, theme='forest', route, boats, ca
     }
     ctx.translate(object.at[0] * cell + 7, object.at[1] * cell + 1);
     ctx.scale(.76, .76);
-    if(convoy&&winches[slot-3]){
+    const coil=shift?.coils[shift.numbers.indexOf(slot+1)];
+    if(coil){
+      drawCoil(ctx,room.fields[coil].max/2,state.values[coil]);
+    }else if(shift&&slot===2){
+      drawTram(ctx,state.values[shift.phase]>0);
+    }else if(convoy&&winches[slot-3]){
       drawWinch(ctx,winches[slot-3],object.actions.some(a=>testConditions(a.when,state.values)));
     }else paintDevice(ctx, room, object, state.values, undefined, boats, cargo, kiln, bells, sky, plate);
     ctx.restore();

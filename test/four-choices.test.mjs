@@ -55,8 +55,10 @@ test('the four facts at a regular apparatus exit lead to four different jobs',as
 });
 
 async function clockCase(){
-  const run=late('power',0),fact=resource(run,'power');
+  // Exercise the original short tram, including its free retry mutation.
+  const run={...late('power',0),index:6},fact=resource(run,'power');
   const {body,level}=await follow(run,fact);
+  assert.equal(level.room.title,'末班电车');
   const {room,solution}=level;
   return {run,fact,room,solution,level,body,target:directorTarget(body)};
 }
@@ -256,7 +258,7 @@ function addUnpaidFinish(draft){
 
 for(const [field,alter,reason] of [['power',addReturnTrip,/计时送达/],['water',addUnpaidFinish,/资源博弈/]]){
   test('server and client both reject '+(field==='power'?'a second trip without retry':'a slower unpaid win via reset'),async()=>{
-    const run=late(field,0),fact=resource(run,field);
+    const run=field==='power'?{...late(field,0),index:6}:late(field,0),fact=resource(run,field);
     const {level,body}=await follow(run,fact);
     const draft=structuredClone(level.design);
     alter(draft);
