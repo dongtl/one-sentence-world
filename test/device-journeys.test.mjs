@@ -5,7 +5,9 @@ import test from 'node:test';
 import {advanceRun} from '../app/web/progression.mjs';
 import {loadSavedRun} from '../app/web/saves.mjs';
 import {seedlingRun,depotRun,winterRun,echoRun} from '../app/web/offline-demo.mjs';
-import {synthesizePuzzle} from '../app/game/puzzle-synthesis.mjs';
+import {synthesizePuzzle,proceduralDrawings} from '../app/game/puzzle-synthesis.mjs';
+import {compilePuzzle} from '../app/game/puzzle-program.mjs';
+import {validateRoom} from '../app/game/schema.mjs';
 import {directorTarget} from '../app/game/director.mjs';
 import {generateRoom} from '../app/game/harness.mjs';
 import {findPlayableSolution,replay} from '../app/game/engine.mjs';
@@ -175,4 +177,71 @@ test('all four reserve combinations are available before trying clocks at late d
     offers.add(water+'/'+power);
   }
   assert.deepEqual(offers,new Set(['2/0','3/0','0/2','0/3']));
+});
+
+test('a reserve reset must actually refill the other resource',async()=>{
+  const fact=devices(passive)[0];
+  const {body,level}=await follow(passive,fact);
+  const room=structuredClone(level.room);
+  const store=room.objects[2].actions[0],tune=room.objects[3].actions[0];
+  const primed=Object.keys(store.set).find(id=>!['power','water'].includes(id));
+  // Leave the tank full. A reset is still needed to clear the lock,
+  // but it never recovers water and should not earn this mission.
+  delete store.set.water;
+  tune.when.push([primed,'=',0]);
+  const {status,actions}=findPlayableSolution(room,fact);
+  assert.equal(status,'solved');
+  assert(actions.some(a=>a.type==='restore'));
+  assert.throws(()=>reviewPuzzle(room,fact,actions,{target:directorTarget(body)}),/必须操作继承装置/);
+});
+
+function journeyDraft(fact,job,key){
+  const context={index:4,seed:passive.seed,remembered:fact,history:[],
+    target:{journey:job,factRoute:job,tags:[job,'resource'],minInteractions:3}};
+  for(let attempt=0;attempt<4;attempt++){
+    const design=synthesizePuzzle({...context,attempt});
+    if(design.devices[0].key===key&&(job!=='spatial'||!design.fields.route))return {context,design};
+  }
+  assert.fail('Missing fixture '+key);
+}
+function compileJob({design,context}){
+  const plan=compilePuzzle(design,context);
+  const room=validateRoom({...plan.room,assets:proceduralDrawings(plan.briefs,context)},{library:plan.library});
+  const {status,actions}=findPlayableSolution(room,context.remembered);
+  assert.equal(status,'solved');
+  return {room,actions};
+}
+
+test('every workshop win must actually switch a reversible setting',()=>{
+  const fact=devices(passive)[0];
+  const job=journeyDraft(fact,'routing','incident_mirror');
+  const {design,context}=job;
+  const {actions}=compileJob(job);
+  const mirror=design.devices.find(d=>d.key==='return_mirror');
+  const capture=mirror.actions[0];
+  design.fields.slow={start:0,max:10,label:{zh:'慢速反射',en:'Slow reflection'}};
+  const ready=[['route','=',0],['primed','=',1],['reflected','=',0]];
+  mirror.actions.push({...capture,when:[...ready,['slow','<=',9]],set:{},add:{slow:1}},
+    {...capture,when:[...ready,['slow','=',10],...capture.when.slice(3)]});
+  const {room}=compileJob(job);
+  const switchId=room.objects[3].id;
+  assert(actions.some(a=>a.id===switchId));
+  assert.equal(findPlayableSolution({...room,objects:room.objects.map(o=>o.id===switchId?{...o,actions:[]}:o)},fact).status,'solved');
+  assert.throws(()=>reviewPuzzle(room,fact,actions,{target:context.target}),/必须操作继承装置/);
+});
+
+test('the opening at #3 must actually let the player cross',()=>{
+  const fact=devices(passive)[1];
+  const job=journeyDraft(fact,'spatial','sluice');
+  const {design,context}=job;
+  design.fields.window={start:0,max:12,label:{zh:'过河倒计时',en:'Crossing time'}};
+  design.timers=['window'];
+  design.terrainWhen=[['window','>=',1]];
+  design.devices[0].actions[0].set.window=1;
+  const balancer=design.devices.find(d=>d.key==='balancer');
+  balancer.actions.unshift({when:[['bridge','=',1],['window','=',0]],set:{window:12},add:{},
+    text:{zh:'重开水道',en:'Canal reopened.'}});
+  const {room,actions}=compileJob(job);
+  assert(actions.some(a=>a.id===room.objects[2].id));
+  assert.throws(()=>reviewPuzzle(room,fact,actions,{target:context.target}),/必须操作继承装置/);
 });

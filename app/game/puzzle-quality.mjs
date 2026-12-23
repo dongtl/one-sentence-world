@@ -9,6 +9,7 @@ import {verifyPulse} from './pulse-proof.mjs';
 import {verifyBeacon} from './beacon-proof.mjs';
 import {verifyPrism} from './prism-proof.mjs';
 import {verifiesReturn} from './device-return.mjs';
+import {verifiedJourney} from './journey-proof.mjs';
 
 const DIRECTIONS=[[0,-1],[1,0],[0,1],[-1,0]];
 const TAGS=['resource','exchange','routing','ordering','timed','reset','spatial'];
@@ -399,65 +400,6 @@ function verifiedBeacon(room,fact,graph){
     graph.nodes[e.to].state.values.water===proof.water))return proof;
 }
 
-// Search for a win that bypasses the promised reset. Track which
-// reserves are still at the higher value supplied by #3. A later change
-// cancels that credit, even if some other device refills the same tank.
-function needsStoredReset(graph,device,fact){
-  const resources=['water','power'];
-  const seen=graph.nodes.map(()=>new Set());
-  const queue=[[0,0]];
-  seen[0].add(0);
-  for(const [index,mask] of queue){
-    const node=graph.nodes[index],from=node.state.values;
-    if(node.state.won)return false;
-    for(const {action,to} of node.edges){
-      if(!Number.isFinite(graph.distance[to]))continue;
-      const after=graph.nodes[to].state.values;
-      let next=mask;
-      if(action.type==='restore'){
-        const kept=action.fact.field??action.fact.definition.field;
-        if(resources.some((id,i)=>id===kept&&(mask&(1<<i))&&after[id]===from[id]))continue;
-        next=0;
-      }else{
-        const supplied=action.type==='interact'&&action.id===device.id&&from[fact.definition.field]===fact.value;
-        resources.forEach((id,i)=>{
-          if(from[id]!==after[id])next=supplied&&after[id]>from[id]?next|(1<<i):next&~(1<<i);
-        });
-      }
-      if(!seen[to].has(next)){
-        seen[to].add(next);
-        queue.push([to,next]);
-      }
-    }
-  }
-  return true;
-}
-
-function verifiedJourney(room,fact,graph,journey,relevant,waterUsed,resets,reversible){
-  const device=room.objects[2],memory=fact.definition.field;
-  if(fact.definition.type!=='boolean'||device?.id!==fact.definition.objectId||!device.actions.length||
-    room.timers.includes(memory)||room.objects.some(o=>o.actions.some(a=>
-      Object.hasOwn(a.set,memory)||Object.hasOwn(a.add,memory))))return false;
-  const needsReset=!Number.isFinite(graph.distanceWithoutReset[0]);
-  if(journey==='reset'?!needsReset:(needsReset||resets))return false;
-  if(journey==='spatial'?!waterUsed:room.water?.length)return false;
-  if(journey==='routing'&&!reversible)return false;
-  if(journey==='reset')return needsStoredReset(graph,device,fact);
-  // Both legal water layouts split the room at column four. Walking
-  // across to leave is insufficient if every station can be skipped.
-  if(journey==='spatial'){
-    const far=new Set(room.objects.filter(o=>o.at[0]>4).map(o=>o.id));
-    if(!needsEdge(graph,e=>e.action.type==='interact'&&far.has(e.action.id)))return false;
-  }
-  return needsEdge(graph,edge=>{
-    if(edge.action.type!=='interact'||edge.action.id!==device.id)return false;
-    const from=graph.nodes[edge.from].state.values,to=graph.nodes[edge.to].state.values;
-    if(from[memory]!==fact.value)return false;
-    if(journey==='spatial')return !testConditions(room.water,from)&&testConditions(room.water,to);
-    return [...relevant].some(id=>!room.timers.includes(id)&&from[id]!==to[id]);
-  });
-}
-
 export function analyzePuzzle(room,fact,solution,{maxStates=16000,checkTrades=false,checkCargo=false,bloomRoute,deviceRoute,journey,checkPulse=false,checkBeacon=false,checkPayment=false,checkPrism=false}={}) {
   if(!Number.isInteger(maxStates)||maxStates<1||maxStates>16000)fail('玩法分析预算无效');
   let terrainUsed=false;
@@ -639,8 +581,8 @@ export function reviewPuzzle(room,fact,solution,{history=[],target,maxStates}={}
   const fail=message=>{throw Object.assign(new Error(message),{quality:proof});};
   if(!proof.exhaustive)fail('玩法状态搜索超出预算，尚不能证明选择与难度');
   if(target?.journey&&!proof.journey)fail('必须操作继承装置。Require #3 kind memory on every win. Keep memory read-only. '+
-    (target.journey==='reset'?'Require a reset keeping the higher reserve supplied by #3. No canal.':
-      target.journey==='spatial'?'Open the closed canal at #3 and require work across it without a reset.':'Require reversible controls on dry land without a reset.'));
+    (target.journey==='reset'?'At #3 raise a reserve and drain the other. Require a reset keeping that amount and restoring the other resource. No canal.':
+      target.journey==='spatial'?'Keep the canal open from #3 until crossing. Require far-bank work without a reset.':'Require a reversible change on every win. Dry land, no reset needed.'));
   if(target?.deviceRoute&&!proof.deviceRoute)fail('必须回访继承装置。Keep memory read-only. Use #3 kind memory, operate a separate station without a shared tile and return to #3 on every win. '+
     (target.deviceRoute==='echo'?'Allow free retries after expiry, including at a switch. Start the only timer at #3 and require it live on return.':'Use a reversible setting without timers.'));
   if(target?.usesPrism&&!proof.prism)fail('双面棱镜未通过。Check the rectangle, shared mirror field and both real orders. Require #3, charge top first for 1/3 or left first for 3/1. The second face is free. Bind outgoing.property prism to #7.');

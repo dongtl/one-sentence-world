@@ -42,7 +42,9 @@ export function loomGuide(room,state,rules={}){
   }
   const goals=(recorded?[['water',water],['power',power]]:[['base',base]]).map(mapGoal);
   const blocked=!recorded&&!testConditions(base.when.filter(([id])=>!ids.includes(id)),state.values);
-  return {now,next,goals,blocked,...(recorded&&clock?{
+  const lostDevice=blocked&&room.memoryFacts?.some(d=>d.type==='boolean'&&
+    base.when.some(c=>c[0]===d.field&&!testConditions([c],state.values)));
+  return {now,next,goals,blocked,...(lostDevice?{lostDevice:true}:{}),...(recorded&&clock?{
     beats:state.values[clock],arrival:rules.route?.arrival.values[clock]??state.values[clock]
   }:{})};
 }

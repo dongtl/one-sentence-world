@@ -195,8 +195,8 @@ export function modelFromEnvironment(env, request = fetch) {
           : target?.journey
           ? 'The first device #3 must be kind:memory at [1,1]. Omit label, at and stateField on it. Keep memory read-only. Require operation of #3 with memory=carried.value on every win. A value of zero can be a real device state. '+({
               reset:'Dry floor. Use #3 to store a resource and empty the other. Every win needs a one-fact reset retaining that new resource to recover the other one.',
-              spatial:'Use the ford. Start closed. Use #3 to open the waterway and require real work on the far bank. Make a win possible without resetting.',
-              routing:'Dry floor. Require a genuinely reversible setting and a win without resets.'
+              spatial:'Use the ford. Start closed. Keep the opening from #3 usable through the crossing. Require real work on the far bank and allow a win without resetting.',
+              routing:'Dry floor. Every win must change a genuinely reversible setting. Allow a win without resets.'
             })[target.journey]
           : target?.deviceRoute
           ? 'The first device #3 must be kind:memory at [1,1]. Omit label, at and stateField on it. Keep memory read-only in every action, including after return. Every win must use #3 with memory=carried.value, walk to operate another station and return to #3 for a necessary second effect. That other station cannot share the [2,1] operating tile with #3. Make a win without resets possible. Prevent any win without this memory, even via reset. '+

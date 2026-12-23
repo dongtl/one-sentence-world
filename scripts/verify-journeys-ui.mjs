@@ -6,7 +6,7 @@ import {mkdir} from 'node:fs/promises';
 import {createGameServer} from '../server.mjs';
 import {ownedBrowser,poll} from './helpers/owned-browser.mjs';
 import {SAVE_KEY,BACKUP_KEY} from '../app/web/saves.mjs';
-import {findPlayableSolution,replay} from '../app/game/engine.mjs';
+import {findPlayableSolution,replay,makeState} from '../app/game/engine.mjs';
 import {depotRun,winterRun} from '../app/web/offline-demo.mjs';
 import {advanceRun} from '../app/web/progression.mjs';
 import {captureFact} from '../app/game/facts.mjs';
@@ -56,14 +56,14 @@ try{
     assert(run.current.won);
     return run;
   }
-  async function older(run){
-    const remembered=captureFact(run.room,run.current,run.startFact.definition.id);
+  async function carry(run,earned=false){
+    const remembered=captureFact(run.room,run.current,earned?run.verification.factProof.next.definitionId:run.startFact.definition.id);
     const {nextRun,level}=await advanceRun(run,{index:run.index+1,seed:run.seed,remembered,
       qualityVersion:1,protocolVersion:2,director:{version:1,mode:'auto'},generationMode:'offline'},
       {generateOffline:body=>generateRoom(body)});
     return finish(nextRun,level.solution);
   }
-  const exit=finish(depotRun()),cold=await older(finish(await winterRun())),later=await older(exit);
+  const exit=finish(depotRun()),cold=await carry(finish(await winterRun())),later=await carry(exit);
   assert.equal(cold.current.values[cold.startFact.definition.field],0);
   await command('Page.navigate',{url:root});await ready();
   await command('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
@@ -145,6 +145,17 @@ try{
       assert(after.resetRecord);
     }
   }
+  const loom=await carry(await carry(later,true));
+  assert.equal(loom.room.title,'星纹织机');
+  loom.current=makeState(loom.room,loom.startFact);
+  await writeKey(key,JSON.stringify(loom));await reload();
+  await openSheet();
+  await click(card('resource_water'));
+  await poll(()=>evaluate('document.querySelector("#memory-dialog").open'),'No loom reset preview');
+  await click('#preview-confirm');await frame();
+  assert.match(await read('#loom-guide'),/recover.*device/i);
+  await select('#language','zh-CN');
+  assert.match(await read('#loom-guide'),/恢复.*装置/);
   assert.equal(await readKey(SAVE_KEY),'campaign');
   assert.equal(await readKey(BACKUP_KEY),'backup');
   assert.deepEqual(calls,[]);

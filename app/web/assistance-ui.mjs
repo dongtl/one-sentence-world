@@ -141,7 +141,12 @@ function renderLoom(room,state,rules,en){
   addPattern('now',view.now);
   if(view.next)addPattern('next',view.next);
   for(const goal of view.goals)addPattern(goal.id,goal.bits,goal.ready);
-  if(view.blocked)strip.append(node('strong',en?'Restart this room to recover the charge.':'重开本关可恢复继承的电量。','weave-clock'));
+  if(view.blocked){
+    const hint=view.lostDevice?
+      (en?'Restart this room to recover the device state.':'重开本关可恢复继承的装置状态。'):
+      (en?'Restart this room to recover the charge.':'重开本关可恢复继承的电量。');
+    strip.append(node('strong',hint,'weave-clock'));
+  }
   if(view.beats!==undefined){
     const travel=view.arrival!==view.beats?' → '+view.arrival:'';
     const text=view.beats===0?(en?'Expired · Recharge at loom':'已超时 · 回织机续时'):
