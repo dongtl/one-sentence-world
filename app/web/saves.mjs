@@ -54,7 +54,8 @@ function normalizeRun(data, greenhouse) {
     Number.isInteger(data.verification.impact?.moves) ? data.verification : null;
   const puzzleHistory=readPuzzleHistory(data.puzzleHistory);
   const input={room,startFact,index:data.index,seed:data.seed};
-  const instrument=plateChart(input)??skyChart(input);
+  const plate=plateChart(input),instrument=plate??skyChart(input);
+  if(plate)room.translations={en:{...room.translations?.en,...plate.english}};
   if(instrument&&verification)verification.brief=structuredClone(instrument.brief);
   const {current,undoHistory,recovered,graph}=checkDeliverySnapshots(room,startFact,saved,readUndo(room,data.undoHistory,saved),instrument);
   if(verification?.quality||verification?.factRoute==='exchange'||verification?.reserve==='sprint'){

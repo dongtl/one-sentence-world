@@ -4,6 +4,7 @@
 import { testConditions,objectVisualActive } from '../game/engine.mjs';
 import { ASSET_PALETTE } from '../game/schema.mjs';
 import { resolveSceneColor } from './themes.mjs';
+import { plateFilm } from '../game/puzzle-plate.mjs';
 const contextThemes=new WeakMap();
 const ink=(ctx,color)=>resolveSceneColor(color,contextThemes.get(ctx)??'forest');
 
@@ -210,7 +211,7 @@ function lampSwitch(ctx,letters,values,plate){
   box(ctx,3,13,54,34,8,colors.ink,'#779fa8');
   stripe(ctx,12,47,36,5,'#779fa8');
   if(single&&!armed){
-    const water=(plate.first==='water')===(values[plate.phase]===0);
+    const water=plateFilm(plate,values)==='water';
     stripe(ctx,12,23,15,15,water?colors.water:'#537987');
     stripe(ctx,31,23,15,15,water?'#76624d':colors.gold);
     stripe(ctx,water?12:31,18,15,3,'#f4f4e5');

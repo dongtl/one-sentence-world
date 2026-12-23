@@ -175,6 +175,7 @@ export function compilePuzzle(input,{index,seed,remembered,library={}}) {
     outgoing.statements.zh.length===2&&outgoing.statements.en.length===2,'出关事实需要真与假两种中英文句子');
   const sentences=outgoing.statements.zh.map((text,i)=>pair({zh:text,en:outgoing.statements.en[i]},120,240));
   const inheritedSentences=new Set(inherited.statements.map(sentenceKey));
+  const inheritedEnglish=new Set(inherited.statements.map(s=>sentenceKey(en[s]??s)));
   const reservedPhrases=new Set([...inheritedSentences,...sentences.map(sentenceKey)]);
   for(let value=0;value<2;value++){
     const original=sentences[value];
@@ -185,9 +186,13 @@ export function compilePuzzle(input,{index,seed,remembered,library={}}) {
       const suffix='（新装置 '+tag+'）';
       const candidate=original.length+suffix.length<=120?original+suffix:label+' · '+tag+' = '+value;
       if(Object.hasOwn(en,candidate)||reservedPhrases.has(sentenceKey(candidate)))continue;
+      const english=outgoing.statements.en[value].trim();
+      const distinct='Room '+tag+' · '+english;
+      const qualify=inheritedEnglish.has(sentenceKey(english))&&distinct.length<=120;
+      if(qualify&&inheritedEnglish.has(sentenceKey(distinct)))continue;
       reservedPhrases.add(sentenceKey(candidate));
       sentences[value]=candidate;
-      en[candidate]=outgoing.statements.en[value].trim();
+      en[candidate]=qualify?distinct:english;
       break;
     }
   }

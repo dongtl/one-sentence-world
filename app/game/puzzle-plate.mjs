@@ -141,7 +141,14 @@ function readPlate(room,ctx){
   const spec={order,first,water:goals[0],power:goals[1]};
   const expected=compilePuzzle(platePuzzle(ctx,spec),ctx);
   if(rules(room)!==rules(expected.room))return;
-  return {...spec,lamps,controls:wiring(order),phase:aliases.phase,carrier:ctx.remembered.definition.field,brief:expected.brief};
+  return {...spec,lamps,controls:wiring(order),phase:aliases.phase,carrier:ctx.remembered.definition.field,
+    brief:expected.brief,english:expected.room.translations.en};
+}
+// A reset clears the selector but preserves the chosen full reserve.
+export function plateFilm(c,v){
+  if(v.water===3)return 'water';
+  if(v.power===3)return 'power';
+  return (c.first==='water')===(v[c.phase]===0)?'water':'power';
 }
 export function plateChart({room,startFact,index,seed}){
   if(!startFact?.subject||startFact.value!==1||room?.objects?.length!==8||

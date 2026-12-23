@@ -117,6 +117,74 @@ test('the demo restores actual lamps, repairs invalid snapshots and can pass the
   assert.deepEqual(nextRun.startFact.subject.recipe,photo.subject.recipe);
 });
 
+test('reading stale English cannot reverse a printed fact or rewrite inherited artwork',async()=>{
+  const {plateRun}=await import('../app/web/offline-demo.mjs');
+  const {factSentence}=await import('../app/game/facts.mjs');
+  const r=plateRun(),{room,current}=r;
+  const shot=visit(room,current,3);
+  const frame=restoreFact(room,shot,factAt(room,shot,'water'));
+  const win=walkToExit(room,visit(room,frame,8,5,6,7,8));
+  const expected=listMemoryFacts(room,win).at(-1),source=expected.definition.statements[1];
+  const stale=structuredClone({...r,current:win});
+  stale.room.translations.en[source]='The star chart is unprinted.';
+  stale.room.translations.en[room.objects[5].hint]='Flips D only';
+  const restored=load(stale);
+  assert.deepEqual(restored.startFact,r.startFact);
+  assert.deepEqual(restored.room.assets,room.assets);
+  assert.deepEqual(restored.current,win);
+  const actual=listMemoryFacts(restored.room,restored.current).at(-1);
+  assert.equal(factSentence(actual,'en',restored.room),'The star chart is printed.');
+  assert.deepEqual(actual,expected);
+  assert.equal(restored.room.translations.en[room.objects[5].hint],room.translations.en[room.objects[5].hint]);
+  assert.equal(stale.room.translations.en[source],'The star chart is unprinted.');
+});
+
+test('a second darkroom accepts each exact card sentence in both languages before and after reset',async()=>{
+  const {plateRun}=await import('../app/web/offline-demo.mjs');
+  const {platePuzzle}=await import('../app/game/puzzle-plate.mjs');
+  const {factSentence}=await import('../app/game/facts.mjs');
+  const {readRoomMemory}=await import('../app/game/memory.mjs');
+  const first=plateRun();
+  const won=replay(first.room,findPlayableSolution(first.room,first.startFact).actions,first.startFact).state;
+  const remembered=listMemoryFacts(first.room,won).at(-1);
+  const ctx2={index:first.index+9,seed:first.seed,remembered};
+  const plan=compilePuzzle(platePuzzle(ctx2,spec),ctx2);
+  const {room,solution}=checkDraft({...plan.room,assets:proceduralDrawings(plan.briefs,ctx2)},remembered,[],
+    {protocolVersion:2,library:plan.library,plan:{technique:'generated',requireMemory:true}});
+  const end=replay(room,solution,remembered).state;
+  assert(end.won);
+  for(const state of [makeState(room,remembered),end])for(const locale of ['en','zh-CN']){
+    const [old,photo]=listMemoryFacts(room,state).slice(2);
+    assert.equal(old.definition.id,remembered.definition.id);
+    for(const fact of [old,photo]){
+      const phrase=factSentence(fact,locale,room);
+      assert.deepEqual(readRoomMemory(phrase,room,state),fact);
+    }
+  }
+});
+
+test('the physical film selector still points at the kept reserve before loading on either setting',async()=>{
+  const {plateRun}=await import('../app/web/offline-demo.mjs');
+  const {plateChart}=await import('../app/game/puzzle-plate.mjs');
+  const {paintDevice}=await import('../app/web/visuals.mjs');
+  const r=plateRun(),c=plateChart(r),{room,current}=r;
+  for(const theme of ['paper','graphite','forest']){
+    function draw(state){
+      const rects=[];
+      const ctx=new Proxy({fillRect:(...args)=>rects.push(args)},{get(obj,key){return obj[key]??(()=>{})}});
+      paintDevice(ctx,room,room.objects[3],state.values,theme,null,null,null,null,null,c);
+      return rects;
+    }
+    const water=draw(current),charge=draw(visit(room,current,4));
+    assert.notDeepEqual(water,charge);
+    for(const [field,expected,taps] of [['power',charge,[4,3]],['water',water,[3]]]){
+      const shot=visit(room,current,...taps),kept=restoreFact(room,shot,factAt(room,shot,field));
+      assert.deepEqual(draw(kept),expected);
+      assert.deepEqual(draw(load({...r,current:kept}).current),expected);
+    }
+  }
+});
+
 test('a repeated automatic storage job produces a star chart with a genuine one-fact reset',async()=>{
   const {nextRun:r,level:l}=await advanceRun(run,request,{generateOffline:req=>generateRoom(req)});
   assert.equal(l.design.outgoing.property,'charted');

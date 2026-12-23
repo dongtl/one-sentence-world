@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (c) 2026 Dong.
-import {plateChart} from '../game/puzzle-plate.mjs';
+import {plateChart,plateFilm} from '../game/puzzle-plate.mjs';
 
 const el=id=>document.getElementById(id);
 const letters=[...'ABCD'];
@@ -27,8 +27,7 @@ export function renderPlate(run,en,selected,busy){
   if(!c)return;
   const {room,current}=run,v=current.values,phase=v[c.phase];
   const reserve=v.water===3?'water':v.power===3?'power':null;
-  const carrier=!!v[c.carrier],first=c.first==='water';
-  const film=reserve??(first===(phase===0)?'water':'power');
+  const carrier=!!v[c.carrier],film=plateFilm(c,v);
   const opposite=film==='water'?'power':'water';
   const name=f=>f==='water'?(en?'Water':'水片'):(en?'Charge':'电片');
   const lit=letters.filter((_,i)=>v[c.lamps[i]]).join('');

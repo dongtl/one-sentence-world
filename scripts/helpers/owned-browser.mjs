@@ -19,6 +19,11 @@ export async function ownedBrowser(){
       const closed=once(socket,'close',{signal:AbortSignal.timeout(4000)}).catch(()=>{});
       socket.send(JSON.stringify({id:0,method:'Browser.close'}));
       await closed;
+      // The page socket closes before Edge finishes releasing the profile.
+      // Let our browser exit normally before resorting to termination.
+      if(browser?.pid&&browser.exitCode===null&&browser.signalCode===null){
+        await once(browser,'exit',{signal:AbortSignal.timeout(3000)}).catch(()=>{});
+      }
     }
     socket?.close();
     if(browser?.pid&&browser.exitCode===null&&browser.signalCode===null){
@@ -28,7 +33,7 @@ export async function ownedBrowser(){
     }
     const path=resolve(profile);
     if(path.startsWith(resolve(tmpdir())+sep)&&path.includes('osw-ui-owned-')){
-      await rm(path,{recursive:true,force:true,maxRetries:5,retryDelay:100});
+      await rm(path,{recursive:true,force:true,maxRetries:8,retryDelay:250});
     }
   }
   try{
