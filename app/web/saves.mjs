@@ -52,13 +52,18 @@ function normalizeRun(data, greenhouse) {
     Number.isInteger(data.verification.impact?.moves) ? data.verification : null;
   const puzzleHistory=readPuzzleHistory(data.puzzleHistory);
   const undoHistory=readUndo(room,data.undoHistory,current);
-  if(verification?.quality||verification?.factRoute==='exchange'){
+  if(verification?.quality||verification?.factRoute==='exchange'||verification?.reserve==='sprint'){
+    if(verification.reserve==='sprint')verification.quality={...verification.quality,sprint:true};
     verification.quality=refreshDeliveryProof(room,startFact,verification.quality??{},[current,...undoHistory]);
     if(verification.quality.prism&&!prismOpening(startFact,puzzleHistory.slice(0,-1),data.index))delete verification.quality.prism;
   }
   const latest=puzzleHistory.at(-1);
   if(latest&&!verification?.quality?.ferry)delete latest.ferryChoice;
   if(latest){
+    delete latest.sprint;
+    delete latest.bells;
+    if(verification?.quality?.sprint)latest.sprint=true;
+    if(verification?.quality?.bells)latest.bells=true;
     if(latest.kiln||verification?.factRoute==='exchange')delete latest.tradeChoice;
     delete latest.kiln;
     if(verification?.quality?.tradeFinishes)latest.tradeChoice=true;

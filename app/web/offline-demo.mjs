@@ -11,6 +11,7 @@ import {loomPuzzle} from '../game/puzzle-loom.mjs';
 import {tideLockPuzzle} from '../game/puzzle-tide.mjs';
 import {gardenPuzzle} from '../game/puzzle-garden.mjs';
 import {ferryPuzzle} from '../game/puzzle-ferry.mjs';
+import {bellsPuzzle} from '../game/puzzle-bells.mjs';
 import {tramPuzzle} from '../game/puzzle-tram.mjs';
 import {kilnPuzzle} from '../game/puzzle-kiln.mjs';
 import {placePuzzle,placeEcho,proceduralDrawings} from '../game/puzzle-synthesis.mjs';
@@ -40,6 +41,8 @@ export const echoRun=()=>demoRun(placeEcho,'echo-demo-v1',4);
 export const loomRun=()=>demoRun(placed(loomPuzzle),'loom-demo-v1',5,'resource_power');
 export const kilnRun=()=>demoRun(kilnPuzzle,'kiln-demo-v1',5,'resource_water',
   {factRoute:'exchange',reserve:'mix',useKiln:true,tags:['exchange','resource'],minDecisions:2},20261204,4);
+export const bellsRun=()=>demoRun(bellsPuzzle,'bells-demo-v1',5,'resource_power',
+  {factRoute:'timed',reserve:'sprint',useBells:true,tags:['timed','resource'],requiresTimeWindow:true,minDecisions:2},20261204,4);
 export const tramRun=()=>demoRun(tramPuzzle,'tram-demo-v1',4,'resource_power',
   {factRoute:'timed',reserve:'sprint',tags:['timed','resource'],requiresTimeWindow:true,minDecisions:2},20261204,4);
 export const tideRun=()=>demoRun(placed(tideLockPuzzle),'tide-demo-v1',4,'resource_water',

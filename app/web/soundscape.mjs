@@ -50,6 +50,8 @@ export function scheduleCue(context, destination, kind, {when = context.currentT
   switch (kind) {
     case 'step': pitches = [150]; duration = 0.045; gain = 0.07; break;
     case 'blocked': pitches = [155, 130]; duration = 0.07; gain = 0.10; break;
+    case 'bell-water': pitches = [523.25, 1046.5]; spacing = 0.018; duration = 0.62; gain = 0.11; break;
+    case 'bell-power': pitches = [783.99, 1567.98]; spacing = 0.018; duration = 0.52; gain = 0.10; break;
     case 'pump': pitches = [310, 415, 520, 620]; spacing = 0.10; duration = 0.20; gain = 0.14; break;
     case 'charge': pitches = [220, 330, 440, 660]; spacing = 0.09; duration = 0.25; break;
     case 'device': pitches = [330, 495]; duration = 0.12; wave = 'triangle'; gain = 0.12; break;

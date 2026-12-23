@@ -77,9 +77,21 @@ Try the [Last tram](http://127.0.0.1:4173/?demo=tram) offline with a separate sa
 
 ![Even with empty reserves, four cards offer two recipes, a timed delivery, a switch workshop and a reset.](docs/images/ui-v038-four-en.png)
 
-On ordinary four-card exits, automatic mode keeps both device jobs. If a resource would duplicate one of them, water offers **Two recipes** or **Glaze wheel** and charge offers **Timed delivery**. In the garden, even an empty tank can start a seed with charge. Choose the trade that leaves more water or more charge. Only the fact you confirm travels onward. The opening tutorials and manual challenges keep their own rules.
+On ordinary four-card exits, automatic mode keeps both device jobs. If a resource would duplicate one of them, water offers **Two recipes** or **Glaze wheel** and charge offers **Timed delivery** or **Twin bells**. In the garden, even an empty tank can start a seed with charge. Choose the trade that leaves more water or more charge. Only the fact you confirm travels onward. The opening tutorials and manual challenges keep their own rules.
 
 In v0.38, `npm run measure:four` replayed 72 branches at 18 exits. Resource and device tasks overlapped at 15 exits before this change and none afterward. Five exits still share an abstract visit order. Run `npm run measure:four -- --long` to replay two 45-room paths from a simulated late starting point. Run `npm run verify:four` to check four screen sizes, both languages, three themes and a missed tram with a reload.
+
+### Twin bells
+
+In the [offline concert](http://127.0.0.1:4173/?demo=bells), each bell records how many beats are left when you ring it. To fill the tank, record **6 on blue and 4 on gold**. Swap those numbers for a full battery. Either bell can go first. The demo has a separate save.
+
+![Gold recorded 6. The blue bell needs 4, and the catalogue predicts a four-beat wait on arrival.](docs/images/ui-v040-bells-en.png)
+
+For water, start the ten-beat clock at #3 and walk to blue #4. At 8, press **Wait 1** twice and ring at 6. Return to #3, start again and walk to gold #5. Let the counter drop to 4 by waiting two beats. Ring, collect at #6 and leave through #7 with just one fact.
+
+Walking and waiting cost one beat per turn. Take as long as you like to think. If time runs out, restart free at #3. Your first note stays unless you erase it at #6 between trips. Both notes have optional sound effects.
+
+Automatic mode checks the last 20 rooms for a verified timed challenge. Old records without that detail can still lead to the tram first. In two 45-room replays favoring timed jobs, v0.39 offered 11 trams and v0.40 offered 7 trams and 7 concerts with six beat pairs. Later rooms depend on earlier choices. Run `npm run measure:four -- --long` for the current route or `npm run verify:bells` for both melodies, missed beats, undo and reload.
 
 ### Twin glaze kiln
 

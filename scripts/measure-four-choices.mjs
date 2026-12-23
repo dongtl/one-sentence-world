@@ -73,6 +73,7 @@ if(process.argv.includes('--long')){
     const before=totals[prefer];
     let pairs=0;
     const recipes=[],patterns=new Set();
+    const races=[],scores=new Set(),orders=new Set();
     for(let n=0;n<45;n++){
       const offers=listMemoryFacts(run.room,run.current).map(f=>{
         const target=directorTarget({index:run.index+1,history:choiceHistory(run,f,'auto'),remembered:f,
@@ -85,6 +86,13 @@ if(process.argv.includes('--long')){
       }
       const picked=offers.find(x=>x.special===prefer)??offers.filter(x=>x.f.definition.type==='boolean').at(n%2?-1:0);
       run=await play(run,picked.f);
+      if(run.verification.reserve==='sprint'){
+        const q=run.verification.quality;
+        assert(q.sprint);
+        races.push(q.bells?'bells':'tram');
+        if(q.bells)scores.add([q.bells.high,q.bells.low].join('+'));
+        orders.add(q.pattern);
+      }
       if(run.verification.reserve==='mix'){
         const q=run.verification.quality;
         recipes.push(q.kiln?'kiln':'garden');
@@ -92,6 +100,13 @@ if(process.argv.includes('--long')){
       }
     }
     assert.equal(run.index,136);
+    if(prefer==='sprint'){
+      assert(races.includes('tram')&&races.includes('bells'));
+      assert(races.every((name,i)=>!i||races[i-1]!==name),'Repeated sprint on the same journey');
+      assert(scores.size>=2);
+      const concerts=races.filter(name=>name==='bells').length;
+      console.log(JSON.stringify({races:races.length,trams:races.length-concerts,concerts,scores:scores.size,patterns:orders.size}));
+    }
     if(prefer==='mix'){
       assert(recipes.includes('garden')&&recipes.includes('kiln'));
       assert(recipes.every((name,i)=>!i||recipes[i-1]!==name),'Repeated recipe on the same journey');

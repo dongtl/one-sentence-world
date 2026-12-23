@@ -159,12 +159,33 @@ function glazeBrush(ctx,blue){
   stripe(ctx,18,38,8,3,'#fff6df');
 }
 
-export function paintDevice(ctx, room, object, values, theme, boats, cargo, kiln) {
+export function paintDevice(ctx, room, object, values, theme, boats, cargo, kiln, bells) {
   if(theme!==undefined)contextThemes.set(ctx,theme);
   const bound = object.stateField ? values[object.stateField] : undefined;
   const recipe = room.assets?.[object.kind];
   if (recipe) {
     drawRecipe(ctx, recipe, objectVisualActive(object,values));
+    return;
+  }
+  if(bells&&(object===room.objects[3]||object===room.objects[4])){
+    const blue=object===room.objects[3],paint=blue?colors.water:colors.gold;
+    const recorded=values[blue?bells.blue:bells.gold];
+    stripe(ctx,28,5,7,7,colors.ink);
+    circle(ctx,31,27,17,colors.ink);
+    circle(ctx,31,27,14,paint);
+    stripe(ctx,14,26,34,14,colors.ink);
+    stripe(ctx,17,26,28,14,paint);
+    circle(ctx,31,47,6,colors.ink);
+    circle(ctx,31,47,4,paint);
+    stripe(ctx,10,39,42,7,colors.ink);
+    stripe(ctx,13,39,36,4,paint);
+    stripe(ctx,21,21,4,12,'#fff6df');
+    if(!blue)stripe(ctx,30,18,8,17,colors.ink);
+    if(recorded){
+      stripe(ctx,5,24,5,11,paint);
+      stripe(ctx,52,24,5,11,paint);
+      stripe(ctx,19,33,24,4,'#fff6df');
+    }
     return;
   }
   if(kiln&&(object===room.objects[3]||object===room.objects[4])){
@@ -427,7 +448,7 @@ function paintFaces(ctx,beam){
   }
 }
 
-export function paintBoard(canvas, room, state, theme='forest', route, boats, cargo, beam, kiln) {
+export function paintBoard(canvas, room, state, theme='forest', route, boats, cargo, beam, kiln, bells) {
   const width = room.grid[0].length * cell;
   const height = room.grid.length * cell;
   const pixelRatio = Math.min(window.devicePixelRatio || 1, 2.5);
@@ -487,7 +508,7 @@ export function paintBoard(canvas, room, state, theme='forest', route, boats, ca
     }
     ctx.translate(object.at[0] * cell + 7, object.at[1] * cell + 1);
     ctx.scale(.76, .76);
-    paintDevice(ctx, room, object, state.values, undefined, boats, cargo, kiln);
+    paintDevice(ctx, room, object, state.values, undefined, boats, cargo, kiln, bells);
     ctx.restore();
     if(beam&&slot===6){
       ctx.save();ctx.translate(object.at[0]*cell,object.at[1]*cell);

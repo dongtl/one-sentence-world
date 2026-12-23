@@ -25,6 +25,7 @@ import {makeState,isBeside} from './engine.mjs';
 import {planWalk} from './navigation.mjs';
 import {sharesOperatingTile} from './device-return.mjs';
 import {journeyPuzzle} from './puzzle-journey.mjs';
+import {bellsPuzzle} from './puzzle-bells.mjs';
 import {tramPuzzle} from './puzzle-tram.mjs';
 import {kilnPuzzle} from './puzzle-kiln.mjs';
 
@@ -104,6 +105,7 @@ function placeLoom(context,beats){
 }
 export function synthesizePuzzle(context){
   if(context.target?.useKiln)return kilnPuzzle(context);
+  if(context.target?.useBells)return bellsPuzzle(context);
   if(context.target?.reserve==='sprint')return tramPuzzle(context);
   if(context.target?.journey)return journeyPuzzle(context,placePuzzle);
   if(context.target?.deviceRoute)return instrumentPuzzle(context);

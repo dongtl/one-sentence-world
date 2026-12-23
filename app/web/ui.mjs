@@ -18,12 +18,13 @@ import { advanceInWorker } from './generation-client.mjs';
 import { BACKUP_KEY, SAVE_KEY, loadSavedRun, persistSavedRun } from './saves.mjs';
 import { attachAudioControls } from './audio-ui.mjs';
 import {buildRunDiagnostic} from './diagnostics.mjs';
+import {bellStatus} from './bells-guide.mjs';
 import {renderAssistance,renderOperationNote,turnCost,kilnStatus} from './assistance-ui.mjs';
 import {deviceNumber,deviceReference,deviceRules,numberedName} from '../game/assistance.mjs';
 import {exitName} from '../game/station-names.mjs';
 import {deviceRoutes,planWalk} from '../game/navigation.mjs';
 import {hintInWorker} from './hints.mjs';
-import {normalizeDirector,directorLabel,resourceRoute,bloomRoute,pulseOpening,crossingOpening,prismOpening,deviceRoute,journeyRoute,reserveOffer,nextKiln} from '../game/director.mjs';
+import {normalizeDirector,directorLabel,resourceRoute,bloomRoute,pulseOpening,crossingOpening,prismOpening,deviceRoute,journeyRoute,reserveOffer,nextKiln,nextBells} from '../game/director.mjs';
 import {choiceHistory,pairedExit} from './progression.mjs';
 import {prismRay} from '../game/prism-proof.mjs';
 import {prismGuide,prismStatus} from './prism-guide.mjs';
@@ -73,7 +74,7 @@ const arrows = {
 };
 
 const example = new URLSearchParams(location.search).get('demo');
-const demo = ['seedling','prism','depot','balance','echo','loom','tram','kiln','tide','garden','pollen','winter','ferry','harbor','rain','aurora'].includes(example)
+const demo = ['seedling','prism','depot','balance','echo','loom','tram','bells','kiln','tide','garden','pollen','winter','ferry','harbor','rain','aurora'].includes(example)
   ? await (await import('./offline-demo.mjs'))[example+'Run']() : null;
 if (demo) {
   const back = document.createElement('a');
@@ -260,7 +261,7 @@ function meter(id, value) {
 function draw() {
   const boats=run.verification?.source==='offline'?run.verification.quality?.ferry:null;
   paintBoard(canvas,run.room,run.current,themeController.current(),routeOverlay,boats,cargoInstruments(run.verification),
-    prismRay(run.room,run.current,run.verification?.quality?.prism),run.verification?.quality?.kiln);
+    prismRay(run.room,run.current,run.verification?.quality?.prism),run.verification?.quality?.kiln,run.verification?.quality?.bells);
 }
 
 function placeMarker(node, room, x, y) {
@@ -323,6 +324,7 @@ function tradeRate(object,route){
 
 function renderMarkers(room, current, target, inspectionId, routes) {
   boardWrap.toggleAttribute('data-prism',Boolean(run.verification?.quality?.prism));
+  boardWrap.toggleAttribute('data-bells',Boolean(run.verification?.quality?.bells));
   boardWrap.toggleAttribute('data-kiln',Boolean(run.verification?.quality?.kiln));
   if (room !== markerRoom) {
     markerRoom = room;
@@ -342,7 +344,7 @@ function renderMarkers(room, current, target, inspectionId, routes) {
     const route=routes.get(id);
     const rate=run.verification?.quality?.tradeFinishes&&!current.won&&tradeRate(object,route);
     if(!rate)delete status.dataset.trade;
-    const specific=kilnStatus(run,id,language==='en')??prismStatus(run,id,language==='en');
+    const specific=bellStatus(run,id,language==='en',route)??kilnStatus(run,id,language==='en')??prismStatus(run,id,language==='en');
     if(specific)status.textContent=specific;
     else if(rate){
       status.textContent=rate.label;
@@ -412,7 +414,7 @@ function renderInspector(inspection,rules,id) {
     status.dataset.tone='blocked';
     status.textContent=language==='en'?'Out of reach':'暂时无法靠近';
   }
-  const specific=kilnStatus(run,id,language==='en')??prismStatus(run,id,language==='en');
+  const specific=bellStatus(run,id,language==='en',rules.route)??kilnStatus(run,id,language==='en')??prismStatus(run,id,language==='en');
   if(specific){status.hidden=false;status.textContent=specific;}
   if(inspectionAction?.type==='walk')inspectionButton.setAttribute('aria-describedby','operation-forecast');
   else inspectionButton.removeAttribute('aria-describedby');
@@ -836,6 +838,8 @@ function challengePreview(fact,mode='auto') {
       description:en?'Trade to turn the wheel. Match one recipe and its mark.':'兑换水电转动窑盘，对准配方和刻度。'};
     if(offer==='mix')return {label:en?'Two recipes':'雨电配方',
       description:en?'Trade to finish with more water or more charge.':'调配水电，选择多留水还是电。'};
+    if(offer==='sprint'&&nextBells(run.puzzleHistory))return {label:en?'Twin bells':'双钟合奏',
+      description:en?'Ring both bells on complementary beats. Either can go first.':'两趟敲两口钟，余拍凑成一组。先敲哪口都行。'};
     if(offer==='sprint')return {label:en?'Timed delivery':'限时送达',
       description:en?'Race the clock. Retry for free if late.':'倒计时内送达，超时可免费重发。'};
   }
@@ -994,13 +998,13 @@ function showError(message) {
 const narrowLayout=()=>document.documentElement.dataset.playLayout==='narrow';
 function guidedRoom(){
   const quality=run.verification?.quality;
-  return quality?.kiln?'kiln-tools':quality?.prism?'prism-guide':quality?.beacon?'beacon-guide':quality?.pulse?'pulse-guide':null;
+  return quality?.bells?'bell-tools':quality?.kiln?'kiln-tools':quality?.prism?'prism-guide':quality?.beacon?'beacon-guide':quality?.pulse?'pulse-guide':null;
 }
 function revealGuide(focus=true){
   if(!guidedRoom()||run.current.won||!narrowLayout()||document.querySelector('dialog[open]'))return;
-  if(focus)playPanels.close({restoreFocus:false});
+  if(focus||!selected)playPanels.close({restoreFocus:false});
   const guide=element(guidedRoom());
-  const fired=guide.id==='kiln-tools'&&testConditions(run.room.exit.when,run.current.values);
+  const fired=['bell-tools','kiln-tools'].includes(guide.id)&&testConditions(run.room.exit.when,run.current.values);
   const target=guide.hidden||fired?boardWrap:guide;
   target.scrollIntoView({block:'start'});
   const next=guide.hidden||fired?boardWrap.querySelector('[data-kind="exit"]'):
@@ -1382,6 +1386,7 @@ for (const button of document.querySelectorAll('[data-preview-fact]')) {
 }
 
 canvas.addEventListener('click', routeClick);
+element('bell-wait').addEventListener('click',()=>act({type:'wait'}));
 element('wait-turn').addEventListener('click',()=>act({type:'wait'}));
 element('undo-turn').addEventListener('click',()=>{
   walking.cancel();
@@ -1400,7 +1405,7 @@ const ferryComparison=attachFerryComparison(()=>{
   if(awaitingInput()||walking.active())return null;
   return {run,language};
 });
-for(const id of ['ferry-guide','cargo-guide','pulse-guide','beacon-guide','prism-guide','kiln-tools'])element(id).addEventListener('click',event=>{
+for(const id of ['ferry-guide','cargo-guide','pulse-guide','beacon-guide','prism-guide','kiln-tools','bell-tools'])element(id).addEventListener('click',event=>{
   const button=event.target.closest('button[data-object-id]');
   if(button&&!button.hidden)selectDevice(button.dataset.objectId,button);
 });
@@ -1516,7 +1521,7 @@ window.addEventListener('resize',()=>{
   const narrow=narrowLayout();
   // Reflow between two phone widths can anchor the choice under the
   // sticky toolbar. Ignore height-only resizes from the soft keyboard.
-  const reshaped=(atBeaconChoice(run)||run.verification?.quality?.prism||run.verification?.quality?.kiln)&&window.innerWidth!==lastPlayWidth;
+  const reshaped=(atBeaconChoice(run)||run.verification?.quality?.prism||run.verification?.quality?.kiln||run.verification?.quality?.bells)&&window.innerWidth!==lastPlayWidth;
   if(narrow&&(!wasNarrow||reshaped)&&!walking.active())requestAnimationFrame(()=>revealGuide(false));
   lastPlayWidth=window.innerWidth;
   wasNarrow=narrow;

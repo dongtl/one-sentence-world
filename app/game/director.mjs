@@ -123,6 +123,10 @@ export function reserveOffer(fact,history,index){
 }
 // Use a verified trade in the bounded history, independent of titles,
 // seed, locale and the actual amount carried by the player.
+export function nextBells(history){
+  const recent=readPuzzleHistory(history).findLast(h=>h.sprint);
+  return Boolean(recent&&!recent.bells);
+}
 export function nextKiln(history){
   const recent=readPuzzleHistory(history).findLast(h=>h.tradeChoice);
   return Boolean(recent&&!recent.kiln);
@@ -148,9 +152,10 @@ export function directorTarget(context){
     const reserve=context.director&&reserveOffer(context.remembered,context.history,context.index);
     if(reserve){
       const route=reserve==='mix'?'exchange':'timed';
+      const bells=reserve==='sprint'&&nextBells(context.history);
       const wheel=reserve==='mix'&&nextKiln(context.history);
-      return {...target,reserve,factRoute:route,tags:[route,'resource'],minInteractions:wheel?5:4,
-        ...(wheel?{useKiln:true}:{}),
+      return {...target,reserve,factRoute:route,tags:[route,'resource'],minInteractions:wheel||bells?5:4,
+        ...(wheel?{useKiln:true}:{}),...(bells?{useBells:true}:{}),
         ...(route==='timed'?{requiresTimeWindow:true}:{})};
     }
     if(context.director&&pulseOpening(context.remembered,context.history,context.index))

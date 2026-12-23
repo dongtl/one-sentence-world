@@ -11,6 +11,7 @@ import {verifyPrism} from './prism-proof.mjs';
 import {verifiesReturn} from './device-return.mjs';
 import {verifiedJourney} from './journey-proof.mjs';
 import {ceramicField,verifyKiln} from './kiln-proof.mjs';
+import {duetField,verifyBells} from './bells-proof.mjs';
 import {verifySprint} from './sprint-proof.mjs';
 
 const DIRECTIONS=[[0,-1],[1,0],[0,1],[-1,0]];
@@ -133,8 +134,9 @@ export function readPuzzleHistory(input) {
     Number.isInteger(item.interactions)&&item.interactions>=0&&item.interactions<=200&&
     Number.isInteger(item.decisions)&&item.decisions>=0&&item.decisions<=10000&&
     Number.isInteger(item.tier)&&item.tier>=1&&item.tier<=4&&typeof item.title==='string'&&item.title.length<=100)
-    .map(({v,mechanics,strategy,profile,interactions,decisions,tier,title,family,pattern,productionChain,tradeChoice,kiln,bloomRoute,ferryChoice,cargoField,beaconLight,devicePair,deviceChoice})=>({v,mechanics,strategy,profile,interactions,decisions,tier,title,...patternEntry(pattern),...chainEntry(productionChain),...bloomEntry(bloomRoute),...lightEntry(beaconLight),...pairEntry(devicePair),...choiceEntry(deviceChoice),
+    .map(({v,mechanics,strategy,profile,interactions,decisions,tier,title,family,pattern,productionChain,tradeChoice,kiln,sprint,bells,bloomRoute,ferryChoice,cargoField,beaconLight,devicePair,deviceChoice})=>({v,mechanics,strategy,profile,interactions,decisions,tier,title,...patternEntry(pattern),...chainEntry(productionChain),...bloomEntry(bloomRoute),...lightEntry(beaconLight),...pairEntry(devicePair),...choiceEntry(deviceChoice),
       ...(['water','power'].includes(cargoField)?{cargoField}:{}),
+      ...(sprint===true?{sprint:true,...(bells===true?{bells:true}:{})}:{}),
       ...(tradeChoice===true?{tradeChoice:true,...(kiln===true?{kiln:true}:{})}:{}),
       ...(ferryChoice===true?{ferryChoice:true}:{}),
       ...(FAMILIES.includes(family)?{family}:{} )}));
@@ -155,6 +157,7 @@ export function puzzleTarget({index=1,seed=0,history=[]}={}) {
 
 export function puzzleHistoryEntry(proof,brief={},room,startFact) {
   return {v:1,mechanics:proof.mechanics,strategy:proof.strategy,profile:proof.tags.join('+'),...patternEntry(proof.pattern),...chainEntry(proof.productionChain),
+    ...(proof.sprint?{sprint:true,...(proof.bells?{bells:true}:{})}:{}),
     ...(proof.tradeFinishes?{tradeChoice:true,...(proof.kiln?{kiln:true}:{})}:{}),
     ...(proof.ferry?{ferryChoice:true}:{}),
     ...lighthouseEntry(room,proof),
@@ -170,15 +173,24 @@ function graphFor(room,fact,maxStates){return buildPuzzleGraph(room,fact,maxStat
 // These optional controls map IDs to actions and make numeric promises.
 // Neither a cached label nor a stale timing in a local save is evidence.
 export function refreshDeliveryProof(room,fact,quality,snapshots=[]){
+  const duet=fact?.definition?.field==='power'&&duetField(room);
   const ceramic=fact?.definition?.field==='water'&&ceramicField(room);
   if(!quality?.ferry&&!quality?.cargo&&!quality?.pulse&&!quality?.beacon&&!quality?.prism&&
-    !quality?.kiln&&!quality?.tradeFinishes&&!ceramic)return quality;
-  const {ferry,cargo,pulse,beacon,prism,kiln,tradeFinishes,...rest}=quality??{};
-  if(fact?.definition?.type!==(prism?'boolean':'resource')||(room.timers.length&&!pulse))return rest;
+    !quality?.kiln&&!quality?.tradeFinishes&&!ceramic&&!quality?.sprint&&!quality?.bells&&!duet)return quality;
+  const {ferry,cargo,pulse,beacon,prism,kiln,tradeFinishes,sprint,bells,...rest}=quality??{};
+  if(fact?.definition?.type!==(prism?'boolean':'resource')||(room.timers.length&&!pulse&&!duet&&!sprint&&!bells))return rest;
   try{
     const budget=16000,graph=graphFor(room,fact,budget);
     if(!graph.exhaustive)return rest;
-    if(ceramic||kiln||tradeFinishes){
+    if(duet||bells||sprint){
+      if(snapshots.some(state=>graph.indexOf(state)===undefined)||!verifySprint(room,graph))return rest;
+      if(duet||bells){
+        const verified=verifyBells(room,fact,graph);
+        if(!verified)return rest;
+        rest.bells=verified;
+      }
+      rest.sprint=true;
+    }else if(ceramic||kiln||tradeFinishes){
       if(snapshots.some(state=>graph.indexOf(state)===undefined))return rest;
       const ends=verifyTrades(room,graph);
       if(!ends)return rest;
@@ -405,7 +417,7 @@ function verifiedBeacon(room,fact,graph){
     graph.nodes[e.to].state.values.water===proof.water))return proof;
 }
 
-export function analyzePuzzle(room,fact,solution,{maxStates=16000,checkTrades=false,checkKiln=false,checkSprint=false,checkCargo=false,bloomRoute,deviceRoute,journey,checkPulse=false,checkBeacon=false,checkPayment=false,checkPrism=false}={}) {
+export function analyzePuzzle(room,fact,solution,{maxStates=16000,checkTrades=false,checkKiln=false,checkSprint=false,checkBells=false,checkCargo=false,bloomRoute,deviceRoute,journey,checkPulse=false,checkBeacon=false,checkPayment=false,checkPrism=false}={}) {
   if(!Number.isInteger(maxStates)||maxStates<1||maxStates>16000)fail('玩法分析预算无效');
   let terrainUsed=false;
   const witness=replay(room,solution,fact,result=>{if(room.grid[result.state.y][result.state.x]==='~')terrainUsed=true;});
@@ -559,6 +571,7 @@ export function analyzePuzzle(room,fact,solution,{maxStates=16000,checkTrades=fa
   const pulse=checkPulse&&!resets&&verifiedPulse(room,fact,graph);
   const beacon=checkBeacon&&verifiedBeacon(room,fact,graph);
   const prism=checkPrism&&!resets&&verifyPrism(room,fact,graph);
+  const sprint=checkSprint&&verifySprint(room,graph);
   const tradeFinishes=checkTrades?verifyTrades(room,graph):undefined;
   return {version:1,exhaustive:true,states:graph.nodes.length,interactions,decisions:decisions.length,productionChain,
     ...(cargo?{cargo}:{}),
@@ -570,7 +583,8 @@ export function analyzePuzzle(room,fact,solution,{maxStates=16000,checkTrades=fa
     ...(ferry?{ferry}:{}),
     ...(checkTrades?{tradeFinishes}:{}),
     ...(checkKiln?{kiln:verifyKiln(room,fact,graph,tradeFinishes)}:{}),
-    ...(checkSprint?{sprint:verifySprint(room,graph)}:{}),
+    ...(checkSprint?{sprint}:{}),
+    ...(checkBells&&sprint?{bells:verifyBells(room,fact,graph)}:{}),
     ...(bloomRoute&&verifiedBloom(room,fact,graph,bloomRoute,positiveTimers)?{bloomRoute}:{}),
     choiceWitness:decisions[0]??null,choiceSamples:decisions.slice(0,8),tags,mechanics:exact.signature,strategy:hash(selected.join('|')),tier,
     ...patternEntry(interactionPattern(solution)),
@@ -583,13 +597,15 @@ export function analyzePuzzle(room,fact,solution,{maxStates=16000,checkTrades=fa
 export function reviewPuzzle(room,fact,solution,{history=[],target,maxStates}={}) {
   const checkTrades=target?.factRoute==='exchange';
   const checkCargo=target?.factRoute==='cargo';
-  const proof=analyzePuzzle(room,fact,solution,{maxStates,checkTrades,checkKiln:target?.useKiln,checkSprint:target?.reserve==='sprint',checkCargo,checkPulse:target?.usesPulse,
+  const proof=analyzePuzzle(room,fact,solution,{maxStates,checkTrades,checkKiln:target?.useKiln,checkSprint:target?.reserve==='sprint',checkBells:target?.useBells,checkCargo,checkPulse:target?.usesPulse,
     checkBeacon:target?.crossing==='beacon',checkPayment:target?.crossing==='ferry',checkPrism:target?.usesPrism,
     deviceRoute:target?.deviceRoute,journey:target?.journey,bloomRoute:target?.usesBloom?target.factRoute:undefined});
   const fail=message=>{throw Object.assign(new Error(message),{quality:proof});};
   if(!proof.exhaustive)fail('玩法状态搜索超出预算，尚不能证明选择与难度');
   if(target?.reserve==='sprint'&&(!proof.sprint||proof.resets))
     fail('计时送达需要真正的行程和免费重发。Require one remote live delivery on every win. After expiry allow the same sender to restart without changing reserves or progress.');
+  if(target?.useBells&&!proof.bells)
+    fail('双钟合奏必须能先敲任意一口钟。Use two exact complementary beats. Check both orders and rewards, erasure, free retries, every launch tile and a live duet to unlock.');
   if(target?.useKiln&&!proof.kiln)
     fail('双釉窑需要可循环的刻度和两种可达配方。Require both colors on every win. Both recipes must stay reachable after any number of coats. Fire only at the two exact reserve and wheel combinations. Exit needs lit=1 and fired=1. No operations after firing, even after keeping the ceramic.');
   if(target?.reserve==='mix'&&proof.reversibleRoutes)

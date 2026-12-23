@@ -587,6 +587,18 @@ dialog h2 { font-size: 23px; }
   .audio-menu .audio-controls {left:12px;right:12px;}
 }
 
+@media(max-width:410px){
+  html[lang="en"] .header-actions {gap:4px;}
+  html[lang="en"] .header-actions .language-picker {position:relative;flex:1 0 59px;}
+  html[lang="en"] .header-actions .language-picker:last-child {flex-basis:87px;}
+  html[lang="en"] .header-actions .language-picker::after {
+    content:"";pointer-events:none;position:absolute;right:6px;top:44%;
+    border:4px solid transparent;border-top-color:var(--muted);
+  }
+  html[lang="en"] .header-actions select {appearance:none;padding-inline:4px 13px;font-size:11px;}
+  html[lang="en"] .audio-menu>summary,html[lang="en"] #new-game {padding-inline:3px;font-size:11px;}
+}
+
 /* Play layout: numbered map, complete names, and a visible design brief. */
 .layout {row-gap:10px;}
 .memory-launcher {padding-block:10px;}
@@ -632,7 +644,7 @@ dialog h2 { font-size: 23px; }
 #prism-guide strong {color:var(--mint);}
 #prism-guide:is([data-phase="miss"],[data-phase="repeat"],[data-phase="stuck"]) strong {grid-column:1/-1;color:var(--gold);}
 #prism-guide button {min-height:36px;padding:5px 10px;font-size:inherit;border-color:var(--mint);color:var(--text);}
-.board-wrap[data-kiln] .map-marker .map-caption {
+.board-wrap:is([data-kiln],[data-bells]) .map-marker .map-caption {
   left:min(2px,calc(44% - 13px));top:min(2px,calc(42% - 14px));
   min-width:13px;font-size:10px;line-height:12px;padding:0 1px;pointer-events:none;
 }
@@ -718,6 +730,49 @@ dialog h2 { font-size: 23px; }
 @media(max-width:480px){.counter-meter{gap:5px;font-size:11px;}.counter-track{gap:2px;}}
 .counter-meter[data-clock="true"] .counter-track {max-width:480px;}
 .counter-row {display:contents;}
+.counter-row:has(#bell-tools:not([hidden])) {
+  display:flex;flex-wrap:wrap;gap:5px 12px;align-items:center;margin-top:5px;flex:none;
+}
+.counter-row:has(#bell-tools:not([hidden])) .counter-meter {
+  display:flex;flex:1 0 min(315px,100%);margin:0;gap:5px;
+}
+#bell-tools {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;flex:1 0 min(340px,100%);}
+#bell-tools button,#bell-wait {
+  min-height:34px;border:1px solid var(--line);border-radius:7px;background:var(--field);color:var(--text);
+  font:inherit;font-size:12px;padding:4px;white-space:nowrap;
+}
+#bell-tools [data-ready="true"],#bell-wait:enabled {color:var(--mint);border-color:currentColor;font-weight:bold;}
+#bell-tools [data-recorded="true"]:nth-child(2),#duet-water b {color:var(--water);}
+#bell-tools [data-recorded="true"]:nth-child(3),#duet-power b {color:var(--gold);}
+#bell-tools button:is(:hover,[aria-pressed=true]),#bell-wait:hover:enabled {background:var(--surface);box-shadow:inset 0 -2px currentColor;}
+#bell-guide {
+  display:grid;grid-template-columns:minmax(0,1.1fr) auto repeat(2,minmax(0,1fr));flex:none;
+  margin-top:5px;gap:5px;align-items:stretch;font-size:12px;
+}
+#bell-status {align-self:center;text-align:center;line-height:1.3;}
+#bell-wait {padding-inline:10px;}
+#bell-guide>span {
+  display:flex;justify-content:center;align-items:center;gap:2px 9px;flex-wrap:wrap;
+  border:1px solid var(--line);background:var(--field);border-radius:7px;padding:3px;line-height:1.3;
+}
+#bell-guide>span[data-chosen="true"] {border-color:var(--mint);background:var(--surface);}
+#bell-guide>span[data-chosen="true"][data-complete="true"] b::before {content:"✓ ";}
+@media(max-width:800px){
+  #bell-guide {grid-template-columns:repeat(2,minmax(0,1fr)) auto;}
+  #bell-status {grid-column:1/3;}
+  #duet-water {grid-column:1;}
+  #duet-power {grid-column:2/4;}
+  #bell-tools button,#bell-guide {font-size:11px;}
+}
+@media(max-width:480px){
+  #bell-guide {grid-template-columns:1fr minmax(0,1fr) auto;}
+  #bell-guide>span {display:grid;text-align:center;}
+  #bell-tools button {padding-inline:1px;}
+  .counter-row:has(#bell-tools:not([hidden])) .counter-meter strong {max-width:66px;}
+  .counter-row:has(#bell-tools:not([hidden])) .counter-reading {min-width:24px;}
+}
+:root[data-play-layout="narrow"] #bell-tools {scroll-margin-top:calc(var(--header-bottom,90px) + 36px);}
+
 .counter-row:has(#kiln-tools:not([hidden])) {
   display:flex;gap:6px 12px;flex-wrap:wrap;align-items:center;margin-top:6px;flex:0 0 auto;
 }

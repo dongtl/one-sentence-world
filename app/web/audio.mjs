@@ -45,6 +45,10 @@ export function transitionCues(room, before, action, result) {
   if (action.type === 'interact') {
     cue = after.values.water > before.values.water ? 'pump' : after.values.power > before.values.power ? 'charge' :
       after.values.bloom > before.values.bloom ? 'bloom' : 'device';
+    if(room.memoryFacts?.some(d=>d.property==='duet'&&d.objectId===room.objects[5]?.id)){
+      if(action.id===room.objects[3]?.id)cue='bell-water';
+      if(action.id===room.objects[4]?.id)cue='bell-power';
+    }
   }
   return [...(cue ? [cue] : []), ...(unlocked ? ['unlock'] : [])];
 }

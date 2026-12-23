@@ -43,6 +43,7 @@ const choice=shape({values,area:text(32),options:array(shape({objectId:text(64),
 const reserves=shape({water:integer,power:integer});
 const dispatch=shape({cost:integer,water:integer,power:integer});
 const quality=shape({version:integer,exhaustive:boolean,states:integer,interactions:integer,decisions:integer,
+  bells:shape({clock:text(64),wound:text(64),blue:text(64),gold:text(64),done:text(64),low:integer,high:integer,length:integer}),
   sprint:boolean,kiln:shape({dial:text(64),lit:text(64),period:integer,blue:integer,gold:integer,waterMark:integer,powerMark:integer}),
   tradeFinishes:shape({water:reserves,power:reserves}),bloomRoute:value=>['timed','reset'].includes(value)?value:undefined,
   ferry:shape({water:text(64),power:text(64)}),
@@ -66,7 +67,7 @@ export function projectFact(value){try{const fact=validateCarriedFact(value);if(
   fact.translations.en=Object.fromEntries(keys.filter(key=>key&&Object.hasOwn(fact.translations.en,key)).map(key=>[key,fact.translations.en[key]]));}return fact;}catch{return undefined;}}
 export const projectGenerationRecord=shape({id:nullable(text(64)),index:integer,seed:integer,qualityVersion:integer,director:readDirectorContract,
   source:text(12),model:nullable(text(120)),target:shape({tier:integer,tags:array(text(16),5),minInteractions:integer,minDecisions:integer,requiresReversibleRouting:boolean,requiresTimeWindow:boolean,factRoute:readFactRoute,usesBloom:boolean,usesPulse:boolean,preferFerry:boolean,
-    usesPrism:boolean,deviceRoute,journey,reserve,useKiln:boolean,crossing:value=>['beacon','ferry'].includes(value)?value:undefined}),
+    usesPrism:boolean,deviceRoute,journey,reserve,useKiln:boolean,useBells:boolean,crossing:value=>['beacon','ferry'].includes(value)?value:undefined}),
   history:readPuzzleHistory,remembered:projectFact,brief:nullable(brief),quality:nullable(quality),
   programs:array(shape({attempt:integer,program:projectProgram,compiled:boolean,rejection:text(900)}),4),
   design:nullable(projectProgram),room:nullable(projectRoom),attempts,searchFailures:array(shape({attempt:integer,reason:text(900)}),512),

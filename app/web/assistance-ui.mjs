@@ -8,6 +8,7 @@ import {harborName} from '../game/harbors.mjs';
 import {cargoGuide} from './cargo-guide.mjs';
 import {pulseGuide} from './pulse-guide.mjs';
 import {beaconGuide} from './beacon-guide.mjs';
+import {bellForecast,renderBells} from './bells-guide.mjs';
 import {prismGuide} from './prism-guide.mjs';
 import {translate} from '../game/i18n.mjs';
 import {makeState,testConditions} from '../game/engine.mjs';
@@ -32,11 +33,11 @@ export function turnCost(steps,en){
   return steps+(en?(steps===1?' turn':' turns'):' 回合');
 }
 
-function renderForecast(forecast,rules,room,current,en){
+function renderForecast(forecast,rules,room,current,en,bell){
   const {route,branches}=rules;
   const chosen=branches.find(b=>b.selected);
   const walking=Boolean(route?.actions.length);
-  const blocked=branches.length?!chosen:!route?.arrival.won;
+  const blocked=bell?bell.late:branches.length?!chosen:!route?.arrival.won;
   forecast.hidden=!branches.length&&route===undefined;
   forecast.dataset.blocked=String(blocked);
   forecast.replaceChildren();
@@ -46,7 +47,7 @@ function renderForecast(forecast,rules,room,current,en){
     return;
   }
   if(walking){
-    const outcome=branches.length
+    const outcome=bell?bell.outcome:branches.length
       ? (chosen?(en?'Ready on arrival':'抵达后可操作'):(en?'Blocked on arrival':'抵达时无法操作'))
       : (route.arrival.won?(en?'Reach the exit':'可以离开房间'):(en?'Exit closes before arrival':'抵达时出口已锁定'));
     forecast.append(node('strong',turnCost(route.actions.length,en)+' · '+outcome));
@@ -58,6 +59,11 @@ function renderForecast(forecast,rules,room,current,en){
     }
   }
   if(!branches.length)return;
+  if(bell&&!chosen){
+    if(!walking)forecast.append(node('strong',bell.outcome));
+    forecast.append(node('span',bell.hint,'forecast-effect'));
+    return;
+  }
   if(rules.reversal){
     const {control,delta}=rules.reversal;
     const amount=delta<0?'−'+Math.abs(delta):'+'+delta;
@@ -390,6 +396,7 @@ export function renderAssistance({run,locale,selected,busy,rules}){
   const kiln=run.verification?.quality?.kiln;
   renderCounter(room,readout,rules,en,current,kiln);
   renderGlazes(run,kiln,en,selected,busy);
+  renderBells(run,en,selected,busy,rules);
   renderLoom(room,current,rules,en);
   renderTrades(run,rules,en);
   renderBloom(run,en);
@@ -426,7 +433,7 @@ export function renderAssistance({run,locale,selected,busy,rules}){
   }));
   const details=element('device-rules'),forecast=element('operation-forecast'),content=element('rule-branches');
   details.hidden=!rules.branches.length;
-  renderForecast(forecast,rules,room,current,en);
+  renderForecast(forecast,rules,room,current,en,bellForecast(run,selected,en,rules.route));
   if(rules.branches.length){
     const arrival=Boolean(rules.route?.actions.length);
     const timing=arrival?(en?'on arrival ':'抵达时 '):(en?'now ':'当前 ');
