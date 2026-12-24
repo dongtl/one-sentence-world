@@ -35,6 +35,7 @@ import {cometOffer,cometPuzzle} from './puzzle-comet.mjs';
 import {recentSwitchLoop,yardOffer,yardPuzzle} from './puzzle-yard.mjs';
 import {skylineOffer,skylinePuzzle} from './puzzle-skyline.mjs';
 import {freightOffer,freightPuzzle} from './puzzle-freight.mjs';
+import {plotterOffer,plotterPuzzle} from './puzzle-plotter.mjs';
 import {tramPuzzle} from './puzzle-tram.mjs';
 import {kilnPuzzle} from './puzzle-kiln.mjs';
 
@@ -151,6 +152,13 @@ export function synthesizePuzzle(context){
   const {attempt=0,history=[]}=context;
   const variety=varietyEvidence(history);
   if(program.devices[0].key==='collector'&&context.target?.avoidProduction&&(!variety.lastProductionChain||attempt>=8)){
+    if(attempt<3&&plotterOffer(context)){
+      // After a timed reset, retain the crossing that trades station
+      // revisits for a two-crate delivery. Keep the plotter as a retry.
+      if(!attempt&&variety.lastVisits?.reset&&history.at(-1)?.profile?.split('+').includes('timed')&&freightOffer(context))
+        return freightPuzzle(context);
+      return plotterPuzzle(context);
+    }
     if(attempt<4&&liftOffer(context))return liftPuzzle(context);
     // Alternate genuine reversals and timed deadlines without forcing a
     // second lift lesson. Reuse the existing family and location search.

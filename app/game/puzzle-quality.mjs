@@ -734,7 +734,7 @@ export function reviewPuzzle(room,fact,solution,{history=[],target,maxStates}={}
     fail('地形通路挑战必须先打通水道，不能在开局时就允许通行');
   if(target?.requiresReversibleRouting&&proof.reversibleRoutes<1)fail('所选双路换向需要实际使用可逆档位，分阶段的单向操作不能替代可逆换向');
   if(target?.avoidProduction&&proof.productionChain)
-    fail('最近四关已经做过采集加工。Replace the memory-gated collector and consuming console with a different job. Keep the requested timing or routing.');
+    fail('最近十关已经做过采集加工。Replace the memory-gated collector and consuming console with a different job. Keep the requested timing or routing.');
   if(target?.limitShoreTrades&&room.water?.length&&repeatedShoreTrade(room,fact,solution))
     fail('岸边连续兑换过多。Replace three repeated shore exchanges with a meaningful choice.');
   if(target?.avoidGateRun&&straightGateRun(room,fact))

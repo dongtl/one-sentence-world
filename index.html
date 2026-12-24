@@ -154,6 +154,23 @@
             <button type="button" aria-controls="inspector"></button>
           </div>
         </div>
+        <section id="plotter-tools" hidden>
+          <div id="plotter-grid" role="img"></div>
+          <div id="plotter-orders">
+            <strong id="plotter-water"></strong><strong id="plotter-power"></strong><strong id="plotter-budget"></strong>
+          </div>
+          <div id="plotter-screen" role="status">
+            <strong id="plotter-head"></strong><strong id="plotter-queue"></strong>
+          </div>
+          <div id="plotter-keys">
+            <button id="plotter-L" type="button" data-plot="L"></button>
+            <button id="plotter-F" type="button" data-plot="F"></button>
+            <button id="plotter-R" type="button" data-plot="R"></button>
+            <button id="plotter-back" type="button" data-plot="back">⌫</button>
+            <button id="plotter-run" type="button" data-plot="run"></button>
+          </div>
+          <button id="plotter-action" type="button"></button>
+        </section>
         <section id="freight-tools" hidden>
           <div id="freight-state" role="status"><strong id="freight-clock"></strong><strong id="freight-load"></strong></div>
           <div id="freight-orders"><strong id="freight-water"></strong><strong id="freight-power"></strong></div>
@@ -339,6 +356,7 @@
           <button id="inspection-action" class="quiet" type="button" hidden></button>
           <div class="inspector-body" tabindex="0" aria-label="设备说明与规则" data-i18n-aria="设备说明与规则">
           <div id="operation-forecast" class="operation-forecast" hidden></div>
+          <ol id="plotter-trace" hidden></ol>
           <div class="inspection-copy" aria-live="polite">
             <p id="inspection-description" class="muted" data-i18n="选择地图上的设备，查看它的用途和操作条件。">选择地图上的设备，查看它的用途和操作条件。</p>
           </div>

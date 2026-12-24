@@ -173,6 +173,8 @@ export function directorTarget(context){
     }
     const recent=readPuzzleHistory(context.history).slice(-5);
     const preferFerry=factRoute==='spatial'&&recent.length>=2&&!recent.some(row=>row.ferryChoice);
+    const production=context.director&&context.remembered.definition.field==='power'&&
+      ['timed','routing'].includes(factRoute)&&readPuzzleHistory(context.history).slice(-10).some(wasProduction);
     const preferResetFork=factRoute==='reset'&&recent.some(row=>row.family==='reset')&&
       !recent.some(row=>row.title===tideLockTitle.en);
     // On a well-stocked crossing, try spending some of the carried water
@@ -188,8 +190,7 @@ export function directorTarget(context){
         recentMirrorLoop(readPuzzleHistory(context.history))?{avoidMirrorLoop:true}:{}),
       ...(context.director&&factRoute==='timed'&&context.remembered.definition.field==='power'&&
         recentLinearReset(readPuzzleHistory(context.history))?{avoidLinearReset:true}:{}),
-        ...(context.director&&context.remembered.definition.field==='power'&&recent.slice(-4).some(wasProduction)
-          ?{avoidProduction:true}:{}),
+      ...(production?{avoidProduction:true,...(!recent.slice(-4).some(wasProduction)?{repeatProduction:true}:{})}:{}),
       ...(preferResetFork?{preferResetFork:true}:{}),
       ...(preferFerry?{preferFerry:true}:{}),
       ...(factRoute==='routing'?{requiresReversibleRouting:true}:{}),

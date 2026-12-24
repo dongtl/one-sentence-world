@@ -606,6 +606,57 @@ function drawCoil(ctx,weight,marks){
 // tick, so the second arc starts at first.beat - 1, above the first lens.
 // The upper wall stays outside the walkable grid. A tanker has a round
 // drum and a charging car has a square battery, in every palette.
+// Draw the committed head on the top wall. The separate program panel
+// shows the rehearsal, so editing never moves this physical indicator.
+function drawPlotter(ctx,chart,v){
+  const {mint,gold,water,ink:dark}=colors,f=chart.fields;
+  const powered=v[f.online],sent=v[f.welded];
+  ctx.save();
+  box(ctx,8,2,524,56,5,dark,'#516e6b');
+  for(const [x,sign,color] of [[26,1,water],[514,-1,gold]]){
+    for(let i=0;i<3;i++){
+      const px=x+sign*i*34,y=14+16*i;
+      circle(ctx,px,y,5,color);circle(ctx,px,y,2,dark);
+      stripe(ctx,px,y-1,sign*(175-i*34),2,color);
+      stripe(ctx,x+sign*175,y-1,2,8-i*6,color);
+      stripe(ctx,x+sign*175,y+6-i*6,sign*26,2,color);
+    }
+  }
+  for(let i=0;i<9;i++){
+    const col=i%3,row=Math.floor(i/3),kk='abc'[col]+(row+1);
+    const x=234+col*36,y=12+row*18;
+    const pad=chart.water.startsWith(kk)?water:chart.power.startsWith(kk)?gold:null;
+    box(ctx,x-15,y-7,30,14,3,pad??'#31463d',pad??'#516e6b');
+    if(v[f.col]===col&&v[f.row]===row){
+      ctx.save();ctx.translate(x,y);ctx.rotate(v[f.facing]*Math.PI/2);
+      const edge=pad?dark:powered?mint:'#8eaa99';
+      stripe(ctx,-1,-5,3,11,edge);
+      for(let n=0;n<5;n++)stripe(ctx,-n,-6+n,2*n+1,1,edge);
+      ctx.restore();
+    }
+  }
+  if(chart.limit)for(let n=0;n<chart.limit;n++)
+    stripe(ctx,320+n*10,39,7,9,n<v[f.clock]||sent?mint:'#516e6b');
+  ctx.restore();
+}
+
+function drawPlotterKey(ctx,slot,active){
+  const {mint,gold,water,ink:dark}=colors;
+  const light=active?mint:'#8eaa99';
+  box(ctx,8,6,44,42,7,dark,light);
+  stripe(ctx,14,42,32,3,light);
+  if(slot===6){
+    for(const x of [19,39])stripe(ctx,x,15,6,20,gold);
+    stripe(ctx,21,23,20,5,light);circle(ctx,32,25,7,water);
+  }else{
+    ctx.save();ctx.translate(31,23);ctx.rotate((slot-4)*Math.PI/2);
+    stripe(ctx,-2,-8,5,21,light);
+    for(let n=0;n<8;n++)stripe(ctx,-n,-12+n,2*n+2,2,light);
+    if(slot!==4)stripe(ctx,slot===3?0:-10,9,12,4,light);
+    ctx.restore();
+  }
+}
+
 // The boat sits inside the unused top wall. The tide marks show the
 // remaining turns, and the two holds reflect the actual pickup order.
 function drawFreight(ctx,chart,v){
@@ -834,7 +885,7 @@ function drawTram(ctx,powered){
   for(const x of [18,42])circle(ctx,x,42,4,powered?'#ffffda':navy);
 }
 
-export function paintBoard(canvas, room, state, theme='forest', route, boats, cargo, beam, kiln, bells, sky, plate, convoy, selected, shift, lifts, comet, yard, skyline, freight) {
+export function paintBoard(canvas, room, state, theme='forest', route, boats, cargo, beam, kiln, bells, sky, plate, convoy, selected, shift, lifts, comet, yard, skyline, freight, plotter) {
   const width = room.grid[0].length * cell;
   const height = room.grid.length * cell;
   const pixelRatio = Math.min(window.devicePixelRatio || 1, 2.5);
@@ -882,6 +933,7 @@ export function paintBoard(canvas, room, state, theme='forest', route, boats, ca
   if(yard)drawYard(ctx,yard,state.values);
   if(skyline)drawSkyline(ctx,skyline,state.values);
   if(freight)drawFreight(ctx,freight,state.values);
+  if(plotter)drawPlotter(ctx,plotter,state.values);
   const exitOpen = testConditions(room.exit.when, state.values);
   ctx.save();
   ctx.translate(room.exit.at[0] * cell, room.exit.at[1] * cell);
@@ -903,7 +955,9 @@ export function paintBoard(canvas, room, state, theme='forest', route, boats, ca
     ctx.translate(object.at[0] * cell + 7, object.at[1] * cell + 1);
     ctx.scale(.76, .76);
     const coil=shift?.coils[shift.numbers.indexOf(slot+1)];
-    if(freight&&slot>=3&&slot<=6){
+    if(plotter&&slot>=3&&slot<=6){
+      drawPlotterKey(ctx,slot,object.actions.some(a=>testConditions(a.when,state.values)));
+    }else if(freight&&slot>=3&&slot<=6){
       const f=freight.fields;
       drawFreightCrate(ctx,Number(freight.weights[slot-3]),[state.values[f.first],state.values[f.second]].includes(slot-2));
     }else if(comet&&slot>=2){

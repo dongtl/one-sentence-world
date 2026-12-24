@@ -49,6 +49,7 @@ const english = new Map(Object.entries({
   '回合竞速':'Timed challenge',
   '给下一关的灵感（可选）':'Inspiration for the next world (optional)',
   '挑战类型会经过验关；灵感由 AI 参考创作，内置接手时只兑现类型。':'The challenge type is verified. AI uses inspiration creatively; procedural recovery fulfils only the type.',
+  '已执行预演指令。':'Ran the queued commands.',
   '已撤销上一步，可以换一种尝试。':'Undone. Try a different approach.',
   '已取消生成，本关进度未改变。':'Generation canceled. Your room is unchanged.',
   '挑战要求格式无效':'Invalid challenge request.',

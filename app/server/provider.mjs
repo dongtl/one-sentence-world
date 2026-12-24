@@ -12,6 +12,7 @@ import {liftOffer,liftOptions} from '../game/puzzle-lifts.mjs';
 import {yardOffer,manifests} from '../game/puzzle-yard.mjs';
 import {skylineOffer,skylineSpec} from '../game/puzzle-skyline.mjs';
 import {freightBrief,freightOffer} from '../game/puzzle-freight.mjs';
+import {plotterBrief,plotterOffer} from '../game/puzzle-plotter.mjs';
 import {cometOffer,tracks} from '../game/puzzle-comet.mjs';
 import {convoyOffer} from '../game/puzzle-convoy.mjs';
 import {skyOffer} from '../game/puzzle-sky.mjs';
@@ -253,7 +254,8 @@ export function modelFromEnvironment(env, request = fetch) {
         variety.lastVisits&&!previous
           ? 'Compare with variety.lastVisits even across families. reset marks a one-fact reset in the preceding verified solution. returnVisit means revisiting a device after another station within one life. If the contract allows, vary one of these decisions. An extra station in a straight line or pressing the same button twice does not count. Preserve the requested challenge.'
           : '',
-        target?.avoidProduction?'One of the last four rooms used a memory-gated collector and a consuming console. Do a different job, even if a switch, timer or converter intervened. Keep the requested routing or deadline.':'',
+        target?.avoidProduction?'One of the last ten rooms used a memory-gated collector and a consuming console. Do a different job, even if a switch, timer or converter intervened. Keep the requested routing or deadline.':'',
+        plotterOffer({target,history,director,remembered})?plotterBrief({index,seed,attempt,remembered,target}):'',
         target?.avoidSwitchLoop?'Avoid the old charge reset that goes selector, tuner, selector, stabilizer and seal. Replaying that route still counts even if a different solution is shorter.':'',
         target?.avoidMirrorLoop?'A familiar prism sequence still wins if exchanges move around. Avoid charging a mirror, switching, reflecting and switching back.':'',
         target?.avoidGateRun?'Avoid a canal where the gate opens first and the timed job only starts across the water.':'',

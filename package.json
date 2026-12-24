@@ -1,6 +1,6 @@
 {
   "name": "one-sentence-world",
-  "version": "0.50.0",
+  "version": "0.51.0",
   "private": true,
   "description": "A puzzle game about deciding what the world should remember.",
   "type": "module",
@@ -37,6 +37,7 @@
     "verify:comet": "node scripts/verify-comet-ui.mjs",
     "verify:skyline": "node scripts/verify-skyline-ui.mjs",
     "verify:freight": "node scripts/verify-freight-ui.mjs",
+    "verify:plotter": "node scripts/verify-plotter-ui.mjs",
     "verify:yard": "node scripts/verify-yard-ui.mjs",
     "verify:banks": "node scripts/verify-banks-ui.mjs",
     "verify:shift": "node scripts/verify-shift-ui.mjs",

@@ -12,6 +12,7 @@ import {liftChart} from '../game/puzzle-lifts.mjs';
 import {yardChart} from '../game/puzzle-yard.mjs';
 import {skylineChart} from '../game/puzzle-skyline.mjs';
 import {freightChart} from '../game/puzzle-freight.mjs';
+import {plotterChart} from '../game/puzzle-plotter.mjs';
 import {cometChart} from '../game/puzzle-comet.mjs';
 import {convoyChart} from '../game/puzzle-convoy.mjs';
 import {skyChart} from '../game/puzzle-sky.mjs';
@@ -81,8 +82,8 @@ function normalizeRun(data, greenhouse) {
     Number.isInteger(data.verification.impact?.moves) ? data.verification : null;
   const puzzleHistory=readPuzzleHistory(data.puzzleHistory);
   const input={room,startFact,index:data.index,seed:data.seed};
-  const instrument=freightChart(input)??skylineChart(input)??yardChart(input)??cometChart(input)??liftChart(input)??shiftChart(input)??convoyChart(input)??plateChart(input)??skyChart(input);
-  const original=instrument?.freightSource??instrument?.skylineSource??instrument?.yardSource??instrument?.cometSource??instrument?.liftSource??instrument?.shiftSource??instrument?.convoySource;
+  const instrument=plotterChart(input)??freightChart(input)??skylineChart(input)??yardChart(input)??cometChart(input)??liftChart(input)??shiftChart(input)??convoyChart(input)??plateChart(input)??skyChart(input);
+  const original=instrument?.plotterSource??instrument?.freightSource??instrument?.skylineSource??instrument?.yardSource??instrument?.cometSource??instrument?.liftSource??instrument?.shiftSource??instrument?.convoySource;
   if(original)restoreInstrumentText(room,original);
   if(instrument?.english)room.translations={en:{...room.translations?.en,...instrument.english}};
   if(instrument&&verification)verification.brief=structuredClone(instrument.brief);

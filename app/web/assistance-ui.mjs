@@ -12,6 +12,7 @@ import {renderPlate} from './plate-guide.mjs';
 import {renderShift} from './shift-guide.mjs';
 import {renderComet} from './comet-guide.mjs';
 import {renderYard} from './yard-guide.mjs';
+import {renderPlotter} from './plotter-guide.mjs';
 import {renderFreight} from './freight-guide.mjs';
 import {renderSkyline} from './skyline-guide.mjs';
 import {renderLifts} from './lifts-guide.mjs';
@@ -411,7 +412,7 @@ function renderChoices(bar,room,{phase,status,items},en,selected,busy){
   bar.hidden=false;
 }
 
-export function renderAssistance({run,locale,selected,busy,rules,routes}){
+export function renderAssistance({run,locale,selected,busy,rules,routes,moving}){
   const {room,current}=run,en=locale==='en',readout=roomReadout(room,current,locale);
   const kiln=run.verification?.quality?.kiln;
   const lifts=renderLifts(run,en,selected,busy,routes);
@@ -419,14 +420,15 @@ export function renderAssistance({run,locale,selected,busy,rules,routes}){
   const yard=renderYard(run,en,selected,busy);
   const skyline=renderSkyline(run,en,selected,busy);
   const freight=renderFreight(run,en,selected,busy,routes);
-  if(lifts||comet||yard||skyline||freight)element('counter-meter').hidden=true;
+  const plotter=renderPlotter(run,en,selected,busy||moving);
+  if(lifts||comet||yard||skyline||freight||plotter)element('counter-meter').hidden=true;
   else renderCounter(room,readout,rules,en,current,kiln,run.verification?.quality?.bells);
   renderGlazes(run,kiln,en,selected,busy);
   renderBells(run,en,selected,busy,rules,routes);
   renderSky(run,en,selected,busy,routes);
   const plateStatus=renderPlate(run,en,selected,busy);
   const convoy=renderConvoy(run,en,selected,busy);
-  const instrument=renderShift(run,en,selected,busy,routes)??convoy??lifts??comet??yard??skyline??freight;
+  const instrument=renderShift(run,en,selected,busy,routes)??convoy??lifts??comet??yard??skyline??freight??plotter;
   renderLoom(room,current,rules,en);
   renderTrades(run,rules,en);
   renderBloom(run,en);

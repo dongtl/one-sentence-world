@@ -11,7 +11,7 @@ import {walkDevices,walkToExit,planWalk} from '../app/game/navigation.mjs';
 import {generateRoom,checkDraft} from '../app/game/harness.mjs';
 import {compilePuzzle} from '../app/game/puzzle-program.mjs';
 import {synthesizeCrossingPuzzle} from '../app/game/puzzle-crossing.mjs';
-import {proceduralDrawings} from '../app/game/puzzle-synthesis.mjs';
+import {proceduralDrawings,synthesizePuzzle} from '../app/game/puzzle-synthesis.mjs';
 import {reviewPuzzle,puzzleHistoryEntry,readPuzzleHistory} from '../app/game/puzzle-quality.mjs';
 import {modelFromEnvironment} from '../app/server/provider.mjs';
 import {deviceRecipe} from './helpers/facts-fixtures.mjs';
@@ -51,6 +51,20 @@ function oldJob(){
   return p;
 }
 const visit=(r,s,...ns)=>walkDevices(r,s,ns.map(n=>r.objects[n-1]));
+test('a timed reset keeps the crossing before a plotter when both are due, even after a rename',()=>{
+  assert(ctx.target.repeatProduction&&ctx.target.avoidGateRun);
+  const rows=history.map(h=>({...h}));
+  const last=rows.at(-1);
+  last.title='Snow clock';
+  const first=()=>synthesizePuzzle({...ctx,history:rows}).title.en;
+  assert.equal(first(),'Tide freight');
+  last.profile=last.profile.replace('+timed','');
+  assert.equal(first(),'Circuit plotter');
+  last.profile+='+timed';
+  rows.at(-2).title='Tide freight';
+  assert.equal(first(),'Circuit plotter');
+});
+
 test('the second timed lift changes the task at #15 and starts the clock before crossing',async()=>{
   const level=await generateRoom(req);
   assert.equal(level.room.title,'赶潮装船');

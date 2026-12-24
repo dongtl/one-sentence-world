@@ -50,14 +50,17 @@ test('keeping even an empty battery in room 5 changes the job after an interveni
   assert.deepEqual(missingEnglish(level.room),[]);
 });
 
-test('recent winning operations, including older history, count for four rooms only on ordinary automatic battery routes',()=>{
+test('recent winning operations, including older history, count for ten rooms only on ordinary automatic battery routes',()=>{
   const [,line,other]=ctx.history;
   const target=(history,director=ctx.director)=>directorTarget({...ctx,history,director});
   const changed={...line,title:'New name'};
   const legacy={...line}; delete legacy.productionChain;
   for(const row of [changed,legacy]){
     assert.equal(target([row,other,other,other]).avoidProduction,true);
-    assert(!target([row,other,other,other,other]).avoidProduction);
+    assert(!target([row,other,other,other]).repeatProduction);
+    assert(target([row,other,other,other,other]).repeatProduction);
+    assert(target([row,...Array(9).fill(other)]).avoidProduction);
+    assert(!target([row,...Array(10).fill(other)]).avoidProduction);
     assert(!target([row,other],{version:1,mode:'timed'}).avoidProduction);
   }
   assert(!target([{...line,productionChain:false},other]).avoidProduction);

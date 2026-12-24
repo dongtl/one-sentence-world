@@ -92,6 +92,18 @@ Try the [Pressure tram](http://127.0.0.1:4173/?demo=shift). You carried **3 char
 
 This offline example has a separate save. From room 9, automatic mode tries this rule first for ordinary tram jobs. A model can submit `tramShift` to choose the coil order, a target of 10 or 11 and the ticket stop. General model programs and fallback rooms must also pass delivery and retry checks. Run `npm run verify:shift` to check both languages, all three themes, touch controls and both rewards.
 
+### Circuit plotter
+
+[Try the demo in its own save](http://127.0.0.1:4173/?demo=plotter). The head starts at B2. Its direction depends on the battery charge you kept. Water is at the lower left, power at the upper right. Which fact would you like to carry forward?
+
+1. Spend 1 water at **#3**. Queue up to eight commands with **Left**, **Step** and **Right**. Turns rotate in place and Step advances one square. Previewing is free. Match both the square and its arrow.
+2. Check your route and press **Run**. In timed rooms every walk between stations, command and final weld uses heat. In the demo the four commands to the power pad cost six turns, leaving exactly three to get to the station and weld. You can also operate #4, #5 and #6 individually.
+3. Weld at **#7**. The water pad gives 3 water and 1 power, the power pad gives 1 water and 3 power. Keep one true sentence at the exit. Undo reverses the entire batch. Before welding you can recenter and restore heat for free at #3. Moving or reloading clears unexecuted commands.
+
+![Previewing the power route with position, heading and cost for each command](docs/images/ui-v051-plotter-en.png)
+
+In automatic play the director checks the last ten rooms for collection and processing jobs on ordinary battery routes. When a repeat is due, the model can design another puzzle or choose pads and arrows when offered `plotter`. The verifier checks both rewards with real walks. The client verifies the program independently. Run `npm run verify:plotter` to play both routes offline.
+
 ### Tide freight
 
 [Try the crossing in a separate offline save](http://127.0.0.1:4173/?demo=freight). The power order needs two crates weighing 7 in total. Can you afford to fetch the far crate first and double back?
@@ -150,7 +162,7 @@ Ordinary automatic timed battery rooms check the last eight rooms for repeated r
 * Start at #3. Switch between moving together and moving in opposite directions at #4. Controls #5 and #6 move the lifts one floor. A dash means that car stays at its limit. Use this to adjust just one car.
 * Match **A0 B2** for full water or **A1 B3** for full charge in the demo. Dispatch at #7. On timed jobs, sign at #8 within five turns. If you miss it, return to #7 to retry for free. The floors stay aligned.
 
-Ordinary automatic battery routes now check the previous four rooms for another collection and processing job. A model can propose two destinations with `twinLifts` or design a different challenge. The engine checks the actual operations. Later rooms can have other starting floors and destinations. Run `npm run verify:lifts` to replay the demo and an untimed zero-charge room.
+Ordinary automatic battery routes check the previous ten rooms for another collection and processing job. A model can propose two destinations with `twinLifts` or design a different challenge. The engine checks the actual operations. Later rooms can have other starting floors and destinations. Run `npm run verify:lifts` to replay the demo and an untimed zero-charge room.
 
 ### Two banks, one bonus
 
