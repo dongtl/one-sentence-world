@@ -10,6 +10,7 @@ import {pulseGuide} from './pulse-guide.mjs';
 import {beaconGuide} from './beacon-guide.mjs';
 import {renderPlate} from './plate-guide.mjs';
 import {renderShift} from './shift-guide.mjs';
+import {renderComet} from './comet-guide.mjs';
 import {renderLifts} from './lifts-guide.mjs';
 import {renderConvoy} from './convoy-guide.mjs';
 import {waterBerths} from '../game/puzzle-convoy.mjs';
@@ -48,7 +49,7 @@ function renderForecast(forecast,rules,room,current,en,bell,guide){
   const {route,branches}=rules;
   const chosen=branches.find(b=>b.selected);
   const walking=Boolean(route?.actions.length);
-  const blocked=bell?bell.late:branches.length?!chosen:!route?.arrival.won;
+  const blocked=guide?.arrival?guide.arrival.early<0:bell?bell.late:branches.length?!chosen:!route?.arrival.won;
   forecast.hidden=!branches.length&&route===undefined;
   forecast.dataset.blocked=String(blocked);
   forecast.replaceChildren();
@@ -58,7 +59,7 @@ function renderForecast(forecast,rules,room,current,en,bell,guide){
     return;
   }
   if(walking){
-    const outcome=bell?bell.outcome:branches.length
+    const outcome=guide?.arrival?.early>0?(en?'Arrive early':'将提前抵达'):bell?bell.outcome:branches.length
       ? (chosen?(en?'Ready on arrival':'抵达后可操作'):(en?'Blocked on arrival':'抵达时无法操作'))
       : (route.arrival.won?(en?'Reach the exit':'可以离开房间'):(en?'Exit closes before arrival':'抵达时出口已锁定'));
     forecast.append(node('strong',turnCost(route.actions.length,en)+' · '+outcome));
@@ -411,14 +412,15 @@ export function renderAssistance({run,locale,selected,busy,rules,routes}){
   const {room,current}=run,en=locale==='en',readout=roomReadout(room,current,locale);
   const kiln=run.verification?.quality?.kiln;
   const lifts=renderLifts(run,en,selected,busy,routes);
-  if(lifts)element('counter-meter').hidden=true;
+  const comet=renderComet(run,en,selected,busy,routes);
+  if(lifts||comet)element('counter-meter').hidden=true;
   else renderCounter(room,readout,rules,en,current,kiln,run.verification?.quality?.bells);
   renderGlazes(run,kiln,en,selected,busy);
   renderBells(run,en,selected,busy,rules,routes);
   renderSky(run,en,selected,busy,routes);
   const plateStatus=renderPlate(run,en,selected,busy);
   const convoy=renderConvoy(run,en,selected,busy);
-  const instrument=renderShift(run,en,selected,busy,routes)??convoy??lifts;
+  const instrument=renderShift(run,en,selected,busy,routes)??convoy??lifts??comet;
   renderLoom(room,current,rules,en);
   renderTrades(run,rules,en);
   renderBloom(run,en);

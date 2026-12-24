@@ -3,6 +3,7 @@
 import {advance,makeState,isBeside,testConditions,replay} from './engine.mjs';
 import {analyzeOrdering} from './puzzle-ordering.mjs';
 import {buildPuzzleGraph,needsEdge} from './puzzle-graph.mjs';
+import {resetOutcomes} from './reset-outcomes.mjs';
 import {verifyFerry} from './puzzle-ferry.mjs';
 import {verifyCargo} from './puzzle-cargo.mjs';
 import {verifyPulse} from './pulse-proof.mjs';
@@ -725,6 +726,12 @@ export function reviewPuzzle(room,fact,solution,{history=[],target,maxStates}={}
   if(target?.requiresReversibleRouting&&proof.reversibleRoutes<1)fail('所选双路换向需要实际使用可逆档位，分阶段的单向操作不能替代可逆换向');
   if(target?.avoidProduction&&proof.productionChain)
     fail('最近四关已经做过采集加工。Replace the memory-gated collector and consuming console with a different job. Keep the requested timing or routing.');
+  if(target?.avoidLinearReset&&proof.resetRequired&&/^aRbcd?$/.test(proof.pattern)){
+    const cut=solution.findIndex(a=>a.type==='restore');
+    const split=replay(room,solution.slice(0,cut),fact).state;
+    if(!resetOutcomes(room,split))
+      fail('最近已做过单线计时重置。Replace the one-way reset. Give water and charge distinct winning paths and rewards or design a different timed job.');
+  }
   const previous=readPuzzleHistory(history);
   if(previous.some(item=>item.mechanics===proof.mechanics))fail('交互机制重复：最近二十关已经出现相同机制，请重新设计');
   if(previous.slice(-2).some(item=>item.strategy===proof.strategy))fail('近期解题策略重复，调整数值或位置不足以成为新关');

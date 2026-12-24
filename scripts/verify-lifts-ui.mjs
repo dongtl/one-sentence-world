@@ -155,7 +155,10 @@ try{
       assert.equal(await floors(),water?'20':'31');
       await operate(4);await close();await reload();
       assert.match(await read(status),en?/opposite/i:/反向/);
-      if(w===320)await capture(output+'/'+lang+'-phone.png');
+      if(w===320){
+        await capture(output+'/'+lang+'-phone.png');
+        await visible('.map-intention');
+      }
       await operate(6);await operate(6);await close();
       assert.equal(await floors(),water?'02':'13');
       assert(await shown(marker(7)));

@@ -600,6 +600,77 @@ function drawCoil(ctx,weight,marks){
 
 // The cars are blue and amber on all three palettes. The arrows show
 // their individual next directions. A bar means the car is at its stop.
+// The sky advances only on a game turn. The first shutter spends one
+// tick, so the second arc starts at first.beat - 1, above the first lens.
+function drawComet(ctx,room,chart,v){
+  const f=chart.fields,count=v[f.clock],track=v[f.track],shots=v[f.shots];
+  const route=track===1?chart.water:chart.power;
+  const center=shot=>(room.objects[shot.station-1].at[0]+.5)*cell;
+  const tone=track===2?colors.gold:colors.water;
+  ctx.save();
+  for(let k=0;k<21;k++){
+    ctx.globalAlpha=.25+(k%4)*.12;
+    const x=99+(k*49)%302,y=68+((k*41)%42);
+    stripe(ctx,x,y,k%3?2:4,2,colors.mint);
+  }
+  if(track&&shots<2&&count>=route[shots].beat){
+    const to=center(route[shots]),from=shots?center(route[0]):4.5*cell;
+    const start=shots?route[0].beat-1:12,end=route[shots].beat;
+    const progress=(start-count)/(start-end),x=from+(to-from)*progress;
+    const y=96-14*Math.sin(progress*Math.PI),direction=Math.sign(to-from);
+    for(let i=1;i<=7;i++){
+      ctx.globalAlpha=.28;
+      circle(ctx,from+(to-from)*i/8,96-14*Math.sin(Math.PI*i/8),1.6,tone);
+    }
+    ctx.globalAlpha=.18;
+    circle(ctx,x,y,17,tone);
+    if(count===end){
+      stripe(ctx,x-3,y+8,6,36,tone);
+      ctx.globalAlpha=.85;
+      stripe(ctx,x-1,y+8,2,33,tone);
+    }
+    for(let i=8;i>0;i--){
+      ctx.globalAlpha=1-i/10;
+      stripe(ctx,x-direction*5*i-3,y-2*i-3,6,Math.max(2,9-i),tone);
+      if(i%2===0)stripe(ctx,x-direction*4*i,y-3*i-4,3,3,colors.gold);
+    }
+    ctx.globalAlpha=1;
+    circle(ctx,x,y,9,colors.ink);circle(ctx,x,y,7,tone);
+    stripe(ctx,x-12,y-1.5,24,3,colors.mint);
+    stripe(ctx,x-1.5,y-12,3,24,colors.mint);
+  }
+  ctx.restore();
+}
+
+function drawObservatory(ctx,slot,f,v,ready){
+  const tint=v[f.track]===2?colors.gold:colors.water;
+  if(slot===2){
+    stripe(ctx,7,30,15,5,colors.mint);
+    box(ctx,19,19,21,26,6,colors.ink,colors.mint);
+    for(const sign of [1,-1])for(let j=0;j<4;j++)
+      stripe(ctx,38+j*4,31+sign*(5+3*j),6,4,sign>0?colors.gold:colors.water);
+    circle(ctx,30,32,6,ready?colors.mint:colors.water);
+  }else if(slot===3){
+    box(ctx,8,13,44,40,9,colors.ink,tint);
+    const r=v[f.clock]*Math.PI/6;
+    circle(ctx,30,30,14,tint);
+    for(let i=0;i<=10;i++)circle(ctx,30+Math.sin(r)*i,30-Math.cos(r)*i,1.8,colors.ink);
+    for(let i=0;i<2;i++)stripe(ctx,18+i*14,47,10,3,v[f.shots]>i?colors.mint:'#597367');
+  }else{
+    for(let j=0;j<5;j++){
+      stripe(ctx,28-j*3,32+j*4,6,5,colors.ink);
+      stripe(ctx,28+j*3,32+j*4,6,5,colors.ink);
+    }
+    ctx.save();ctx.translate(30,27);ctx.rotate((slot-5)*.52);
+    box(ctx,-7,-11,14,24,3,tint,colors.ink);
+    box(ctx,-11,-15,22,8,2,ready?colors.mint:colors.gold,colors.ink);
+    circle(ctx,0,9,5,colors.ink);ctx.restore();
+    if(ready){
+      stripe(ctx,42,10,16,4,colors.mint);stripe(ctx,48,4,4,16,colors.mint);
+    }
+  }
+}
+
 function drawLift(ctx,slot,f,v,ready){
   const inkColor=colors.ink;
   if(slot===2){
@@ -648,7 +719,7 @@ function drawTram(ctx,powered){
   for(const x of [18,42])circle(ctx,x,42,4,powered?'#ffffda':navy);
 }
 
-export function paintBoard(canvas, room, state, theme='forest', route, boats, cargo, beam, kiln, bells, sky, plate, convoy, selected, shift, lifts) {
+export function paintBoard(canvas, room, state, theme='forest', route, boats, cargo, beam, kiln, bells, sky, plate, convoy, selected, shift, lifts, comet) {
   const width = room.grid[0].length * cell;
   const height = room.grid.length * cell;
   const pixelRatio = Math.min(window.devicePixelRatio || 1, 2.5);
@@ -692,6 +763,7 @@ export function paintBoard(canvas, room, state, theme='forest', route, boats, ca
     }
   }
 
+  if(comet)drawComet(ctx,room,comet,state.values);
   const exitOpen = testConditions(room.exit.when, state.values);
   ctx.save();
   ctx.translate(room.exit.at[0] * cell, room.exit.at[1] * cell);
@@ -713,7 +785,9 @@ export function paintBoard(canvas, room, state, theme='forest', route, boats, ca
     ctx.translate(object.at[0] * cell + 7, object.at[1] * cell + 1);
     ctx.scale(.76, .76);
     const coil=shift?.coils[shift.numbers.indexOf(slot+1)];
-    if(lifts&&slot>=2&&slot<(lifts.timed?7:6)){
+    if(comet&&slot>=2){
+      drawObservatory(ctx,slot,comet.fields,state.values,object.actions.some(a=>testConditions(a.when,state.values)));
+    }else if(lifts&&slot>=2&&slot<(lifts.timed?7:6)){
       drawLift(ctx,slot,lifts.fields,state.values,object.actions.some(a=>testConditions(a.when,state.values)));
     }else if(coil){
       drawCoil(ctx,room.fields[coil].max/2,state.values[coil]);

@@ -92,6 +92,19 @@ Try the [Pressure tram](http://127.0.0.1:4173/?demo=shift). You carried **3 char
 
 This offline example has a separate save. From room 9, automatic mode tries this rule first for ordinary tram jobs. A model can submit `tramShift` to choose the coil order, a target of 10 or 11 and the ticket stop. General model programs and fallback rooms must also pass delivery and retry checks. Run `npm run verify:shift` to check both languages, all three themes, touch controls and both rewards.
 
+### Comet snapshots
+
+[Try the observatory](http://127.0.0.1:4173/?demo=comet) with a separate offline save. The charge you brought into the room affects when the comet passes each lens. Split the beam at #3, reset with one true sentence about water or charge, then start the clock at #4.
+
+![The comet passes the west lens at count 8. The first shot on the water track is ready.](docs/images/ui-v047-comet-en.png)
+
+* **Keep water** to photograph the comet at the west lens (#5) at count 8, then the east lens (#7) at 2. Finish with full water and one charge.
+* **Keep charge** to use the east lens (#7) at 7, then the center lens (#6) at 1. Finish with one water and full charge.
+
+Those times apply to this demo. Think for as long as you like. Each step, wait or first photo costs one turn. For example, `#5 @ 8` means press the shutter at #5 when the clock reads 8. Arriving at 10 gives you two turns to wait. Return to #4 to develop both photos. If you miss a shot, retry there for free. This erases the first photo and keeps your track.
+
+Ordinary automatic timed battery rooms check the last eight rooms for repeated reset sequences. A model can use `comet` to pair two lens orders with different rewards or design another timed challenge. Validation uses actual moves. Run `npm run verify:comet` to replay both paths in temporary saves.
+
 ### Twin lifts
 
 [Try the twin lifts](http://127.0.0.1:4173/?demo=lifts) in a separate offline save. The sentence you keep sets the starting floors. A starts at the retained charge and B starts at three minus that charge. Even an empty battery gives you a playable starting pair.

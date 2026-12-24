@@ -5,6 +5,7 @@ import {compilePuzzle} from './puzzle-program.mjs';
 import {expandStarPlate} from './puzzle-plate.mjs';
 import {expandShift} from './puzzle-shift.mjs';
 import {expandLifts} from './puzzle-lifts.mjs';
+import {expandComet} from './puzzle-comet.mjs';
 import {expandConvoy} from './puzzle-convoy.mjs';
 import {expandSkyRelay} from './puzzle-sky.mjs';
 import {synthesizePuzzle,synthesizeAlternative,proceduralDrawings} from './puzzle-synthesis.mjs';
@@ -68,7 +69,7 @@ export async function generatePuzzleRoom(request,{provider,onProgress,signal,onD
     attempts.push({source,accepted:true,reason:source==='model'?'模型规则与玩法验收通过':'内置程序与玩法验收通过'});
     delivered={...level,source,protocolVersion:2,qualityVersion:1,attempts,collaboration,diagnosticId:diagnosticId??null,
       ...(request.director?{director:readDirectorContract(director)}:{}),
-      provenance:{source,model:source==='model'?String(provider?.modelName??'custom-provider'):null,promptVersion:'puzzle-director-v30'}};
+      provenance:{source,model:source==='model'?String(provider?.modelName??'custom-provider'):null,promptVersion:'puzzle-director-v31'}};
     return delivered;
   }
   try{
@@ -86,7 +87,8 @@ export async function generatePuzzleRoom(request,{provider,onProgress,signal,onD
             ?{...designContract,...lastEvidence}:lastEvidence;
           const proposal=await provider.planPuzzle({...context,attempt,feedback:feedback??seedFeedback,
             feedbackEvidence,previous},activeSignal);
-          const program=proposal&&Object.hasOwn(proposal,'twinLifts')?expandLifts(proposal,context):
+          const program=proposal&&Object.hasOwn(proposal,'comet')?expandComet(proposal,context):
+            proposal&&Object.hasOwn(proposal,'twinLifts')?expandLifts(proposal,context):
             proposal&&Object.hasOwn(proposal,'tramShift')?expandShift(proposal,context):
             proposal&&Object.hasOwn(proposal,'canalConvoy')?expandConvoy(proposal,context):
             proposal&&Object.hasOwn(proposal,'starPlate')?expandStarPlate(proposal,context):
@@ -112,6 +114,10 @@ export async function generatePuzzleRoom(request,{provider,onProgress,signal,onD
     emit({stage:'design',status:'running',detail:'内置合成器组合资源、顺序、换向和计时规则',detailEn:'Procedural synthesis composes resource, ordering, routing, and timing rules.'});
     const previous=history.at(-1);
     const visits=target.factRoute&&visitStructure(previous?.pattern);
+    // A return to the observatory and a linear tuning job have different
+    // visit patterns, yet both make the player start again after one move.
+    const separateResets=request.director?.mode==='auto'&&remembered.definition.field==='power'&&
+      target.factRoute==='timed'&&visits?.reset&&!target.reserve&&!target.usesPulse;
     const limit=128;
     let first,selected,alternatives=0;
     for(let attempt=0;attempt<limit&&alternatives<2;attempt++){
@@ -139,15 +145,16 @@ export async function generatePuzzleRoom(request,{provider,onProgress,signal,onD
       const next=visits&&visitStructure(quality.pattern);
       const sameTitle=brief.title.en===previous?.title;
       const alike=next&&next.reset===visits.reset&&next.returnVisit===visits.returnVisit;
-      if(!first&&alike&&(quality.pattern===previous.pattern||sameTitle)&&candidate.number<limit){
+      const consecutive=separateResets&&quality.resetRequired;
+      if(!first&&(consecutive||alike&&(quality.pattern===previous.pattern||sameTitle))&&candidate.number<limit){
         first=candidate;
         emit({stage:'quality',status:'running',
-          detail:sameTitle?'与上一关同名，解法也相似。正在比较其他方案。':'设备访问顺序与上一关相同。正在比较其他方案。',
-          detailEn:sameTitle?'The same room has a similar solution. Comparing alternatives.':
+          detail:consecutive?'连续两关都要重置。正在比较其他方案。':sameTitle?'与上一关同名，解法也相似。正在比较其他方案。':'设备访问顺序与上一关相同。正在比较其他方案。',
+          detailEn:consecutive?'Both rooms require a reset. Comparing alternatives.':sameTitle?'The same room has a similar solution. Comparing alternatives.':
             'The station visits repeat the previous solution. Comparing alternatives.'});
         continue;
       }
-      if(first&&(!next||sameTitle||alike))continue;
+      if(first&&(!next||sameTitle||alike||consecutive))continue;
       selected=candidate;
       break;
     }

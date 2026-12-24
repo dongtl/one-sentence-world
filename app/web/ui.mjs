@@ -19,6 +19,8 @@ import { BACKUP_KEY, SAVE_KEY, loadSavedRun, persistSavedRun } from './saves.mjs
 import { attachAudioControls } from './audio-ui.mjs';
 import {buildRunDiagnostic} from './diagnostics.mjs';
 import {shiftChart} from '../game/puzzle-shift.mjs';
+import {cometChart} from '../game/puzzle-comet.mjs';
+import {shotPreview} from './comet-guide.mjs';
 import {liftChart} from '../game/puzzle-lifts.mjs';
 import {convoyChart} from '../game/puzzle-convoy.mjs';
 import {plateChart} from '../game/puzzle-plate.mjs';
@@ -79,7 +81,7 @@ const arrows = {
 };
 
 const example = new URLSearchParams(location.search).get('demo');
-const demo = ['seedling','prism','depot','balance','echo','loom','tram','shift','bells','sky','plate','lifts','banks','convoy','kiln','tide','garden','pollen','winter','ferry','harbor','rain','aurora'].includes(example)
+const demo = ['seedling','prism','depot','balance','echo','loom','tram','shift','bells','sky','plate','lifts','comet','banks','convoy','kiln','tide','garden','pollen','winter','ferry','harbor','rain','aurora'].includes(example)
   ? await (await import('./offline-demo.mjs'))[example+'Run']() : null;
 if (demo) {
   const back = document.createElement('a');
@@ -267,7 +269,7 @@ function draw() {
   const boats=run.verification?.source==='offline'?run.verification.quality?.ferry:null;
   paintBoard(canvas,run.room,run.current,themeController.current(),routeOverlay,boats,cargoInstruments(run.verification),
     prismRay(run.room,run.current,run.verification?.quality?.prism),run.verification?.quality?.kiln,run.verification?.quality?.bells,skyChart(run),plateChart(run),
-    convoyChart(run),selected,shiftChart(run),liftChart(run));
+    convoyChart(run),selected,shiftChart(run),liftChart(run),cometChart(run));
 }
 
 function placeMarker(node, room, x, y) {
@@ -331,6 +333,7 @@ function tradeRate(object,route){
 function renderMarkers(room, current, target, inspectionId, routes) {
   const shift=shiftChart(run);
   boardWrap.toggleAttribute('data-shift',Boolean(shift));
+  boardWrap.toggleAttribute('data-comet',Boolean(cometChart(run)));
   boardWrap.toggleAttribute('data-lifts',Boolean(liftChart(run)));
   boardWrap.toggleAttribute('data-prism',Boolean(run.verification?.quality?.prism));
   boardWrap.toggleAttribute('data-sky',Boolean(skyChart(run)));
@@ -356,9 +359,13 @@ function renderMarkers(room, current, target, inspectionId, routes) {
     const route=routes.get(id);
     const rate=run.verification?.quality?.tradeFinishes&&!current.won&&tradeRate(object,route);
     if(!rate)delete status.dataset.trade;
+    const shot=shotPreview(run,id,route,language==='en');
     const specific=bellStatus(run,id,language==='en',route)??kilnStatus(run,id,language==='en')??prismStatus(run,id,language==='en');
     const coil=shift?.coils[shift.numbers.indexOf(room.objects.indexOf(object)+1)];
     if(coil&&current.values[coil])status.textContent=(language==='en'?'Latched +':'已接入 +')+current.values[coil];
+    else if(shot)status.textContent=shot.early>0?(language==='en'?'Wait ':'等 ')+turnCost(shot.early,language==='en'):
+      shot.early<0?(language==='en'?'Missed · Retry':'已错过 · 重拍'):
+        route.actions.length?arrivalStatus(true):(language==='en'?'Shoot now':'现在拍摄');
     else if(specific)status.textContent=specific;
     else if(rate){
       status.textContent=rate.label;
@@ -418,6 +425,9 @@ function renderInspector(inspection,rules,id) {
   status.dataset.tone = inspection.tone ?? 'neutral';
   setText(status, inspection.status ?? '');
   inspectionAction = rules.route===null ? null : inspection.action;
+  const shot=shotPreview(run,id,rules.route,language==='en');
+  if(shot?.early>0&&!rules.route.actions.length)
+    inspectionAction={type:'wait',label:language==='en'?'Wait 1 turn':'等待 1 回合'};
   actionButton(inspectionButton, inspectionAction);
   if(rules.route?.actions.length){
     const ready=rules.branches.length?rules.branches.some(b=>b.selected):rules.route.arrival.won;
@@ -431,12 +441,17 @@ function renderInspector(inspection,rules,id) {
   }
   const specific=bellStatus(run,id,language==='en',rules.route)??kilnStatus(run,id,language==='en')??prismStatus(run,id,language==='en');
   if(specific){status.hidden=false;status.textContent=specific;}
+  if(shot){status.hidden=false;status.textContent=shot.tip;status.dataset.tone=shot.early<0?'blocked':'ready';}
   if(inspectionAction?.type==='walk')inspectionButton.setAttribute('aria-describedby','operation-forecast');
   else inspectionButton.removeAttribute('aria-describedby');
   if(inspectionAction){
     if(run.room.technique!=='greenhouse'){
       if(inspectionAction.type==='walk')setText(inspectionButton,inspectionAction.adjacent?'走到设备旁':'走到出口');
-      else if(inspectionAction.type==='operate')setText(inspectionButton,'操作设备');
+      else if(inspectionAction.type==='operate'){
+        const chart=cometChart(run),retry=chart&&id===run.room.objects[3].id&&run.current.values[chart.fields.track]&&run.current.values[chart.fields.shots]<2;
+        inspectionButton.textContent=shot?(language==='en'?'Shoot':'拍摄'):
+          retry?(language==='en'?'Retry photos':'重新拍摄'):translated('操作设备');
+      }
     }
     if(inspectionAction.type==='walk')inspectionButton.textContent+=' · '+turnCost(rules.route.actions.length,language==='en');
     const visible=inspectionButton.textContent.trim(),detail=translated(inspectionAction.label);
@@ -1015,6 +1030,7 @@ function showError(message) {
 const narrowLayout=()=>document.documentElement.dataset.playLayout==='narrow';
 function guidedRoom(){
   const quality=run.verification?.quality;
+  if(cometChart(run))return 'comet-tools';
   if(liftChart(run))return 'lift-tools';
   if(shiftChart(run))return 'shift-tools';
   if(convoyChart(run))return 'convoy-tools';
@@ -1026,7 +1042,7 @@ function revealGuide(focus=true){
   if(!guidedRoom()||run.current.won||!narrowLayout()||document.querySelector('dialog[open]'))return;
   if(focus||!selected)playPanels.close({restoreFocus:false});
   const guide=element(guidedRoom());
-  const fired=['bell-tools','kiln-tools','sky-tools','plate-tools','convoy-tools','shift-tools','lift-tools'].includes(guide.id)&&testConditions(run.room.exit.when,run.current.values);
+  const fired=['bell-tools','kiln-tools','sky-tools','plate-tools','convoy-tools','shift-tools','lift-tools','comet-tools'].includes(guide.id)&&testConditions(run.room.exit.when,run.current.values);
   const target=guide.hidden||fired?boardWrap:guide;
   target.scrollIntoView({block:'start'});
   const next=guide.hidden||fired?boardWrap.querySelector('[data-kind="exit"]'):
@@ -1128,6 +1144,9 @@ function focusMemory({editing=false}={}) {
 function performAction(action) {
   if (!action || awaitingInput()) return;
   switch (action.type) {
+    case 'wait':
+      act({type:'wait'});
+      break;
     case 'walk':
       walkTo(action.at, action.adjacent);
       break;
@@ -1417,6 +1436,11 @@ element('plate-keep').addEventListener('click',()=>{
 element('sky-wait').addEventListener('click',()=>act({type:'wait'}));
 element('bell-wait').addEventListener('click',()=>act({type:'wait'}));
 element('wait-turn').addEventListener('click',()=>act({type:'wait'}));
+element('comet-target').addEventListener('click',event=>{
+  const command=event.currentTarget.dataset.command;
+  if(command==='memory')focusMemory();
+  if(command==='restart')element('restart-room').click();
+});
 element('undo-turn').addEventListener('click',()=>{
   walking.cancel();
   if(awaitingInput()||!undoCommand(run))return;
@@ -1434,7 +1458,7 @@ const ferryComparison=attachFerryComparison(()=>{
   if(awaitingInput()||walking.active())return null;
   return {run,language};
 });
-for(const id of ['ferry-guide','cargo-guide','pulse-guide','beacon-guide','prism-guide','kiln-tools','bell-tools','sky-tools','plate-tools','convoy-tools','shift-tools','lift-tools'])element(id).addEventListener('click',event=>{
+for(const id of ['ferry-guide','cargo-guide','pulse-guide','beacon-guide','prism-guide','kiln-tools','bell-tools','sky-tools','plate-tools','convoy-tools','shift-tools','lift-tools','comet-tools'])element(id).addEventListener('click',event=>{
   const button=event.target.closest('button[data-object-id]');
   if(button&&!button.hidden)selectDevice(button.dataset.objectId,button);
 });
@@ -1550,7 +1574,7 @@ window.addEventListener('resize',()=>{
   const narrow=narrowLayout();
   // Reflow between two phone widths can anchor the choice under the
   // sticky toolbar. Ignore height-only resizes from the soft keyboard.
-  const reshaped=(atBeaconChoice(run)||run.verification?.quality?.prism||run.verification?.quality?.kiln||run.verification?.quality?.bells||skyChart(run)||plateChart(run)||convoyChart(run)||shiftChart(run)||liftChart(run))&&window.innerWidth!==lastPlayWidth;
+  const reshaped=(atBeaconChoice(run)||run.verification?.quality?.prism||run.verification?.quality?.kiln||run.verification?.quality?.bells||skyChart(run)||plateChart(run)||convoyChart(run)||shiftChart(run)||liftChart(run)||cometChart(run))&&window.innerWidth!==lastPlayWidth;
   if(narrow&&(!wasNarrow||reshaped)&&!walking.active())requestAnimationFrame(()=>revealGuide(false));
   lastPlayWidth=window.innerWidth;
   wasNarrow=narrow;

@@ -31,6 +31,7 @@ import {convoyOffer,convoyPuzzle} from './puzzle-convoy.mjs';
 import {skyOffer,skyPuzzle} from './puzzle-sky.mjs';
 import {shiftOffer,shiftPuzzle} from './puzzle-shift.mjs';
 import {liftOffer,liftPuzzle} from './puzzle-lifts.mjs';
+import {cometOffer,cometPuzzle} from './puzzle-comet.mjs';
 import {tramPuzzle} from './puzzle-tram.mjs';
 import {kilnPuzzle} from './puzzle-kiln.mjs';
 
@@ -42,6 +43,7 @@ function alternateFamily(context){
   const families=history.map(historyFamily);
   const resetFirst=families.lastIndexOf('reset')<=families.lastIndexOf('crossing');
   const build=(attempt%4<2)===resetFirst?synthesizeResetPuzzle:synthesizeCrossingPuzzle;
+  if(build===synthesizeResetPuzzle&&cometOffer(context))return cometPuzzle(context);
   return placePuzzle(build({...context,target:context.target??puzzleTarget(context)}),context);
 }
 
@@ -69,6 +71,7 @@ export function synthesizeAlternative(context,visits,variant){
   if(reset===visits.reset&&!visits.returnVisit)tags.add('routing');
   if(variant===2)tags.add('exchange');
   const build=reset?synthesizeResetPuzzle:synthesizeCrossingPuzzle;
+  if(reset&&cometOffer(context))return cometPuzzle(context);
   return placePuzzle(build({...context,target:{...target,tags:[...tags]}}),context);
 }
 
