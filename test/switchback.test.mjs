@@ -168,6 +168,13 @@ test('the designer and client share changeover offers for compact, expanded and 
   const old=liftPuzzle({...c,history:[]});
   old.title={zh:'流沙',en:'Sands'};
   assert.throws(()=>checkProposal(old,c),/twinLifts/);
+  const renamed=JSON.parse(JSON.stringify(old).replaceAll('"a"','"shaft"'));
+  const moved=structuredClone(renamed);
+  moved.devices[0].at=[2,4];
+  const legacy=check(moved,c);
+  assert(win(legacy.room,atStart(legacy.room,c.remembered),'6466')?.won,'the hidden free switch actually wins');
+  assert.throws(()=>checkProposal(moved,c),/twinLifts/);
+  assert.throws(()=>checkProposal(moved,{...c,history:[history[3]]}),/twinLifts/);
   assert.throws(()=>expandLifts({twinLifts:{water:'02',power:'13'}},c),/twinLifts/);
   assert.throws(()=>checkProposal(valid,{...c,history:[history[3]]}),/twinLifts/);
   const stripped=structuredClone(valid);
@@ -193,10 +200,15 @@ test('the designer and client share changeover offers for compact, expanded and 
     initialProgram:valid,designAttempts:1});
   assert.equal(rejection.source,'offline');
   assert.match(rejection.attempts[0].reason,/twinLifts/);
+  const repair={patch:{devices:[{key:'motor',at:[2,4]}]}};
+  const relocated=await generateRoom(request,{provider:{...provider,async planPuzzle(){return repair}},
+    initialProgram:renamed,designAttempts:1});
+  assert.equal(relocated.source,'offline');
+  assert.match(relocated.attempts[0].reason,/twinLifts/);
   const prev={...start,index:request.index-1,puzzleHistory:history};
   const receive=proposal=>advanceRun(prev,request,{generateRemote:async()=>proposal,generateOffline:body=>generateRoom(body)});
   assert.equal((await receive(level)).level.source,'model');
-  for(const design of [old,stripped,broken]){
+  for(const design of [old,moved,stripped,broken]){
     const fallback=await receive({...level,...check(design,c),design});
     assert.equal(fallback.level.source,'offline');
     assert.equal(fallback.level.room.title,'换轨双塔');
@@ -211,4 +223,17 @@ test('the designer and client share changeover offers for compact, expanded and 
   assert.match(prompt,/changeover/i);
   await model.planPuzzle({...c,history:[history[3]]});
   assert.doesNotMatch(prompt,/twinLifts/);
+});
+
+test('unrelated delivery controls can use the same field names and station layout',async()=>{
+  const {checkProposal}=await import('../app/game/check-proposal.mjs');
+  const bins=liftPuzzle({...ctx,history:[]});
+  bins.title={zh:'配货柜',en:'Packing bins'};
+  // Two independent counters. Neither one can drive the other in reverse.
+  for(const [i,field] of [[2,'a'],[3,'b']]){
+    const device=bins.devices[i];
+    device.actions=[1,-1].map(step=>({...device.actions[0],
+      when:[['phase','=',1],['reverse','=',Number(step<0)]],add:{[field]:step}}));
+  }
+  assert.deepEqual(checkProposal(bins,ctx).program,bins);
 });

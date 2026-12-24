@@ -157,17 +157,32 @@ export function liftChart({room,startFact,index,seed}){
   return chart;
 }
 
+// Use resolved conditions and effects. A direction bit pairs the two
+// shafts in one mode and opposes them in the other, in both directions.
+// This survives renamed fields, moved controls and reordered branches.
+function coupledDrives({objects,fields}){
+  const moves=objects.flatMap(o=>o.actions).filter(a=>Object.keys(a.add).length>=2);
+  for(const {when,add} of moves){
+    const axes=Object.keys(add).filter(k=>k!=='water'&&k!=='power'&&fields[k].max===3&&add[k]===1);
+    if(axes.length!==2)continue;
+    const [a,b]=axes;
+    for(const [mode,op,bit] of when){
+      if(op!=='='||fields[mode].max!==1)continue;
+      const has=(x,y,value)=>moves.some(m=>m.add[a]===x&&m.add[b]===y&&
+        m.when.some(([key,test,n])=>key===mode&&test==='='&&n===value));
+      if(has(-1,-1,bit)&&has(1,-1,1-bit)&&has(-1,1,1-bit))return true;
+    }
+  }
+  return false;
+}
+
 // The standalone recipe and a model's expanded or repaired program have
 // the same contract. A different title or outgoing label cannot erase it.
 // A generic delivery (e.g. a ferry) does not identify a pair of lifts.
 export function checkLiftPlan(plan,c){
-  const {program:p,room}=plan;
+  const {room}=plan;
   const marked=/^junction_[ab][0-3][ot][0-3]{4}$/.test(room.memoryFacts.at(-1)?.property);
-  const shape=[5,6].includes(p.devices.length)&&(
-    ['phase','a','b','reverse','delivered'].every(k=>Object.hasOwn(p.fields,k))||
-    p.devices[2].actions.length===4&&p.devices[3].actions.length===4&&
-    [[1,3],[3,2],[3,3],[3,4],[5,2]].every(([x,y],i)=>room.objects[i+2]?.at[0]===x&&room.objects[i+2].at[1]===y));
-  if(!marked&&!shape)return plan;
+  if(!marked&&!coupledDrives(room))return plan;
   if(!liftOffer(c))throw Error('No twinLifts offer. Choose another job.');
   const chart=liftChart({room,startFact:c.remembered,index:c.index,seed:c.seed});
   if(!chart||chart.timed!==(c.target.factRoute==='timed')||!liftChoices(c).some(o=>matches(chart.spec,o)))
