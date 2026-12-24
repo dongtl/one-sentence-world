@@ -76,6 +76,10 @@ try{
   const lever=n=>'#yard-swap-'+n;
   const arrange=selector=>evaluate('document.querySelector('+JSON.stringify(selector)+').dataset.cars');
   const disabled=selector=>evaluate('document.querySelector('+JSON.stringify(selector)+').disabled');
+  async function checkFocus(){
+    if(await evaluate('document.documentElement.dataset.playLayout==="narrow"'))
+      assert.equal(await evaluate('document.activeElement.id||document.activeElement.tagName'),'yard-action','Keep keyboard focus on the visible order action');
+  }
   async function operate(selector,n,expected){
     await close();
     await visible(selector);
@@ -103,10 +107,12 @@ try{
       assert.match(await read('#room-title'),en?/Switchyard/:/车厢编组/);
       if(w<800)await evaluate('document.querySelector("#yard-tools").scrollIntoView({block:"start"})');
       await operate(target,3);
+      await checkFocus();
       assert.match(await read(target),en?/Keep/:/留/);
       await click(target);assert(await shown('#memory-choices.reset-choices'));
       await tap('#memory-choices [data-fact=resource_'+route+']');
       await click('#preview-confirm');await settled();
+      await checkFocus();
       await operate(target,3);
       assert.equal(await arrange(cars),'WPPW');
       assert.equal(await arrange(order),route==='water'?'WWPP':'PPWW');
@@ -142,6 +148,7 @@ try{
       await evaluate('document.querySelector("#yard-tools").scrollIntoView({block:"start"})');
       await operate(lever(5),5,line(route==='water'?'WWPP':'PPWW'));
       assert.equal(await arrange(cars),await arrange(order));
+      await checkFocus();
       assert.match(await read(target),en?/Dispatch/:/发车/);
       await operate(target,7);
       await tap('#map-markers [data-kind=exit]');await click(action);await settled();

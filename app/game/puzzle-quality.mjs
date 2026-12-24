@@ -727,11 +727,8 @@ export function reviewPuzzle(room,fact,solution,{history=[],target,maxStates}={}
   if(target?.requiresReversibleRouting&&proof.reversibleRoutes<1)fail('所选双路换向需要实际使用可逆档位，分阶段的单向操作不能替代可逆换向');
   if(target?.avoidProduction&&proof.productionChain)
     fail('最近四关已经做过采集加工。Replace the memory-gated collector and consuming console with a different job. Keep the requested timing or routing.');
-  if(target?.avoidSwitchLoop&&proof.resetRequired&&copiedSwitchRoute(room,fact,solution)){
-    const split=replay(room,solution.slice(0,solution.findIndex(a=>a.type==='restore')),fact).state;
-    if(!resetOutcomes(room,split))
-      fail('旧解法仍能通关。Replace the selector → tuner → selector loop with a different route or two distinct winning reset choices.');
-  }
+  if(target?.avoidSwitchLoop&&proof.resetRequired&&copiedSwitchRoute(room,fact))
+    fail('旧解法仍能通关。Replace the selector → tuner → selector loop with a different route or two distinct winning reset choices.');
   if(target?.avoidLinearReset&&proof.resetRequired&&/^aRbcd?$/.test(proof.pattern)){
     const cut=solution.findIndex(a=>a.type==='restore');
     const split=replay(room,solution.slice(0,cut),fact).state;

@@ -56,7 +56,7 @@ export function renderYard(run,en,selected,busy){
   for(let i=0;i<3;i++){
     const n=4+i,b=el('yard-swap-'+n),next=swapCars(cars,i);
     const tip=next===cars?(en?'Matching cars stay put':'同类车厢无需交换'):(en?'After swap · ':'交换后 · ')+text(next);
-    b.disabled=busy||next===cars;b.dataset.objectId=id(n);
+    b.disabled=busy||!swapping||next===cars;b.dataset.objectId=id(n);
     b.setAttribute('aria-pressed',String(selected===id(n)));
     b.setAttribute('aria-label',b.textContent+' · '+tip);
     if(loaded&&selected===id(n))forecast=tip;

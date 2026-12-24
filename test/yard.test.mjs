@@ -210,7 +210,26 @@ test('losing an active load never suggests retaining its depleted reserves',asyn
   const split=visit(room,run.current,3),loaded=visit(room,keep(room,split,'power'),3);
   const sent=visit(room,loaded,4,5,7);
   const warn=(s,id,lang)=>resetWarning(room,captureFact(room,s,id),run.verification,lang,undefined,s,null,null,null,chart);
+  assert.match(warn(run.current,'resource_water','zh-CN'),/取消.*3 号.*领单/);
+  for(const [chosen,other] of [['water','power'],['power','water']]){
+    const waiting=keep(room,split,chosen);
+    assert.match(warn(waiting,'resource_'+other,'en'),/Cancel.*load.*#3/);
+    assert.match(warn(waiting,'resource_'+other,'zh-CN'),/取消.*3 号.*装车/);
+  }
   assert.equal(warn(split,'resource_power','en'),null);
   assert.match(warn(loaded,'resource_water','zh-CN'),/取消.*车厢/);
   assert.match(warn(sent,room.memoryFacts.at(-1).id,'en'),/Cancel.*exit/);
+});
+
+test('adding a faster local return at the tuner cannot hide the original selector recipe',()=>{
+  const p=oldJob(ctx);
+  p.layout='open';
+  p.devices.forEach((d,i)=>{d.at=[[3,1],[6,3],[6,5],[7,4],[1,3]][i]});
+  p.devices[1].actions.push(structuredClone(p.devices[4].actions[1]));
+  const {room,solution}=check(p,ctx);
+  const split=visit(room,makeState(room,remembered),3);
+  const s=keep(room,split,'power');
+  for(const order of [[7,4,4,5,6],[7,4,7,5,6]])assert(walkToExit(room,visit(room,s,...order))?.won);
+  assert.equal(solution.filter(a=>a.type==='interact'&&a.id===room.objects[6].id).length,1);
+  assert.throws(()=>reviewPuzzle(room,remembered,solution,ctx),/selector.*tuner/i);
 });

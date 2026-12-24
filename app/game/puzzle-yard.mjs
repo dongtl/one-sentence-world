@@ -4,6 +4,7 @@ import {compilePuzzle,programRules} from './puzzle-program.mjs';
 import {makeState,restoreFact} from './engine.mjs';
 import {walkDevices,walkToExit} from './navigation.mjs';
 import {captureFact} from './facts.mjs';
+import {resetOutcomes} from './reset-outcomes.mjs';
 
 const pair=(zh,en)=>({zh,en});
 const eq=(k,v)=>[k,'=',v];
@@ -16,20 +17,38 @@ export function recentSwitchLoop(history){
   return history.slice(-12).some(h=>h.profile.split('+').includes('routing')&&h.profile.split('+').includes('reset')&&
     (h.pattern?/^aRbc(?:bd|bde|dbe)$/.test(h.pattern):/reconstruction room$/i.test(h.title)));
 }
-// The solver may stabilize before switching back. Test the original player
-// shortcut itself, independently of labels, object numbers and walking paths.
-export function copiedSwitchRoute(room,fact,solution){
-  const cut=solution.findIndex(a=>a.type==='restore');
-  const jobs=actions=>actions.filter(a=>a.type==='interact').map(a=>room.objects.find(d=>d.id===a.id));
-  if(cut<0)return false;
-  const first=jobs(solution.slice(0,cut)),jobsAfter=jobs(solution.slice(cut+1));
-  const [lever,tuner,...rest]=jobsAfter;
-  if(first.length!==1||!lever||!tuner||![4,5].includes(jobsAfter.length)||!rest.includes(lever))return false;
-  const split=walkDevices(room,makeState(room,fact),first);
-  if(!split)return false;
-  const reset=restoreFact(room,split,captureFact(room,split,'resource_power'));
-  const end=walkDevices(room,reset,[lever,tuner,lever,...rest.filter(d=>d!==lever)]);
-  return !!walkToExit(room,end)?.won;
+// A shorter solution can omit the second lever visit altogether. Assign
+// the roles from playable moves on at most six devices, without using
+// the solver's witness or the designer's names and object numbering.
+function canRepeat(room,state,devices){
+  for(const lever of devices){
+    const turned=walkDevices(room,state,[lever]);
+    if(!turned)continue;
+    for(const tuner of devices){
+      if(tuner===lever)continue;
+      const back=walkDevices(room,turned,[tuner,lever]);
+      if(!back)continue;
+      const tail=devices.filter(d=>d!==lever&&d!==tuner);
+      for(const next of tail){
+        const step=walkDevices(room,back,[next]);
+        if(!step)continue;
+        if(walkToExit(room,step)?.won)return true;
+        for(const last of tail)
+          if(last!==next&&walkToExit(room,walkDevices(room,step,[last]))?.won)return true;
+      }
+    }
+  }
+  return false;
+}
+export function copiedSwitchRoute(room,fact){
+  const start=makeState(room,fact),devices=room.objects.filter(d=>d.actions.length);
+  for(const first of devices){
+    const split=walkDevices(room,start,[first]);
+    if(!split)continue;
+    const reset=restoreFact(room,split,captureFact(room,split,'resource_power'));
+    if(canRepeat(room,reset,devices.filter(d=>d!==first))&&!resetOutcomes(room,split))return true;
+  }
+  return false;
 }
 export function yardOffer({director,target,remembered,history=[]}){
   return director?.mode==='auto'&&target?.avoidSwitchLoop===true&&target.factRoute==='routing'&&

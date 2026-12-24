@@ -161,16 +161,25 @@ function plateResetAdvice(v,plate){
   return ['底片已丢失，请重开本关。','The plate is lost. Restart this room.'];
 }
 
+function yardResetAdvice(room,v,{fields:f}){
+  if(v[f.order])return v[f.sent]
+    ? ['取消重置，直接走向出口。','Cancel and walk to the open exit.']
+    : ['取消重置，继续调整车厢。','Cancel and keep arranging the cars.'];
+  const ticket=room.objects[2].actions.findIndex(a=>testConditions(a.when,v));
+  if(ticket===0)return ['取消重置，先到 3 号领单。','Cancel and get orders at #3 first.'];
+  if(ticket>0)return ['取消重置，回 3 号装车。','Cancel and load your order at #3.'];
+  if(!v[f.sent]&&v.water===3)return ['取消后，保留水量或电量领取货单。','Cancel and keep water or charge to pick an order.'];
+  return ['货单已丢失，请重开本关。','Orders lost. Restart this room.'];
+}
+
 export function resetWarning(room,fact,verification,language,maxStates=2400,current,flight,plate,comet,yard) {
   const {status}=findPlayableSolution(room,fact,{maxStates});
   if(status==='solved')return null;
   if(status==='budget')return language==='en'
     ?'The preview could not verify a win after this reset. Go back if you want to keep playing from here.'
     :'预览暂时无法确认重置后能否通关。可以返回继续当前进度。';
-  const advice=yard&&current?.values[yard.fields.order]
-    ? current.values[yard.fields.sent]
-      ? ['取消重置，直接走向出口。','Cancel and walk to the open exit.']
-      : ['取消重置，继续调整车厢。','Cancel and keep arranging the cars.']
+  const advice=yard&&current
+    ? yardResetAdvice(room,current.values,yard)
     : comet&&current?.values[comet.fields.track]
     ? current.values[comet.fields.shots]<2
       ? ['取消重置继续观测，或去 4 号免费重拍。','Cancel to keep observing or retry for free at #4.']
