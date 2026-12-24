@@ -105,7 +105,7 @@ try {
     console.log('PASS',lang,expected,'after edits, confirmation, reload and in-room reset preview');
   }
   // Recreate the two consecutive hybrid clocks in the saved battery campaign.
-  let charged=seedlingRun(29011);
+  let charged=seedlingRun(29011),longRun;
   while(charged.index<4){
     const body={index:charged.index+1,seed:charged.seed,protocolVersion:2,qualityVersion:1,
       remembered:captureFact(charged.room,charged.current,'resource_power'),
@@ -114,6 +114,7 @@ try {
     nextRun.current=replay(nextRun.room,level.solution,nextRun.startFact).state;
     assert(nextRun.current.won);
     charged=nextRun;
+    if(charged.index===2)longRun=structuredClone(charged);
   }
   assert.equal(charged.current.values.power,1);
   for(const lang of ['zh-CN','en']){
@@ -162,6 +163,12 @@ try {
     assert((await text(device)).includes(directorLabel('timed',lang)));
     assert((await text(device)).includes(source));
     assert((await cardText()).includes(directorLabel('timed',lang)));
+    await select('#director-mode','spatial');
+    const crossing=lang==='en'?'Open a crossing and reach the exit across the water.':'打通水道，过河抵达出口。';
+    assert.equal(await text(device+' .challenge-tip'),crossing);
+    await click(device);await preview();
+    assert.equal(await text('#preview-consequence'),crossing);
+    await edit(4);
     await select('#director-mode','auto');
     assert((await cardText()).includes(label));
     assert((await text(device)).includes(offer));
@@ -206,6 +213,27 @@ try {
     assert(!(await text('#memory-choices')).includes(offer));
     console.log('PASS',lang,'device card, source, edits, typed preview, reload, reset and win');
   }
+  // A generated English device statement can be longer than free text.
+  const definition=longRun.room.memoryFacts.find(f=>f.type==='boolean');
+  const sentence='A'.repeat(239)+'.';
+  longRun.room.translations.en[definition.statements[longRun.current.values[definition.field]]]=sentence;
+  await evaluate('localStorage.setItem("'+key+'",'+JSON.stringify(JSON.stringify(longRun))+')');
+  await command('Page.reload');await ready();
+  await select('#language','en');
+  await click('#open-memory');
+  const longCard='#memory-choices [data-type="boolean"]';
+  assert.equal(await text(longCard+' strong'),sentence);
+  await click(longCard);await preview();
+  const label=await text('#director-preview');
+  await edit(longRun.index);
+  await evaluate('document.querySelector("#memory-phrase").select()');
+  await command('Input.insertText',{text:sentence});
+  assert.equal(await evaluate('document.querySelector("#memory-phrase").value.length'),sentence.length);
+  await evaluate('document.querySelector("#memory-form").requestSubmit()');
+  await preview();
+  assert.equal(await text('#director-preview'),label);
+  assert((await text('#preview-phrase')).includes(sentence));
+  console.log('PASS full English device sentence through card, edit and local preview');
   assert.equal(await evaluate('localStorage.getItem("'+SAVE_KEY+'")'),'reserved');
   assert.deepEqual(calls,[]);assert.deepEqual(page.errors,[]);
   console.log('PASS 48 theme, locale and size combinations, no API requests or gameplay save changes');

@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {captureFact,listMemoryFacts} from '../app/game/facts.mjs';
 import {directorTarget} from '../app/game/director.mjs';
+import {readRoomMemory} from '../app/game/memory.mjs';
 import {findPlayableSolution,replay} from '../app/game/engine.mjs';
 import {generateRoom} from '../app/game/harness.mjs';
 import {echoRun,liftsRun,seedlingRun} from '../app/web/offline-demo.mjs';
@@ -18,6 +19,24 @@ function finish(run){
   return listMemoryFacts(room,run.current).filter(f=>f.definition.type==='boolean');
 }
 const auto={version:1,mode:'auto'};
+
+test('only an exact, unique and true device sentence can exceed the free-text limit locally',()=>{
+  const run=liftsRun(),[original]=finish(run);
+  const {room,current}=run,{id,statements}=original.definition;
+  const sentence='A'.repeat(239)+'.';
+  room.translations.en[statements[original.value]]=sentence;
+  const fact=captureFact(room,current,id);
+  assert.deepEqual(readRoomMemory(sentence,room,current),fact);
+  for(const text of [sentence+'!',sentence.slice(0,121),'x'.repeat(121),
+      'The water tank is full'+'.'.repeat(103),sentence.toLowerCase()]){
+    assert.throws(()=>readRoomMemory(text,room,current),{code:'FACT_INVALID'});
+  }
+  const other='B'.repeat(238)+'.';
+  room.translations.en[statements[1-original.value]]=other;
+  assert.throws(()=>readRoomMemory(other,room,current),{code:'FACT_FALSE'});
+  room.translations.en[statements[1-original.value]]=sentence;
+  assert.throws(()=>readRoomMemory(sentence,room,current),{code:'FACT_MULTIPLE'});
+});
 
 test('device previews explain both required mechanics for all nine automatic pairs on old saves',()=>{
   const run=liftsRun(),[fact]=finish(run);

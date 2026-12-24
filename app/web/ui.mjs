@@ -900,7 +900,7 @@ function challengePreview(fact,mode='auto') {
   }
   const consequences={
     reset:['必须在关内保留一句再重置。','Keep one fact through a required reset.'],
-    spatial:['打通水道，到对岸完成任务。','Open a crossing and work on the far bank.'],
+    spatial:['打通水道，过河抵达出口。','Open a crossing and reach the exit across the water.'],
     routing:['来回换向，让不同线路协作。','Switch between routes to make them work together.'],
     timed:['算好路程，在倒计时内完成操作。','Plan your walk and act before the timer runs out.'],
     exchange:mode==='auto'?
@@ -965,7 +965,10 @@ function renderMemoryChoices() {
   memorySheet.classList.toggle('opening',opening);
   memorySheet.classList.toggle('device-exit',atDeviceExit());
   const candidates=listMemoryFacts(run.room,run.current);
-  const deviceOptions=!opening&&run.current.won&&candidates.some(f=>f.definition.type==='boolean');
+  // The longest true device card must survive editing and paste intact.
+  const deviceFacts=candidates.filter(f=>f.definition.type==='boolean');
+  phraseField.maxLength=Math.max(120,...deviceFacts.map(f=>factSentence(f,'en',run.room).length));
+  const deviceOptions=!opening&&run.current.won&&deviceFacts.length>0;
   memorySheet.classList.toggle('device-options',deviceOptions);
   // Keep visual, reading and tab order aligned. On a narrow screen the
   // two selectors used to push the third option below the sheet's fold.

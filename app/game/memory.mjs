@@ -52,7 +52,8 @@ export function readLocalMemory(phrase, values) {
 }
 
 export function readRoomMemory(phrase, room, state) {
-  if (typeof phrase !== 'string' || !phrase.trim() || phrase.length > 120) throw memoryError('FACT_INVALID', '请写一句 120 字以内的事实');
+  const invalid=()=>memoryError('FACT_INVALID', '请写一句 120 字以内的事实');
+  if (typeof phrase !== 'string' || !phrase.trim() || phrase.length > 240) throw invalid();
   const key = sentenceKey(phrase);
   const definitions = listMemoryFacts(room, state).map(token => token.definition);
   const matches = [];
@@ -61,13 +62,17 @@ export function readRoomMemory(phrase, room, state) {
     for (let value = 0; value <= definition.max; value++) {
       const candidate = captureFact(room, state, definition.id);
       candidate.value = value;
-      const keys = [factSentence(candidate), factSentence(candidate, 'en', room)].map(sentenceKey);
+      const english = factSentence(candidate, 'en', room);
+      const keys = [factSentence(candidate), english].map(sentenceKey);
       statements.push(...keys);
       if (keys.includes(key)) {
-        matches.push({ definition, value });
+        matches.push({ definition, value, literalDevice: definition.type==='boolean' && phrase===english });
       }
     }
   }
+  // A compiled English device statement can be 240 characters. Only
+  // an exact card can exceed the free-text limit. Never send it to AI.
+  if (phrase.length > 120 && !matches.some(match=>match.literalDevice)) throw invalid();
   if (matches.length === 1) {
     const { definition, value } = matches[0];
     if (state.values[definition.field] !== value) throw memoryError('FACT_FALSE', '这句话还不成立，请选择真实状态');
