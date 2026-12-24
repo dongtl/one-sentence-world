@@ -466,6 +466,14 @@ These are starting preferences. If both previous rooms used the preferred mechan
 
 After a recent crossing followed by a reset, two or three water can also lead to a trade with two verified finishes. Ordinary four-card exits can offer recipes or timed deliveries sooner to avoid duplicating a device task. Check the preview. A manual selection takes priority. A reset before reaching the exit still stays in the same room.
 
+### What if I keep the device?
+
+Look for the device number and the next challenge on the same card. In this Twin lifts run, keeping water opens a crossing, keeping charge offers untimed switches, and keeping **“The towers received their cargo”** from **#8** leads to **Budget and reset**. That last choice means you must keep one fact again **inside** the next room. Another run can offer different challenges.
+
+![Three choices after Twin lifts. Device 8 offers a resource puzzle with a required reset.](docs/images/ui-v056-device-en.png)
+
+Compare the cards locally, then pick one to preview. Change the challenge below the cards to override the automatic offer. Typing the same fact gives the same preview. AI interpretation of free text may incur a charge. The preview describes verified mechanics, leaving the layout and solution for you to discover.
+
 In v0.20, all four lighthouse endings produced different water and charge solutions in offline play. We replayed all eight paths and none worked without the retained fact. The same check runs on 80 recorded resource choices. These are sample results. Mechanics can recur. Run `npm run verify:fact-routes` to test the bilingual previews and saved results with an isolated Chromium profile.
 
 ## Try Tide scales

@@ -538,6 +538,24 @@ dialog h2 { font-size: 23px; }
 #memory-sheet .memory-panel {padding:0;border:0;background:transparent;}
 #memory-sheet .memory-panel>summary {display:none;}
 #memory-sheet .branch-choices {grid-template-columns:repeat(2,minmax(0,1fr));}
+.branch-choices .device-offer .challenge-name {color:var(--mint);}
+@media (min-width:481px) {
+  .branch-choices .device-offer {
+    grid-column:1/-1;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    grid-template-rows:auto auto;
+    grid-auto-flow:column;
+    column-gap:30px;
+  }
+}
+@media (max-width:680px), (max-height:620px) {
+  #memory-sheet.device-options {padding:14px;}
+  .device-options .sheet-heading {gap:6px;margin-bottom:8px;}
+  .device-options .sheet-heading h2 {font-size:18px;}
+  .device-options .branch-choices {gap:6px;}
+  .device-options .branch-choices button {padding:7px 10px;gap:2px 28px;}
+  .device-options .branch-choices span {line-height:1.35;}
+}
 #memory-sheet .director-panel {margin-bottom:12px;}
 /* The three tutorial outcomes use the board's own art and live values. */
 #memory-sheet.opening {width:min(760px,calc(100vw - 24px));}

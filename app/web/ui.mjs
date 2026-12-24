@@ -40,8 +40,9 @@ import {deviceNumber,deviceReference,deviceRules,numberedName} from '../game/ass
 import {exitName} from '../game/station-names.mjs';
 import {deviceRoutes,planWalk} from '../game/navigation.mjs';
 import {hintInWorker} from './hints.mjs';
-import {normalizeDirector,directorLabel,resourcePlan,bloomRoute,pulseOpening,crossingOpening,prismOpening,deviceRoute,journeyRoute,reserveOffer,nextKiln,nextBells} from '../game/director.mjs';
+import {normalizeDirector,directorLabel,resourcePlan,pulseOpening,crossingOpening,reserveOffer,nextKiln,nextBells} from '../game/director.mjs';
 import {choiceHistory,pairedExit} from './progression.mjs';
+import {devicePreview} from './device-preview.mjs';
 import {prismRay} from '../game/prism-proof.mjs';
 import {prismGuide,prismStatus} from './prism-guide.mjs';
 import {atBeaconChoice,beaconPreview} from './beacon-guide.mjs';
@@ -775,7 +776,7 @@ function render() {
   element('save-warning').hidden = !saveContext.warning;
   setText(element('save-warning-message'), saveContext.warning ?? '');
   phraseField.placeholder = translated('例如，') + (language === 'en' ? ' ' : '') + memoryText('water');
-  renderMemoryChoices();
+  const deviceOptions=renderMemoryChoices();
   setText(submit, busy ? (current.won ? '生成并验证中…' : '核对事实中…') :
     (current.won ? '预览下一关的记忆' : '预览保留后的世界'));
   submit.disabled = busy;
@@ -816,12 +817,15 @@ function render() {
   chooser.querySelector('[value=ai]').disabled=stateOfModel!=='model';chooser.disabled=busy;
   if(stateOfModel!=='model')chooser.value='offline';
   const withModel=chooser.value==='ai';
-  if(atGreenhouseExit()){
+  if(atGreenhouseExit()||deviceOptions){
     const en=language==='en';
-    element('memory-sheet-title').textContent=en?'Which fact goes to the next room?':'下一关留哪一句？';
+    element('memory-sheet-title').textContent=en?(deviceOptions?'Next room':'Which fact goes to the next room?'):'下一关留哪一句？';
+    const offlineNote=deviceOptions
+      ?(en?'Offline. Keep one fact. Change the challenge below.':'离线生成。留一句，下方可改选挑战。')
+      :(en?'Offline generation. Pick a fact to preview. You can come back and try another.':'离线生成。点一句预览，下一关还能回来换一句。');
     element('memory-description').textContent=withModel
       ?(en?'Cards preview locally. AI may charge for interpreting typed text during preview and for generation on confirmation.':'卡片在本地预览。自写内容如需 AI 识别，预览时就可能计费。确认生成另计。')
-      :(en?'Offline generation. Pick a fact to preview. You can come back and try another.':'离线生成。点一句预览，下一关还能回来换一句。');
+      :offlineNote;
   }
   setText(element('next-generation-note'),withModel?'AI 将设计规则和素材，需要等待，并使用你配置的模型账户计费。未通过验关时会明确切换为内置生成。':'按内置规则生成关卡，无需调用模型。');
   for(const node of [element('director-inspiration'),element('director-note'),document.querySelector('label[for="director-inspiration"]')])
@@ -868,36 +872,7 @@ function challengePreview(fact,mode='auto') {
     return {label:directorLabel('timed',language),description:language==='en'?
       'Go direct or relay for full water or charge.':'直送或中继，选满水或满电。'};
   }
-  if(mode==='auto'&&prismOpening(fact,run.puzzleHistory,run.index+1)){
-    return {prism:true,label:language==='en'?'Twin prism':'双面棱镜',description:language==='en'?
-      'Aim this lighthouse with linked mirrors. Choose which face lights first.':'用联动镜引导灯光，选择棱镜先从哪一面收光。'};
-  }
-  const flower=mode==='auto'&&bloomRoute(fact,run.puzzleHistory,run.seed,run.index+1);
-  if(flower){
-    const timed=flower==='timed',en=language==='en';
-    return {flower:true,label:en?(timed?'Pollination':'Overwintering'):(timed?'限时授粉':'霜夜留种'),
-      description:timed?(en?'Gather pollen from this flower and deliver it before it fades.':'从这株花采粉，趁新鲜完成授粉。'):
-        (en?'Harvest seeds from this flower. Keep one fact through winter.':'收下种子，靠一句话越冬。')};
-  }
-  const device=mode==='auto'&&deviceRoute(fact,run.puzzleHistory,run.index+1);
-  if(device){
-    const en=language==='en';
-    return device==='tune'?
-      {label:en?'Gear calibration':'换向调校',description:en?'Switch gears and return. No timer.':'换向后回来调节装置，不限时。'}:
-      {label:en?'Timed echo':'限时回声',description:en?'Send, switch and return in time.':'发信，换档，赶回来收信。'};
-  }
-  if(mode==='auto'&&fact.definition.type==='boolean'){
-    const job=journeyRoute(fact,choiceHistory(run,fact,mode),run.seed,run.index+1);
-    if(job){
-      const en=language==='en';
-      if(job==='reset')return {label:en?'Store and reset':'蓄能重置',
-        description:en?'Use it to store a reserve. Keep one fact to reset.':'用它蓄能，再留一句重置。'};
-      if(job==='spatial')return {label:en?'Open the canal':'开辟水道',
-        description:en?'Use it to cross and work on the far bank.':'用它开路，到对岸完成任务。'};
-      return {label:en?'Switch workshop':'换向工坊',
-        description:en?'Operate it and switch routes to finish.':'用上它，再来回换向完成任务。'};
-    }
-  }
+  if(mode==='auto'&&fact.definition.type==='boolean')return devicePreview(run,fact,language);
   if(mode==='auto'&&fact.definition.type==='resource'&&pairedExit(run)){
     const offer=reserveOffer(fact,choiceHistory(run,fact,mode),run.index+1);
     const en=language==='en';
@@ -989,11 +964,15 @@ function renderMemoryChoices() {
   const opening=illustratedChoices(),list=element('memory-choices');
   memorySheet.classList.toggle('opening',opening);
   memorySheet.classList.toggle('device-exit',atDeviceExit());
-  // Match reading and tab order. In regular rooms keep the original form.
-  if(opening&&list.parentElement!==memoryPanel)element('director-panel').before(list);
-  if(!opening&&list.parentElement!==element('memory-form'))element('memory-form').prepend(list);
+  const candidates=listMemoryFacts(run.room,run.current);
+  const deviceOptions=!opening&&run.current.won&&candidates.some(f=>f.definition.type==='boolean');
+  memorySheet.classList.toggle('device-options',deviceOptions);
+  // Keep visual, reading and tab order aligned. On a narrow screen the
+  // two selectors used to push the third option below the sheet's fold.
+  const choicesFirst=opening||deviceOptions;
   const focused=list.contains(document.activeElement)?document.activeElement:null;
-  const candidates = listMemoryFacts(run.room, run.current);
+  if(choicesFirst&&list.parentElement!==memoryPanel)element('director-panel').before(list);
+  if(!choicesFirst&&list.parentElement!==element('memory-form'))element('memory-form').prepend(list);
   const choices=currentResetChoices();
   const old = new Map(facts.map(button => [button.dataset.fact,button]));
   facts = candidates.map(fact => {
@@ -1014,7 +993,9 @@ function renderMemoryChoices() {
     title.textContent = factSentence(fact,language,run.room);
     const detail = document.createElement('span');
     const branch=challengePreview(fact,element('director-mode').value);
-    if (branch && (fact.definition.type==='resource'||branch.flower||branch.prism||opening)) {
+    const deviceOffer=Boolean(branch&&deviceOptions&&fact.definition.type==='boolean');
+    button.classList.toggle('device-offer',deviceOffer);
+    if (branch) {
       const label=document.createElement('span');
       label.className='challenge-name';
       if(choices){
@@ -1022,9 +1003,14 @@ function renderMemoryChoices() {
         finishMeters(detail,choices[fact.definition.field]);
       }else{
         label.textContent='→ '+branch.label;
+        detail.className='challenge-tip';
         detail.textContent=branch.description;
       }
-      button.replaceChildren(title,label,detail);
+      if(deviceOffer){
+        const source=document.createElement('span');
+        source.textContent=(language==='en'?'Source · ':'来源 · ')+factSource(fact);
+        button.replaceChildren(title,source,label,detail);
+      }else button.replaceChildren(title,label,detail);
     } else {
       detail.textContent=choices&&fact.definition.type==='boolean'
         ?(language==='en'?'This resets both resources to their defaults.':'保留装置状态会让水电都回到默认值。')
@@ -1042,6 +1028,7 @@ function renderMemoryChoices() {
   list.classList.add('branch-choices');
   list.classList.toggle('reset-choices',Boolean(choices));
   if(focused?.isConnected)focused.focus({preventScroll:true});
+  return deviceOptions;
 }
 
 function factChangeRows(state, fact) {
@@ -1179,7 +1166,7 @@ function focusMemory({editing=false}={}) {
   audioMenu.open=false;
   memoryPanel.open = true;
   if(!memorySheet.open)memorySheet.showModal();
-  if(illustratedChoices()&&!editing){
+  if(element('memory-choices').parentElement===memoryPanel&&!editing){
     memorySheet.scrollTop=0;
     facts[0].focus({preventScroll:true});
   }else if (run.current.won && !phraseField.value) facts[0].focus();

@@ -34,14 +34,14 @@ try {
   const text=selector=>evaluate('document.querySelector('+JSON.stringify(selector)+').textContent');
   const card=field=>'#memory-choices [data-fact=resource_'+field+']';
   const preview=()=>poll(()=>evaluate('document.querySelector("#memory-dialog").open'),'No preview');
-  const edit=async()=>{
+  const edit=async(index=1)=>{
     await evaluate(`new Promise(resolve=>{
       const dialog=document.querySelector('#memory-dialog');
       dialog.addEventListener('close',()=>resolve(true),{once:true});
       dialog.querySelector('[value=edit]').click();
     })`);
     await poll(()=>evaluate('!document.querySelector("#memory-dialog").open && document.activeElement.id==="memory-phrase"'),'Edit failed');
-    assert.equal((await saved()).index,1);
+    assert.equal((await saved()).index,index);
   };
   const size=async(width,height)=>{
     await command('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:width<800});
@@ -123,17 +123,54 @@ try {
     await click('#open-memory');
     const label=lang==='en'?'Untimed routes':'不限时换向';
     const cardText=()=>text(card('power'));
+    const device='#memory-choices [data-type="boolean"]';
+    const offer=lang==='en'?'Budget and reset':'调配与重置';
+    const source=lang==='en'?'#8 Receipt window':'8 号「双塔收货窗」';
+    await select('#language',lang==='en'?'zh-CN':'en');
+    assert(!(await text(device)).includes(offer));
+    await select('#language',lang);
+    assert((await text(device)).includes(source));
+    assert((await text(device)).includes(offer),'Missing '+offer+' in '+await text(device));
+    const tip=await text(device+' .challenge-tip');
+    assert.match(tip,lang==='en'?/one fact/i:/一句/);
     assert((await cardText()).includes(label),'Missing '+label+' in '+await cardText());
     for(const theme of ['forest','paper','graphite']){
       await select('#theme',theme);
-      for(const [w,h] of [[320,568],[960,480],[1366,768]])await size(w,h);
+      for(const [w,h] of [[320,568],[480,720],[481,720],[960,480],[1366,768]]){
+        await size(w,h);
+        const adjacent=await evaluate(`(()=>{
+          const card=document.querySelector('${device}');
+          const reference=card.querySelector('strong').getBoundingClientRect();
+          const name=card.querySelector('.challenge-name').getBoundingClientRect();
+          return name.left>reference.left+10;
+        })()`);
+        assert.equal(adjacent,w>480);
+        const visible=await evaluate(`(()=>{
+          const sheet=document.querySelector('#memory-sheet'),bounds=sheet.getBoundingClientRect();
+          return [...sheet.querySelectorAll('[data-fact]')].every(card=>{
+            const box=card.getBoundingClientRect();
+            return box.top>=bounds.top && box.bottom<=bounds.bottom;
+          });
+        })()`);
+        assert(visible,'Choice below the fold at '+w+' x '+h+' in '+lang);
+        if(theme==='paper'&&[320,481,960].includes(w))await capture(out+'/device-'+lang+'-'+w+'.png');
+      }
     }
     await select('#director-mode','timed');
     assert(!(await cardText()).includes(label));
+    assert(!(await text(device)).includes(offer));
+    assert((await text(device)).includes(directorLabel('timed',lang)));
+    assert((await text(device)).includes(source));
     assert((await cardText()).includes(directorLabel('timed',lang)));
     await select('#director-mode','auto');
     assert((await cardText()).includes(label));
+    assert((await text(device)).includes(offer));
     await capture(out+'/cadence-'+lang+'.png');
+    await click(device);await preview();
+    assert((await text('#director-preview')).includes(offer));
+    assert.equal(await text('#preview-consequence'),tip);
+    assert((await text('#preview-source')).includes(source));
+    await edit(4);
     await click(card('power'));await preview();
     assert((await text('#director-preview')).includes(label));
     assert.match(await text('#preview-consequence'),lang==='en'?/no countdown/i:/没有倒计时/);
@@ -146,8 +183,30 @@ try {
     const solution=findPlayableSolution(next.room,next.startFact);
     assert(replay(next.room,solution.actions,next.startFact).state.won);
     console.log('PASS',lang,'untimed promise, override, confirm, reload and win');
+
+    // Type the same device fact instead of clicking its card.
+    await evaluate('localStorage.setItem("'+key+'",'+JSON.stringify(JSON.stringify(charged))+')');
+    await command('Page.reload');await ready();
+    await click('#open-memory');
+    await evaluate(`document.querySelector('#memory-phrase').value=document.querySelector('${device} strong').textContent;
+      document.querySelector('#memory-form').requestSubmit()`);
+    await preview();
+    assert((await text('#director-preview')).includes(offer));
+    assert.equal(await text('#preview-consequence'),tip);
+    assert((await text('#preview-source')).includes(source));
+    await click('#preview-confirm');
+    await poll(async()=> (await saved()).index===5,'No device room',30000);
+    await command('Page.reload');await ready();
+    const kept=await saved(),quality=kept.verification.quality;
+    assert(quality.resetRequired&&quality.tags.includes('resource'));
+    assert.equal(kept.startFact.definition.type,'boolean');
+    const route=findPlayableSolution(kept.room,kept.startFact);
+    assert(replay(kept.room,route.actions,kept.startFact).state.won);
+    await click('#open-memory');
+    assert(!(await text('#memory-choices')).includes(offer));
+    console.log('PASS',lang,'device card, source, edits, typed preview, reload, reset and win');
   }
   assert.equal(await evaluate('localStorage.getItem("'+SAVE_KEY+'")'),'reserved');
   assert.deepEqual(calls,[]);assert.deepEqual(page.errors,[]);
-  console.log('PASS 36 theme, locale and size combinations, no API requests or gameplay save changes');
+  console.log('PASS 48 theme, locale and size combinations, no API requests or gameplay save changes');
 } finally {await page?.close();server.close()}
