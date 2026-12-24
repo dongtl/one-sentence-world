@@ -124,6 +124,10 @@ export function verifiedJourney(room,fact,graph,journey,relevant,waterUsed,reset
   if(journey==='reset')return needsReset&&!room.water?.length&&needsStoredReset(graph,operated);
   if(needsReset||resets)return false;
   if(journey==='spatial')return waterUsed&&needsCrossing(room,graph,operated);
+  // The two endings are proved independently by verifyTrades. A trade at
+  // a different station cannot stand in for operating the carried device.
+  if(journey==='exchange')return requiredOnEveryWin(graph,(_,{action},{values:from},{values:to})=>
+    operated(action,from)&&(to.water-from.water)*(to.power-from.power)<0?fulfilled:0);
   if(journey!=='routing'||room.water?.length||!reversible||!needsSwitch(room,graph,relevant,memory))return false;
   return requiredOnEveryWin(graph,(_,{action},{values:from},{values:to})=>
     operated(action,from)&&[...relevant].some(id=>!room.timers.includes(id)&&from[id]!==to[id])?fulfilled:0);

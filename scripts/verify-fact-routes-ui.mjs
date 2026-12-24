@@ -213,6 +213,54 @@ try {
     assert(!(await text('#memory-choices')).includes(offer));
     console.log('PASS',lang,'device card, source, edits, typed preview, reload, reset and win');
   }
+  // Seed 29011 used to offer the same pressure chamber for both
+  // the empty tank and the newly sealed cooler at the third exit.
+  for(const lang of ['zh-CN','en']){
+    await evaluate('localStorage.setItem("'+key+'",'+JSON.stringify(JSON.stringify(longRun))+')');
+    await command('Page.reload');await ready();
+    await select('#language',lang);
+    await click('#open-memory');
+    const device='#memory-choices [data-type="boolean"]';
+    const open=lang==='en'?'Open the canal':'开辟水道';
+    const reset=directorLabel('reset',lang);
+    assert((await text(card('water'))).includes(reset));
+    assert((await text(device)).includes(open),'Device repeats water in '+await text(device));
+    assert((await text(device)).includes(lang==='en'?'#5':'5 号'));
+    for(const theme of ['forest','paper','graphite']){
+      await select('#theme',theme);
+      for(const [w,h] of [[320,568],[960,480],[1366,768]]){
+        await size(w,h);
+        assert(await evaluate(`(()=>{
+          const sheet=document.querySelector('#memory-sheet').getBoundingClientRect();
+          return [...document.querySelectorAll('#memory-choices button')].every(b=>{
+            const r=b.getBoundingClientRect();
+            return r.top>=sheet.top&&r.bottom<=sheet.bottom;
+          });
+        })()`));
+      }
+    }
+    await capture(out+'/separate-'+lang+'.png');
+    await select('#director-mode','reset');
+    assert((await text(device)).includes(reset));
+    await select('#director-mode','auto');
+    await click(device);await preview();
+    assert((await text('#director-preview')).includes(open));
+    await edit(longRun.index);
+    await evaluate('document.querySelector("#memory-form").requestSubmit()');
+    await preview();
+    assert((await text('#director-preview')).includes(open));
+    await click('#preview-confirm');
+    await poll(async()=> (await saved()).index===3,'No crossing',30000);
+    await command('Page.reload');await ready();
+    const kept=await saved(),quality=kept.verification.quality;
+    assert.equal(quality.journey,'spatial');
+    assert(!quality.resetRequired&&quality.tags.includes('spatial'));
+    assert.equal(kept.room.objects[2].id,kept.startFact.definition.objectId);
+    const route=findPlayableSolution(kept.room,kept.startFact);
+    assert(route.actions.some(a=>a.type==='interact'&&a.id===kept.startFact.definition.objectId));
+    assert(replay(kept.room,route.actions,kept.startFact).state.won);
+    console.log('PASS',lang,'different water/device jobs, override, edit, confirm, reload and crossing');
+  }
   // A generated English device statement can be longer than free text.
   const definition=longRun.room.memoryFacts.find(f=>f.type==='boolean');
   const sentence='A'.repeat(239)+'.';
@@ -236,5 +284,5 @@ try {
   console.log('PASS full English device sentence through card, edit and local preview');
   assert.equal(await evaluate('localStorage.getItem("'+SAVE_KEY+'")'),'reserved');
   assert.deepEqual(calls,[]);assert.deepEqual(page.errors,[]);
-  console.log('PASS 48 theme, locale and size combinations, no API requests or gameplay save changes');
+  console.log('PASS 66 theme, locale and size combinations, no API requests or gameplay save changes');
 } finally {await page?.close();server.close()}

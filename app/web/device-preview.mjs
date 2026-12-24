@@ -58,6 +58,8 @@ export function devicePreview(run,fact,language='zh-CN'){
       {label:en?'Timed echo':'限时回声',description:en?'Send, switch and return in time.':'发信，换档，赶回来收信。'};
   }
   if(target.journey){
+    if(target.journey==='exchange')return {label:en?'Device trade':'装置兑换',
+      description:en?'Trade at this device. Finish with more water or more charge.':'用它兑换水电，通关时多留水还是多留电？'};
     if(target.journey==='reset')return {label:en?'Store and reset':'蓄能重置',
       description:en?'Use it to store a reserve. Keep one fact to reset.':'用它蓄能，再留一句重置。'};
     if(target.journey==='spatial')return {label:en?'Open the canal':'开辟水道',

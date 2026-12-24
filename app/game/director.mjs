@@ -125,6 +125,17 @@ export function journeyRoute(fact,history,seed,index){
   if(fact?.definition?.type!=='boolean'||!fact.subject)return;
   const rows=readPuzzleHistory(history),choice=rows.at(-1)?.deviceChoice;
   if(!choice||choice.role==='reserve'||choice.index!==index||choice.key!==deviceKey(fact))return;
+  if(choice.role==='alternate'){
+    const {tags}=puzzleTarget({seed,index,history:rows});
+    const job=tags.includes('reset')?'spatial':tags.includes('spatial')?'reset':undefined;
+    if(!job)return;
+    // Swapping a water reset for a crossing can send the player straight
+    // back across a canal. Offer a third, dry job when trades are fresh.
+    const family=job==='spatial'?'crossing':'reset';
+    if(historyFamily(rows.at(-1))===family&&!rows.slice(-5).some(row=>row.tradeChoice)&&
+        !crowdedProfile(rows,'exchange+resource+routing'))return 'exchange';
+    return job;
+  }
   const pair=journeyJobs(rows);
   return pair[(seed+index+Number(choice.role==='earned'))%2];
 }

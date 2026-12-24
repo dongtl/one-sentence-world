@@ -6,7 +6,8 @@ import {mkdir} from 'node:fs/promises';
 import {ownedBrowser,poll} from './helpers/owned-browser.mjs';
 import {createGameServer} from '../server.mjs';
 import {gardenRun,echoRun} from '../app/web/offline-demo.mjs';
-import {advanceRun} from '../app/web/progression.mjs';
+import {advanceRun,choiceHistory} from '../app/web/progression.mjs';
+import {directorTarget} from '../app/game/director.mjs';
 import {captureFact} from '../app/game/facts.mjs';
 import {generateRoom} from '../app/game/harness.mjs';
 import {SAVE_KEY,BACKUP_KEY} from '../app/web/saves.mjs';
@@ -121,14 +122,20 @@ try{
   // A real automatic exit, with history produced from play, must advertise
   // the same contract on the card, confirmation and next room.
   let previous=echoRun();
-  for(let i=0;i<=3;i++){
+  // Follow actual water offers. The first trade at this paired exit is
+  // a reserve offer, and intervening ferry/cargo routes can shift the
+  // next ordinary garden. Bound the search so a lost route still fails.
+  for(let i=0;i<=10;i++){
     const {room,startFact}=previous;
     previous.current=replay(room,findPlayableSolution(room,startFact).actions,startFact).state;
     assert(previous.current.won);
-    if(i===3)break;
     const remembered=captureFact(room,previous.current,'resource_water');
-    previous=(await advanceRun(previous,{protocolVersion:2,qualityVersion:1,seed:previous.seed,index:previous.index+1,
-      director:{version:1,mode:'auto'},generationMode:'offline',remembered},{generateOffline:body=>generateRoom(body)})).nextRun;
+    const request={protocolVersion:2,qualityVersion:1,seed:previous.seed,index:previous.index+1,
+      director:{version:1,mode:'auto'},generationMode:'offline',remembered};
+    const offer=directorTarget({...request,history:choiceHistory(previous,remembered,'auto')});
+    if(offer.factRoute==='exchange'&&!offer.reserve)break;
+    assert(i<10,'No ordinary water trade after ten water choices');
+    previous=(await advanceRun(previous,request,{generateOffline:body=>generateRoom(body)})).nextRun;
   }
   await evaluate('localStorage.setItem("'+key+'",'+JSON.stringify(JSON.stringify(previous))+')');
   await command('Page.reload');await ready();

@@ -474,6 +474,12 @@ Look for the device number and the next challenge on the same card. In this Twin
 
 Compare the cards locally, then pick one to preview. Change the challenge below the cards to override the automatic offer. Typing the same fact gives the same preview. AI interpretation of free text may incur a charge. The preview describes verified mechanics, leaving the layout and solution for you to discover.
 
+**Try two endings from one exit.** In the cooling room below, keeping the empty tank means another reset. Keep **“Cooling chamber 2 is sealed”** instead and the chamber travels with you. Use it to open a canal, cross and work on the far bank. Only the chosen fact survives.
+
+![The empty tank offers a reset, the battery offers a timed challenge and device 5 opens a canal.](docs/images/ui-v057-exit-en.png)
+
+With automatic selection, if a single earned device would duplicate the water card’s reset or crossing at an ordinary generated exit, the device gets a different job. Look for **Device trade** when a simple swap would repeat the last challenge. Trade at the carried device using the new room’s supplies and choose a water-rich or charge-rich finish. If a trade came up recently, the game can still offer a familiar crossing or reset.
+
 In v0.20, all four lighthouse endings produced different water and charge solutions in offline play. We replayed all eight paths and none worked without the retained fact. The same check runs on 80 recorded resource choices. These are sample results. Mechanics can recur. Run `npm run verify:fact-routes` to test the bilingual previews and saved results with an isolated Chromium profile.
 
 ## Try Tide scales

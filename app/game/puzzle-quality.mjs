@@ -74,7 +74,7 @@ function pairEntry(pair){
 // identity and role, never text or the state of the other apparatus.
 function choiceEntry(choice){
   const {key,role,index}=choice??{};
-  return shortHash(key)&&['older','earned','reserve'].includes(role)&&Number.isInteger(index)&&index>=2&&index<=1000000?
+  return shortHash(key)&&['older','earned','reserve','alternate'].includes(role)&&Number.isInteger(index)&&index>=2&&index<=1000000?
     {deviceChoice:{key,role,index}}:{};
 }
 export function devicePairEntry(room,proof,startFact){
@@ -266,11 +266,12 @@ export function checkDeliverySnapshots(room,fact,current,undoHistory,checkedInst
 // Neither a cached label nor a stale timing in a local save is evidence.
 export function refreshDeliveryProof(room,fact,quality,snapshots=[],reserve,duetGraph){
   const sprintRole=reserve==='sprint';
+  const deviceTrade=quality?.journey==='exchange'&&!sprintRole&&!quality.kiln;
   const ceramic=fact?.definition?.field==='water'&&ceramicField(room);
   if(!quality?.ferry&&!quality?.cargo&&!quality?.pulse&&!quality?.beacon&&!quality?.prism&&
-    !quality?.kiln&&!quality?.tradeFinishes&&!ceramic&&!quality?.sprint&&!quality?.bells&&!sprintRole)return quality;
+    !quality?.kiln&&!quality?.tradeFinishes&&!deviceTrade&&!ceramic&&!quality?.sprint&&!quality?.bells&&!sprintRole)return quality;
   const {ferry,cargo,pulse,beacon,prism,kiln,tradeFinishes,sprint,bells,...rest}=quality??{};
-  if(fact?.definition?.type!==(prism&&!sprintRole?'boolean':'resource')||(room.timers.length&&!pulse&&!sprintRole))return rest;
+  if(fact?.definition?.type!==((prism&&!sprintRole)||deviceTrade?'boolean':'resource')||(room.timers.length&&!pulse&&!sprintRole))return rest;
   try{
     const budget=16000,graph=duetGraph??graphFor(room,fact,budget);
     if(!graph.exhaustive)return rest;
@@ -282,10 +283,10 @@ export function refreshDeliveryProof(room,fact,quality,snapshots=[],reserve,duet
         rest.bells=verified;
       }
       rest.sprint=true;
-    }else if(ceramic||kiln||tradeFinishes){
+    }else if(ceramic||kiln||tradeFinishes||deviceTrade){
       if(snapshots.some(state=>graph.indexOf(state)===undefined))return rest;
       const ends=verifyTrades(room,graph);
-      if(!ends)return rest;
+      if(!ends||deviceTrade&&!verifiedJourney(room,fact,graph,'exchange'))return rest;
       if(ceramic||kiln){
         const verified=verifyKiln(room,fact,graph,ends);
         if(!verified)return rest;
@@ -748,6 +749,7 @@ export function reviewPuzzle(room,fact,solution,{history=[],target,maxStates}={}
     fail('配比挑战不应重复换向任务。Use resource transfers instead of a reversible switch.');
   if(target?.journey&&!proof.journey)fail('必须操作继承装置。Require #3 kind memory on every win. Keep memory read-only. '+
     (target.journey==='reset'?'At #3 raise a reserve and drain the other. Require a reset keeping that amount and restoring the other resource. No canal.':
+      target.journey==='exchange'?'Trade water for charge or vice versa at #3 on every win. Let each reserve dominate in a different finish.':
       target.journey==='spatial'?'Keep the canal open from #3 until crossing. Require far-bank work without a reset.':'Require a reversible change on every win. Dry land, no reset needed.'));
   if(proof.repeatedTrade)fail('同一装置必须反复兑换。Station #'+proof.repeatedTrade+
     ' requires at least three water/charge exchanges on every win. Change its rates or let the other bank return resources.');

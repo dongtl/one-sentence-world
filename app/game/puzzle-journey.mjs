@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (c) 2026 Dong.
+import {gardenPuzzle} from './puzzle-garden.mjs';
 import {synthesizeResetPuzzle} from './puzzle-reset.mjs';
 import {recoveryCrossing,synthesizeCrossingPuzzle} from './puzzle-crossing.mjs';
 import {lastDeviceCrossing} from './puzzle-convoy.mjs';
@@ -9,6 +10,7 @@ import {loomPuzzle,loomTitle} from './puzzle-loom.mjs';
 import {pressPuzzle} from './puzzle-press.mjs';
 
 const jobs={
+  seed:['用 3 号装置换电育苗。','Trade at #3 to sprout a seed. '],
   reservoir:['在 3 号蓄能。','Store reserves at #3. '],
   sluice:['用 3 号连通水道。','Open the canal at #3. '],
   press:['3 号装置接上了压机。','Device #3 powers the press. '],
@@ -63,7 +65,8 @@ function reserves(context){
 }
 
 export function journeyPuzzle(context,place){
-  const program=context.target.journey==='routing'?workshop(context):reserves(context);
+  const program=context.target.journey==='routing'?workshop(context):
+    context.target.journey==='exchange'?gardenPuzzle(context):reserves(context);
   // Reserve sites before binding the apparatus. Its real location [1,1],
   // original artwork, state binding and label come from the compiler.
   const draft=place(program,context);

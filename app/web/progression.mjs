@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (c) 2026 Dong.
 import {makeState, replay} from '../game/engine.mjs';
-import {assertInheritance} from '../game/facts.mjs';
+import {assertInheritance,captureFact} from '../game/facts.mjs';
 import {checkDraft} from '../game/harness.mjs';
 import {generationPlan} from '../game/rooms.mjs';
 import {mergeAssetLibrary, validateCarriedFact} from '../game/schema.mjs';
@@ -9,7 +9,7 @@ import {deviceKey,reserveKey,readPuzzleHistory,reviewPuzzle,puzzleHistoryEntry} 
 import {checkProposal} from '../game/check-proposal.mjs';
 import {validateRoom} from '../game/schema.mjs';
 import {projectProgram,projectVerification} from '../game/diagnostic-data.mjs';
-import {normalizeDirector,readDirectorContract,directorTarget,reserveOffer} from '../game/director.mjs';
+import {normalizeDirector,readDirectorContract,directorTarget,reserveOffer,resourceRoute} from '../game/director.mjs';
 const stable=value=>JSON.stringify(value,(_,item)=>item&&typeof item==='object'&&!Array.isArray(item)?
   Object.fromEntries(Object.keys(item).sort().map(key=>[key,item[key]])):item);
 
@@ -23,14 +23,25 @@ export function pairedExit(run){
 export function choiceHistory(run,fact,mode){
   const rows=readPuzzleHistory(run.puzzleHistory);
   for(const row of rows)delete row.deviceChoice;
-  if(rows.length&&mode==='auto'&&pairedExit(run)&&fact.sourceRoomId===run.room.id){
-    const latest=rows.at(-1),index=run.index+1;
+  if(!rows.length||mode!=='auto'||!run.current.won||fact?.sourceRoomId!==run.room.id)return rows;
+  const latest=rows.at(-1),index=run.index+1;
+  if(pairedExit(run)){
     if(fact.definition.type==='boolean'){
       const role=run.startFact.definition.id===fact.definition.id?'older':'earned';
       latest.deviceChoice={role,key:deviceKey(fact),index};
     }else if(index>3||(!run.verification?.quality?.prism&&!run.verification?.quality?.bloomRoute)){
       latest.deviceChoice={role:'reserve',key:reserveKey(fact),index};
       if(!reserveOffer(fact,rows,index))delete latest.deviceChoice;
+    }
+  }else if(run.room.technique==='generated'&&fact.definition.type==='boolean'&&
+      run.room.memoryFacts?.filter(d=>d.type==='boolean').length===1){
+    // Compare locally. Only the selected object and a one-use role travel
+    // to generation. Its alternative job can be derived from history.
+    const ordinary=directorTarget({remembered:fact,seed:run.seed,index,history:rows,director:{version:1,mode}});
+    if(!ordinary.factRoute){
+      const route=resourceRoute(captureFact(run.room,run.current,'resource_water'),rows);
+      if((route==='reset'||route==='spatial')&&ordinary.tags.includes(route))
+        latest.deviceChoice={role:'alternate',key:deviceKey(fact),index};
     }
   }
   return rows;

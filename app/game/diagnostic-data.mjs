@@ -11,7 +11,7 @@ const number=value=>Number.isFinite(value)?value:undefined;
 const integer=value=>Number.isInteger(value)?value:undefined;
 const boolean=value=>typeof value==='boolean'?value:undefined;
 const deviceRoute=value=>['tune','echo'].includes(value)?value:undefined;
-const journey=value=>['reset','spatial','routing'].includes(value)?value:undefined;
+const journey=value=>['reset','spatial','routing','exchange'].includes(value)?value:undefined;
 const reserve=value=>['mix','sprint'].includes(value)?value:undefined;
 const nullable=project=>value=>value===null?null:project(value);
 const array=(project,max=128)=>value=>Array.isArray(value)?value.slice(0,max).map(project).filter(item=>item!==undefined):undefined;

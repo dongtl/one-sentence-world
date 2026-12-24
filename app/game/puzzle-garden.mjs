@@ -15,7 +15,10 @@ function converter(key,kind,label,water,power,live){
 }
 
 export function gardenPuzzle({seed,index,remembered,attempt=0,target}){
-  const amount=remembered.value;
+  // A carried device supplies its own state, never the discarded water.
+  // Try both initial water levels with the existing price/recipe variants.
+  const device=target?.journey==='exchange';
+  const amount=device?2+((seed+index+Math.floor(attempt/16))%2):remembered.value;
   // An empty tank cannot buy the first charge. A rain collector spends
   // charge to add water first. Both economies then start with 1 or 2 water.
   const low=target?.reserve==='mix'&&amount<2;
@@ -40,10 +43,11 @@ export function gardenPuzzle({seed,index,remembered,attempt=0,target}){
   const goalEn='Rain needs '+rain[0]+' water and '+rain[1]+' charge. Light needs '+sun[0]+' water and '+sun[1]+' charge.';
   const devices=[
     {key:'seed',kind:'plant',label:pair('育苗床','Seed bed'),stateField:'sown',
-      hint:low?pair('保留了 '+amount+' 格水。花 '+(-change)+' 电收集 1 水育苗。',
+      hint:device?pair('用 1 水换 '+change+' 电，启动育苗。','Trade 1 water for '+change+' charge to sprout a seed.'):
+        low?pair('保留了 '+amount+' 格水。花 '+(-change)+' 电收集 1 水育苗。',
           'Start with '+amount+' water. Spend '+(-change)+' charge to collect 1 water and sow.'):
         pair('以继承的 '+amount+' 格水育苗，消耗 1 水产生 '+change+' 电。','Start with the inherited '+amount+' water. Spend 1 water to make '+change+' charge.'),
-      actions:[action([eq('memory',amount),eq('power',charge),eq('sown',0),eq('bloom',0)],{sown:1},{water:low?1:-1,power:change},
+      actions:[action([eq('memory',remembered.value),eq('power',charge),eq('sown',0),eq('bloom',0)],{sown:1},{water:low?1:-1,power:change},
         '幼苗发芽了。调配水电，再到花冠台开花。','The seed sprouted. Balance water and charge, then visit the bloom stand.')]},
     converter('return','crank',pair('回流轮','Return wheel'),wet?-1:1,wet?1:-1,live),
     converter('boost','pump',pair('增压泵','Booster'),wet?2:-1,wet?-1:2,live),
@@ -53,8 +57,9 @@ export function gardenPuzzle({seed,index,remembered,attempt=0,target}){
       actions:[bloom(rain,'雨花','Rain'),bloom(sun,'光花','Light')]}
   ];
   return {programVersion:1,layout:'open',title:pair('雨电花房','Rainlight garden'),
-    resources:{water:0,power:charge},fields:{sown:flag('幼苗已发芽','Seed sprouted'),bloom:flag('花已绽放','In bloom')},
-    intro:pair('在育苗床播种，调配水电，去花冠台开出一种花。','Sow at the seed bed, balance your reserves, then grow one flower at the bloom stand.'),
+    resources:{water:device?amount:0,power:charge},fields:{sown:flag('幼苗已发芽','Seed sprouted'),bloom:flag('花已绽放','In bloom')},
+    intro:device?pair('调配水电，去花冠台开出一种花。','Balance your reserves and grow one flower at the bloom stand.'):
+      pair('在育苗床播种，调配水电，去花冠台开出一种花。','Sow at the seed bed, balance your reserves, then grow one flower at the bloom stand.'),
     challenge:pair(goalZh+'每种资源上限 3 格。不能溢出，开花后余量不变。',goalEn+' Each resource caps at 3. No overflow. Blooming locks your reserves.'),
     devices,exit:[eq('bloom',1)],outgoing:{device:'flower',field:'bloom',property:'bloom',
       label:pair(label+'状态',name+' state'),statements:{zh:[label+'尚未开花',label+'已经开花'],en:[name+' has not bloomed.',name+' is in bloom.']}}};
