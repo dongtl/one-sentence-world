@@ -134,6 +134,7 @@ export function compilePuzzle(input,{index,seed,remembered,library={}}) {
   // reuse a control drawing for it or reuse its drawing on a later switch.
   const bloom=outgoingDevice.kind==='plant'&&outgoing.property==='bloom';
   const art=outgoingDevice.kind==='lamp'&&outgoing.property==='beacon'?'回潮灯塔。':
+    active&&outgoing.property==='magnet_load'?'磁力货场缆车。':
     active&&outgoing.property==='convoy'?'运河船队运单。':
     active&&outgoing.property==='charted'?'星图暗房底片。':
     active&&outgoing.property==='airlift'?'云帆空投箱。':

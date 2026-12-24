@@ -7,6 +7,7 @@ import {synthesizeRoutingPuzzle} from './puzzle-routing.mjs';
 import {semanticRecipe} from './semantic-art.mjs';
 import {synthesizeResetPuzzle} from './puzzle-reset.mjs';
 import {tideLockPuzzle} from './puzzle-tide.mjs';
+import {magnetOffer,magnetPuzzle} from './puzzle-magnet.mjs';
 import {gardenPuzzle} from './puzzle-garden.mjs';
 import {bloomPuzzle} from './puzzle-bloom.mjs';
 import {pulsePuzzle} from './puzzle-pulse.mjs';
@@ -132,6 +133,7 @@ function placeLoom(context,beats){
 }
 export function synthesizePuzzle(context){
   if((context.attempt??0)<6&&convoyOffer(context))return convoyPuzzle(context);
+  if((context.attempt??0)<8&&magnetOffer(context))return magnetPuzzle(context);
   if((context.attempt??0)<3&&plateOffer(context))return platePuzzle(context);
   if((context.attempt??0)<4&&skyOffer(context))return skyPuzzle(context);
   if(context.target?.useKiln)return kilnPuzzle(context);

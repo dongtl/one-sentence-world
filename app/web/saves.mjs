@@ -6,6 +6,7 @@ import { assertInheritance } from '../game/facts.mjs';
 import { readState } from '../game/state.mjs';
 import { mergeAssetLibrary, validateAssetLibrary, validateCarriedFact, validateRoom } from '../game/schema.mjs';
 import { readResetRecord } from './presentation.mjs';
+import {magnetChart} from '../game/puzzle-magnet.mjs';
 import {plateChart} from '../game/puzzle-plate.mjs';
 import {shiftChart} from '../game/puzzle-shift.mjs';
 import {liftChart} from '../game/puzzle-lifts.mjs';
@@ -83,8 +84,8 @@ function normalizeRun(data, greenhouse) {
     Number.isInteger(data.verification.impact?.moves) ? data.verification : null;
   const puzzleHistory=readPuzzleHistory(data.puzzleHistory);
   const input={room,startFact,index:data.index,seed:data.seed};
-  const instrument=plotterChart(input)??freightChart(input)??skylineChart(input)??yardChart(input)??hourglassChart(input)??cometChart(input)??liftChart(input)??shiftChart(input)??convoyChart(input)??plateChart(input)??skyChart(input);
-  const original=instrument?.plotterSource??instrument?.freightSource??instrument?.skylineSource??instrument?.yardSource??instrument?.hourglassSource??instrument?.cometSource??instrument?.liftSource??instrument?.shiftSource??instrument?.convoySource;
+  const instrument=magnetChart(input)??plotterChart(input)??freightChart(input)??skylineChart(input)??yardChart(input)??hourglassChart(input)??cometChart(input)??liftChart(input)??shiftChart(input)??convoyChart(input)??plateChart(input)??skyChart(input);
+  const original=instrument?.magnetSource??instrument?.plotterSource??instrument?.freightSource??instrument?.skylineSource??instrument?.yardSource??instrument?.hourglassSource??instrument?.cometSource??instrument?.liftSource??instrument?.shiftSource??instrument?.convoySource;
   if(original)restoreInstrumentText(room,original);
   if(instrument?.english)room.translations={en:{...room.translations?.en,...instrument.english}};
   if(instrument&&verification)verification.brief=structuredClone(instrument.brief);

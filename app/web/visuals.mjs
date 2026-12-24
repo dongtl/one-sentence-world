@@ -892,7 +892,38 @@ function drawTram(ctx,powered){
   for(const x of [18,42])circle(ctx,x,42,4,powered?'#ffffda':navy);
 }
 
-export function paintBoard(canvas, room, state, theme='forest', route, boats, cargo, beam, kiln, bells, sky, plate, convoy, selected, shift, lifts, comet, yard, skyline, freight, plotter) {
+// The cargo controls keep their station numbers when a load changes
+// platforms. A small foot marker follows the load under its icon.
+function drawMagnetLoad(ctx,slot,onRight){
+  const tone=slot===3?colors.water:slot===4?colors.mint:colors.gold;
+  if(slot===3){
+    circle(ctx,32,28,22,tone);
+    circle(ctx,32,28,16,colors.ink);
+    stripe(ctx,29,11,6,34,tone);
+    stripe(ctx,15,25,34,6,tone);
+    circle(ctx,32,28,7,tone);
+    circle(ctx,32,28,3,colors.ink);
+  }else if(slot===4){
+    box(ctx,12,12,40,37,11,tone);
+    box(ctx,23,7,18,31,6,colors.ink);
+    for(const x of [12,41]){
+      stripe(ctx,x,8,11,11,colors.gold);
+      stripe(ctx,x,19,11,3,colors.ink);
+    }
+  }else{
+    box(ctx,10,11,44,36,6,tone);
+    box(ctx,15,15,34,28,3,colors.ink);
+    stripe(ctx,26,17,12,6,tone);
+    stripe(ctx,23,22,11,6,tone);
+    stripe(ctx,22,27,20,5,tone);
+    stripe(ctx,31,31,9,5,tone);
+    stripe(ctx,27,35,9,5,tone);
+  }
+  stripe(ctx,9,53,46,4,colors.ink);
+  stripe(ctx,onRight?34:9,52,21,6,tone);
+}
+
+export function paintBoard(canvas, room, state, theme='forest', route, boats, cargo, beam, kiln, bells, sky, plate, convoy, selected, shift, lifts, comet, yard, skyline, freight, plotter, magnet) {
   const width = room.grid[0].length * cell;
   const height = room.grid.length * cell;
   const pixelRatio = Math.min(window.devicePixelRatio || 1, 2.5);
@@ -962,7 +993,9 @@ export function paintBoard(canvas, room, state, theme='forest', route, boats, ca
     ctx.translate(object.at[0] * cell + 7, object.at[1] * cell + 1);
     ctx.scale(.76, .76);
     const coil=shift?.coils[shift.numbers.indexOf(slot+1)];
-    if(plotter&&slot>=3&&slot<=6){
+    if(magnet&&slot>=3&&slot<=5){
+      drawMagnetLoad(ctx,slot,state.values[object.stateField]);
+    }else if(plotter&&slot>=3&&slot<=6){
       drawPlotterKey(ctx,slot,object.actions.some(a=>testConditions(a.when,state.values)));
     }else if(freight&&slot>=3&&slot<=6){
       const f=freight.fields;

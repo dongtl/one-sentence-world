@@ -5,6 +5,7 @@ export function semanticRecipe(id,brief,{index,seed,attempt=0}){
   const text=(id+' '+brief.description).toLowerCase();let hash=(seed^Math.imul(index,2654435761)^Math.imul(attempt+1,2246822519))>>>0;
   for(const char of text)hash=Math.imul(hash^char.charCodeAt(0),16777619)>>>0;
   const family=brief.role==='other'&&text.includes('开花植物')?'flower':
+    brief.role==='other'&&text.includes('磁力货场缆车')?'magnet':
     brief.role==='other'&&text.includes('运河船队运单')?'convoy':
     brief.role==='other'&&text.includes('星图暗房底片')?'plate':
     brief.role==='other'&&text.includes('云帆空投箱')?'airlift':
@@ -25,6 +26,13 @@ export function semanticRecipe(id,brief,{index,seed,attempt=0}){
         ['rect',18,active?39:13,24,7,'amber'],['rect',24,active?33:20,12,6,'amber']];
     }
     else if(family==='prism')out=[['rect',24,6,12,6,body],['rect',18,12,24,8,body],['rect',12,20,36,12,body],['rect',18,32,24,8,body],['rect',24,40,12,8,body],['rect',26,18,8,16,light],...(active?[['rect',4,28,52,4,'ivory']]:[])];
+    else if(family==='magnet'){
+      // Suspended freight car with twin windows and a delivery beacon.
+      out=[['rect',4,7,50,4,'steel'],['ellipse',25,4,10,10,light],['rect',27,12,6,10,body],
+        ['rect',9,20,42,26,body],['rect',14,24,13,12,'shadow'],['rect',32,24,13,12,'shadow'],
+        ['rect',12,40,36,4,active?'lime':'amber']];
+      if(active)out.push(['rect',15,26,10,7,'water'],['rect',34,26,9,7,'ivory']);
+    }
     else if(family==='convoy'){
       out=[['rect',7,34,46,7,body],['rect',12,41,36,5,body],['rect',6,50,48,3,'water'],
         ['rect',11,22,13,12,'water'],['rect',26,22,12,12,'amber'],['rect',40,9,3,25,'ivory'],

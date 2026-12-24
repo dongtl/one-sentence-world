@@ -382,6 +382,19 @@ You can also start in the garden below. At the exit, keep the bloom and leave th
 
 In v0.26 we replayed 16 offline garden saves. Previously 15 led to the same prism room. Now six lead to pollination and ten to winter. The verifier checks that every win requires the original flower. Run `npm run verify:bloom` to check both languages, three themes, pollen expiry and winter saves.
 
+## Try Magnet yard
+
+Run `npm start` and open [Magnet yard](http://127.0.0.1:4173/?demo=magnet). This offline demo has its own save. Can you finish with extra water, then change your mind and leave with extra charge?
+
+![A car waits on the left with the wheel and motor. The magnet is on the right. The inspector previews the next delivery.](docs/images/ui-v058-magnet-en.png)
+
+1. Start the shielded car at **#3**, the device you brought with you. Pick a number to inspect it, approach it and confirm to operate. The two platforms above the map show which side holds each load.
+2. Move the **wheel (#4)**, **magnet (#5)** and **motor (#6)** to the right, one per trip. Never leave the magnet with either machine on a platform without the car. Return with a load or call the empty car left at **#3** or right at **#7**.
+3. The **last machine delivered to the right** sets the payout. In this demo the wheel gives 3 water and 1 charge, the motor gives 1 water and 3 charge. Returning a load to the left or moving the magnet keeps the current payout.
+4. Sign at **#7** to lock the payout, then walk to the exit. Keep one true fact, including the new receipt if you like.
+
+In a campaign the yard can appear on a **Device trade** when automatic selection has usable room history. The model can propose a launch reserve and two payout pairs with `magnetYard`. The engine verifies both routes. Other verified trades, including Rainlight garden, remain possible. Run `npm run verify:magnet` to test both endings locally.
+
 ## Try Rainlight garden
 
 Run `npm start` and open [Rainlight garden](http://127.0.0.1:4173/?demo=garden). The demo has its own save and makes no model requests.
@@ -478,7 +491,7 @@ Compare the cards locally, then pick one to preview. Change the challenge below 
 
 ![The empty tank offers a reset, the battery offers a timed challenge and device 5 opens a canal.](docs/images/ui-v057-exit-en.png)
 
-With automatic selection, if a single earned device would duplicate the water card’s reset or crossing at an ordinary generated exit, the device gets a different job. Look for **Device trade** when a simple swap would repeat the last challenge. Trade at the carried device using the new room’s supplies and choose a water-rich or charge-rich finish. If a trade came up recently, the game can still offer a familiar crossing or reset.
+With automatic selection and valid room history, if a single earned device would duplicate the water card’s reset or crossing at an ordinary generated exit, the device gets a different job. Look for **Device trade** when a simple swap would repeat the last challenge. Trade at the carried device using the new room’s supplies and choose a water-rich or charge-rich finish. If a trade came up recently, the game can still offer a familiar crossing or reset.
 
 In v0.20, all four lighthouse endings produced different water and charge solutions in offline play. We replayed all eight paths and none worked without the retained fact. The same check runs on 80 recorded resource choices. These are sample results. Mechanics can recur. Run `npm run verify:fact-routes` to test the bilingual previews and saved results with an isolated Chromium profile.
 

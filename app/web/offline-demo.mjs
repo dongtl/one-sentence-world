@@ -13,6 +13,7 @@ import {gardenPuzzle} from '../game/puzzle-garden.mjs';
 import {ferryPuzzle} from '../game/puzzle-ferry.mjs';
 import {convoyPuzzle} from '../game/puzzle-convoy.mjs';
 import {journeyPuzzle} from '../game/puzzle-journey.mjs';
+import {magnetPuzzle} from '../game/puzzle-magnet.mjs';
 import {platePuzzle} from '../game/puzzle-plate.mjs';
 import {skyPuzzle} from '../game/puzzle-sky.mjs';
 import {bellsPuzzle} from '../game/puzzle-bells.mjs';
@@ -90,6 +91,8 @@ export function banksRun(){
 }
 export const convoyRun=()=>demoRun(c=>convoyPuzzle(c,{start:'BD',water:'AB',power:'DE'}),
   'convoy-demo-v1',5,'greenhouse_bloom',{journey:'spatial',factRoute:'spatial',tags:['spatial','resource'],minDecisions:2},20261204,9);
+export const magnetRun=()=>demoRun(c=>magnetPuzzle(c,{start:'water',water:[3,1],power:[1,3]}),
+  'magnet-demo-v1',9,'greenhouse_bloom',{journey:'exchange',factRoute:'exchange',tags:['exchange','resource'],minDecisions:2},29011,9);
 export const plateRun=()=>demoRun(c=>platePuzzle(c,{order:'ABCD',water:'AD',power:'B',first:'water'}),
   'plate-demo-v1',5,'greenhouse_bloom',{journey:'reset',factRoute:'reset',tags:['reset','resource'],minDecisions:2},20261204,6);
 export function skyRun(){

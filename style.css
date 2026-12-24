@@ -685,11 +685,11 @@ dialog h2 { font-size: 23px; }
 #prism-guide strong {color:var(--mint);}
 #prism-guide:is([data-phase="miss"],[data-phase="repeat"],[data-phase="stuck"]) strong {grid-column:1/-1;color:var(--gold);}
 #prism-guide button {min-height:36px;padding:5px 10px;font-size:inherit;border-color:var(--mint);color:var(--text);}
-.board-wrap:is([data-kiln],[data-bells],[data-sky],[data-plate],[data-convoy],[data-shift],[data-lifts],[data-hourglass],[data-comet]) .map-marker .map-caption {
+.board-wrap:is([data-magnet],[data-kiln],[data-bells],[data-sky],[data-plate],[data-convoy],[data-shift],[data-lifts],[data-hourglass],[data-comet]) .map-marker .map-caption {
   left:min(2px,calc(44% - 13px));top:min(2px,calc(42% - 14px));
   min-width:13px;font-size:10px;line-height:12px;padding:0 1px;pointer-events:none;
 }
-.board-wrap:is([data-lifts],[data-hourglass],[data-comet]) .map-marker .map-caption {
+.board-wrap:is([data-magnet],[data-lifts],[data-hourglass],[data-comet]) .map-marker .map-caption {
   min-width:min(12px,50%);line-height:11px;padding:0;
   left:min(0px,calc(40% - 12px));top:min(0px,calc(40% - 13px));
 }
@@ -1114,6 +1114,52 @@ dialog h2 { font-size: 23px; }
   #convoy-tools,#convoy-tools[data-done="true"] {grid-template-columns:1fr;}
   #convoy-orders>div {flex:1;line-height:1.1;text-align:center;}
   #convoy-keys button {min-height:38px;font-size:12px;}
+}
+#magnet-tools {
+  flex:none;display:grid;align-items:center;gap:12px;grid-template-columns:minmax(245px,4fr) minmax(315px,5fr);
+  font-size:12px;margin-top:5px;font-variant-numeric:tabular-nums;
+}
+#magnet-track {display:flex;gap:5px;align-items:center;min-width:0;}
+.magnet-bay {
+  display:flex;flex:none;gap:3px;align-items:center;padding:5px;
+  background:var(--field);border:1px solid var(--line);border-radius:7px;
+}
+.magnet-bay b {padding-inline:2px;color:var(--muted);}
+.magnet-bay i,#magnet-keys b {
+  display:inline-grid;place-items:center;font-weight:700;width:19px;height:21px;font-style:normal;
+  border-radius:4px;color:var(--muted);background:var(--surface);line-height:1;
+}
+.magnet-bay i[data-loaded="true"],#magnet-keys [data-ready="true"] b {background:var(--mint);color:var(--mint-ink);}
+.magnet-bay i:nth-child(2)[data-loaded="true"],#magnet-keys [data-stop="4"] b {background:var(--water);color:var(--mint-ink);}
+.magnet-bay i:nth-child(4)[data-loaded="true"],#magnet-keys [data-stop="6"] b {background:var(--gold);color:var(--mint-ink);}
+.magnet-wire {flex:1;position:relative;height:31px;background:linear-gradient(var(--soft),var(--soft)) center 3px / 100% 1px no-repeat;}
+.magnet-wire svg {position:absolute;width:30px;top:0;left:0;color:var(--muted);}
+#magnet-track[data-car="right"] svg {left:calc(100% - 30px);}
+#magnet-track[data-on="true"] svg {color:var(--mint);}
+@media (prefers-reduced-motion:no-preference) {.magnet-wire svg {transition:left .24s ease-out;}}
+#magnet-keys {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;}
+#magnet-keys button {
+  display:flex;align-items:center;justify-content:center;gap:4px;padding:4px 2px;min-width:0;min-height:38px;
+  font-size:inherit;color:var(--muted);background:var(--field);border:1px solid var(--line);border-radius:7px;
+}
+#magnet-keys [data-ready="true"] {color:var(--text);font-weight:700;background:var(--surface);border-color:var(--mint);}
+#magnet-keys button:is(:hover,[aria-pressed="true"]) {box-shadow:inset 0 -3px var(--mint);color:var(--mint);}
+:root[data-play-layout="narrow"] #magnet-tools {scroll-margin-top:calc(var(--header-bottom,90px) + 5px);}
+:root[data-short-board="true"] #magnet-tools {margin-top:0;}
+:root[data-short-board="true"] #magnet-keys button {min-height:30px;padding-block:2px;}
+@media(max-width:1120px){
+  #magnet-tools {gap:6px;font-size:11px;}
+  .magnet-bay {padding:4px;gap:2px;}
+  #magnet-keys button {gap:2px;}
+}
+@media(max-width:930px){
+  #magnet-tools {grid-template-columns:minmax(0,1fr);gap:4px;}
+  #magnet-keys button {min-height:42px;}
+}
+@media(max-width:460px){
+  #magnet-keys button {flex-direction:column;line-height:1.1;min-height:43px;white-space:nowrap;}
+  #magnet-keys b {height:17px;}
+  #magnet-track {gap:3px;}
 }
 #plate-tools {
   display:grid;align-items:center;gap:6px;flex:none;margin-top:6px;

@@ -8,6 +8,7 @@ import {harborName} from '../game/harbors.mjs';
 import {cargoGuide} from './cargo-guide.mjs';
 import {pulseGuide} from './pulse-guide.mjs';
 import {beaconGuide} from './beacon-guide.mjs';
+import {renderMagnet} from './magnet-guide.mjs';
 import {renderPlate} from './plate-guide.mjs';
 import {renderShift} from './shift-guide.mjs';
 import {renderHourglass} from './hourglass-guide.mjs';
@@ -238,25 +239,25 @@ function renderGlazes(run,kiln,en,selected,busy){
 }
 
 // Only use bounded, locally verified reserves. Older saves have no pairs.
-function renderTrades(run,rules,en){
+function renderTrades(run,rules,en,magnet){
   const strip=element('trade-guide'),{room,current,verification}=run;
-  const ends=verification?.quality?.tradeFinishes;
+  const ends=magnet?.ends??verification?.quality?.tradeFinishes;
   const valid=n=>Number.isInteger(n)&&n>=0&&n<=3;
-  strip.hidden=verification?.factRoute!=='exchange'||![ends?.water,ends?.power].every(p=>valid(p?.water)&&valid(p?.power))||
+  strip.hidden=(!magnet&&verification?.factRoute!=='exchange')||![ends?.water,ends?.power].every(p=>valid(p?.water)&&valid(p?.power))||
     ends.water.water<2||ends.water.power>1||ends.power.power<2||ends.power.water>1;
   strip.replaceChildren();
   if(strip.hidden)return;
   const chosen=rules.branches.find(b=>b.selected);
   const now=current.values,next={water:now.water,power:now.power};
   for(const e of chosen?.effects??[])if(e.field==='water'||e.field==='power')next[e.field]=e.after;
-  const kiln=verification.quality.kiln;
+  const kiln=!magnet&&verification.quality.kiln;
   strip.dataset.wheel=String(Boolean(kiln));
-  const garden=kiln?undefined:room.objects.find(o=>o.label.startsWith('花冠台 ')&&o.actions.length===2);
+  const garden=kiln||magnet?undefined:room.objects.find(o=>o.label.startsWith('花冠台 ')&&o.actions.length===2);
   const matching=garden?.actions.find(a=>testConditions(a.when,now));
   const open=testConditions(room.exit.when,now);
   const phase=kiln&&kilnPhase(run);
-  const ready=open||Boolean(matching)||phase==='fire';
-  const names=kiln?(en?['Celadon','Gold']:['青瓷','金瓷']):garden?(en?['Rain','Light']:['雨花','光花']):(en?['Water','Power']:['高水','高电']);
+  const ready=open||Boolean(matching)||phase==='fire'||Boolean(magnet&&room.objects[6].actions.some(a=>a.set[magnet.signed]&&testConditions(a.when,now)));
+  const names=magnet?(en?['Wheel','Motor']:['水轮','电机']):kiln?(en?['Celadon','Gold']:['青瓷','金瓷']):garden?(en?['Rain','Light']:['雨花','光花']):(en?['Water','Power']:['高水','高电']);
   function group(id,label,values,preview){
     const box=node('span',null,'trade-pair'),active=id!=='now'&&ready&&
       now.water===values.water&&now.power===values.power;
@@ -437,9 +438,10 @@ export function renderAssistance({run,locale,selected,busy,rules,routes,moving})
   renderSky(run,en,selected,busy,routes);
   const plateStatus=renderPlate(run,en,selected,busy);
   const convoy=renderConvoy(run,en,selected,busy);
-  const instrument=renderShift(run,en,selected,busy,routes)??convoy??lifts??hourglass??comet??yard??skyline??freight??plotter;
+  const magnet=renderMagnet(run,en,selected,busy||moving);
+  const instrument=renderShift(run,en,selected,busy,routes)??convoy??lifts??hourglass??comet??yard??skyline??freight??plotter??magnet;
   renderLoom(room,current,rules,en);
-  renderTrades(run,rules,en);
+  renderTrades(run,rules,en,magnet?.chart);
   renderBloom(run,en);
   const post=element('pulse-guide'),guide=pulseGuide(run,en);
   post.hidden=!guide;
@@ -495,7 +497,7 @@ export function renderAssistance({run,locale,selected,busy,rules,routes,moving})
         (en?'No numeric change at the current values.':'当前数值不会改变。')));return block;
     }));
     const object=room.objects.find(o=>o.id===selected),field=readout.find(r=>r.field===object?.stateField);
-    if(!prism&&field&&(field.mode||field.max>1)&&!liftGateStatus(run,selected,en))
+    if(!prism&&!magnet&&field&&(field.mode||field.max>1)&&!liftGateStatus(run,selected,en))
       element('inspection-status').textContent=(field.mode?(en?'Mode ':'档位 '):'')+field.value+' / '+field.max;
   }else content.replaceChildren();
   element('undo-turn').disabled=busy||!(run.undoHistory?.length);

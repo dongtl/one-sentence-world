@@ -32,6 +32,8 @@ import {activeLens,shotPreview} from './comet-guide.mjs';
 import {liftChart} from '../game/puzzle-lifts.mjs';
 import {liftGateStatus} from './lifts-guide.mjs';
 import {convoyChart} from '../game/puzzle-convoy.mjs';
+import {magnetChart} from '../game/puzzle-magnet.mjs';
+import {magnetStatus} from './magnet-guide.mjs';
 import {plateChart} from '../game/puzzle-plate.mjs';
 import {skyChart} from '../game/puzzle-sky.mjs';
 import {bellStatus} from './bells-guide.mjs';
@@ -92,7 +94,7 @@ const arrows = {
 };
 
 const example = new URLSearchParams(location.search).get('demo');
-const demo = ['seedling','prism','depot','balance','echo','loom','tram','shift','bells','sky','plate','lifts','switchback','resonance','hourglass','comet','yard','skyline','freight','plotter','banks','convoy','kiln','tide','garden','pollen','winter','ferry','harbor','rain','aurora'].includes(example)
+const demo = ['seedling','prism','depot','balance','echo','loom','tram','shift','bells','sky','plate','magnet','lifts','switchback','resonance','hourglass','comet','yard','skyline','freight','plotter','banks','convoy','kiln','tide','garden','pollen','winter','ferry','harbor','rain','aurora'].includes(example)
   ? await (await import('./offline-demo.mjs'))[example+'Run']() : null;
 if (demo) {
   const back = document.createElement('a');
@@ -280,7 +282,7 @@ function draw() {
   const boats=run.verification?.source==='offline'?run.verification.quality?.ferry:null;
   paintBoard(canvas,run.room,run.current,themeController.current(),routeOverlay,boats,cargoInstruments(run.verification),
     prismRay(run.room,run.current,run.verification?.quality?.prism),run.verification?.quality?.kiln,run.verification?.quality?.bells,skyChart(run),plateChart(run),
-    convoyChart(run),selected,shiftChart(run),liftChart(run),cometChart(run),yardChart(run),skylineChart(run),freightChart(run),plotterChart(run));
+    convoyChart(run),selected,shiftChart(run),liftChart(run),cometChart(run),yardChart(run),skylineChart(run),freightChart(run),plotterChart(run),magnetChart(run));
 }
 
 function placeMarker(node, room, x, y) {
@@ -350,6 +352,7 @@ function renderMarkers(room, current, target, inspectionId, routes) {
   boardWrap.toggleAttribute('data-prism',Boolean(run.verification?.quality?.prism));
   boardWrap.toggleAttribute('data-sky',Boolean(skyChart(run)));
   boardWrap.toggleAttribute('data-convoy',Boolean(convoyChart(run)));
+  boardWrap.toggleAttribute('data-magnet',Boolean(magnetChart(run)));
   boardWrap.toggleAttribute('data-plate',Boolean(plateChart(run)));
   boardWrap.toggleAttribute('data-bells',Boolean(run.verification?.quality?.bells));
   boardWrap.toggleAttribute('data-kiln',Boolean(run.verification?.quality?.kiln));
@@ -372,7 +375,7 @@ function renderMarkers(room, current, target, inspectionId, routes) {
     const rate=run.verification?.quality?.tradeFinishes&&!current.won&&tradeRate(object,route);
     if(!rate)delete status.dataset.trade;
     const shot=shotPreview(run,id,route,language==='en');
-    const specific=glassOperation(run,id,route,language==='en')?.status??liftGateStatus(run,id,language==='en')??bellStatus(run,id,language==='en',route)??kilnStatus(run,id,language==='en')??prismStatus(run,id,language==='en');
+    const specific=glassOperation(run,id,route,language==='en')?.status??liftGateStatus(run,id,language==='en')??bellStatus(run,id,language==='en',route)??magnetStatus(run,id,language==='en')??kilnStatus(run,id,language==='en')??prismStatus(run,id,language==='en');
     const coil=shift?.coils[shift.numbers.indexOf(room.objects.indexOf(object)+1)];
     if(coil&&current.values[coil])status.textContent=(language==='en'?'Latched +':'已接入 +')+current.values[coil];
     else if(shot)status.textContent=shot.early>0?(language==='en'?'Wait ':'等 ')+turnCost(shot.early,language==='en'):
@@ -457,7 +460,7 @@ function renderInspector(inspection,rules,id) {
     status.textContent=language==='en'?'Out of reach':'暂时无法靠近';
   }
   const glass=glassOperation(run,id,rules.route,language==='en');
-  const specific=glass?.status??liftGateStatus(run,id,language==='en')??bellStatus(run,id,language==='en',rules.route)??kilnStatus(run,id,language==='en')??prismStatus(run,id,language==='en');
+  const specific=glass?.status??liftGateStatus(run,id,language==='en')??bellStatus(run,id,language==='en',rules.route)??magnetStatus(run,id,language==='en')??kilnStatus(run,id,language==='en')??prismStatus(run,id,language==='en');
   if(specific){status.hidden=false;status.textContent=specific;}
   if(glass)status.dataset.tone='ready';
   if(shot){status.hidden=false;status.textContent=shot.tip;status.dataset.tone=shot.early<0?'blocked':'ready';}
@@ -1067,6 +1070,7 @@ function guidedRoom(){
   if(liftChart(run))return 'lift-tools';
   if(shiftChart(run))return 'shift-tools';
   if(convoyChart(run))return 'convoy-tools';
+  if(magnetChart(run))return 'magnet-tools';
   if(plateChart(run))return 'plate-tools';
   if(skyChart(run))return 'sky-tools';
   return quality?.bells?'bell-tools':quality?.kiln?'kiln-tools':quality?.prism?'prism-guide':quality?.beacon?'beacon-guide':quality?.pulse?'pulse-guide':null;
@@ -1075,7 +1079,7 @@ function revealGuide(focus=true){
   if(!guidedRoom()||run.current.won||!narrowLayout()||document.querySelector('dialog[open]'))return;
   if(focus||!selected)playPanels.close({restoreFocus:false});
   const guide=element(guidedRoom());
-  const fired=['bell-tools','kiln-tools','sky-tools','plate-tools','convoy-tools','shift-tools','lift-tools','hourglass-tools','comet-tools','yard-tools','skyline-tools','freight-tools','plotter-tools'].includes(guide.id)&&testConditions(run.room.exit.when,run.current.values);
+  const fired=['bell-tools','kiln-tools','sky-tools','magnet-tools','plate-tools','convoy-tools','shift-tools','lift-tools','hourglass-tools','comet-tools','yard-tools','skyline-tools','freight-tools','plotter-tools'].includes(guide.id)&&testConditions(run.room.exit.when,run.current.values);
   const target=guide.hidden||fired?boardWrap:guide;
   target.scrollIntoView({block:'start'});
   const next=guide.hidden||fired?boardWrap.querySelector('[data-kind="exit"]'):
@@ -1514,7 +1518,7 @@ const ferryComparison=attachFerryComparison(()=>{
   if(awaitingInput()||walking.active())return null;
   return {run,language};
 });
-for(const id of ['ferry-guide','cargo-guide','pulse-guide','beacon-guide','prism-guide','kiln-tools','bell-tools','sky-tools','plate-tools','convoy-tools','shift-tools','lift-tools','hourglass-tools','comet-tools','yard-tools','skyline-tools','freight-tools','plotter-tools'])element(id).addEventListener('click',event=>{
+for(const id of ['ferry-guide','cargo-guide','pulse-guide','beacon-guide','prism-guide','kiln-tools','bell-tools','sky-tools','magnet-tools','plate-tools','convoy-tools','shift-tools','lift-tools','hourglass-tools','comet-tools','yard-tools','skyline-tools','freight-tools','plotter-tools'])element(id).addEventListener('click',event=>{
   const button=event.target.closest('button[data-object-id]');
   if(button&&!button.hidden)selectDevice(button.dataset.objectId,button);
 });
@@ -1638,7 +1642,7 @@ window.addEventListener('resize',()=>{
   const narrow=narrowLayout();
   // Reflow between two phone widths can anchor the choice under the
   // sticky toolbar. Ignore height-only resizes from the soft keyboard.
-  const reshaped=(atBeaconChoice(run)||run.verification?.quality?.prism||run.verification?.quality?.kiln||run.verification?.quality?.bells||skyChart(run)||plateChart(run)||convoyChart(run)||shiftChart(run)||liftChart(run)||hourglassChart(run)||cometChart(run)||yardChart(run)||skylineChart(run)||freightChart(run)||plotterChart(run))&&window.innerWidth!==lastPlayWidth;
+  const reshaped=(atBeaconChoice(run)||run.verification?.quality?.prism||run.verification?.quality?.kiln||run.verification?.quality?.bells||skyChart(run)||magnetChart(run)||plateChart(run)||convoyChart(run)||shiftChart(run)||liftChart(run)||hourglassChart(run)||cometChart(run)||yardChart(run)||skylineChart(run)||freightChart(run)||plotterChart(run))&&window.innerWidth!==lastPlayWidth;
   if(narrow&&(!wasNarrow||reshaped)&&!walking.active())requestAnimationFrame(()=>revealGuide(false));
   lastPlayWidth=window.innerWidth;
   wasNarrow=narrow;

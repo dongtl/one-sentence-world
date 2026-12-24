@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Dong.
 import {generateWithTeam} from './generation-team.mjs';
 import {compilePuzzle} from './puzzle-program.mjs';
+import {expandMagnet} from './puzzle-magnet.mjs';
 import {expandStarPlate} from './puzzle-plate.mjs';
 import {expandShift} from './puzzle-shift.mjs';
 import {expandLifts} from './puzzle-lifts.mjs';
@@ -102,6 +103,7 @@ export async function generatePuzzleRoom(request,{provider,onProgress,signal,onD
             proposal&&Object.hasOwn(proposal,'twinLifts')?expandLifts(proposal,context):
             proposal&&Object.hasOwn(proposal,'tramShift')?expandShift(proposal,context):
             proposal&&Object.hasOwn(proposal,'canalConvoy')?expandConvoy(proposal,context):
+            proposal&&Object.hasOwn(proposal,'magnetYard')?expandMagnet(proposal,context):
             proposal&&Object.hasOwn(proposal,'starPlate')?expandStarPlate(proposal,context):
             proposal&&Object.hasOwn(proposal,'skyRelay')?expandSkyRelay(proposal,context):
             expandProgramPatch(proposal,previous);
