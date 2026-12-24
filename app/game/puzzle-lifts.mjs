@@ -102,7 +102,7 @@ export function liftPuzzle({remembered,target,index,seed,attempt=0},spec){
 // A saved title, a designer's prose or a matching device number is insufficient.
 const cache=new WeakMap();
 export function liftChart({room,startFact,index,seed}){
-  if(startFact?.definition.field!=='power'||room?.memoryFacts?.at(-1)?.property!=='delivered'||
+  if(startFact?.definition?.field!=='power'||room?.memoryFacts?.at(-1)?.property!=='delivered'||
     ![7,8].includes(room.objects.length))return;
   const known=cache.get(room);
   if(known?.fact===startFact&&known.index===index&&known.seed===seed)return known.chart;
