@@ -33,7 +33,7 @@ import {convoyChart} from '../game/puzzle-convoy.mjs';
 import {plateChart} from '../game/puzzle-plate.mjs';
 import {skyChart} from '../game/puzzle-sky.mjs';
 import {bellStatus} from './bells-guide.mjs';
-import {renderAssistance,renderOperationNote,turnCost,kilnStatus} from './assistance-ui.mjs';
+import {renderAssistance,renderOperationNote,turnCost,kilnStatus,approachSide} from './assistance-ui.mjs';
 import {deviceNumber,deviceReference,deviceRules,numberedName} from '../game/assistance.mjs';
 import {exitName} from '../game/station-names.mjs';
 import {deviceRoutes,planWalk} from '../game/navigation.mjs';
@@ -58,6 +58,7 @@ const playerMarker = element('player-marker');
 const steps = element('tutorial-steps');
 const missionButton = element('mission-action');
 const inspectionButton = element('inspection-action');
+const sideButton = element('timed-reposition');
 const inspectHint = element('inspect-hint');
 const memoryPanel = element('memory-panel');
 const phraseField = element('memory-phrase');
@@ -88,7 +89,7 @@ const arrows = {
 };
 
 const example = new URLSearchParams(location.search).get('demo');
-const demo = ['seedling','prism','depot','balance','echo','loom','tram','shift','bells','sky','plate','lifts','switchback','comet','yard','skyline','freight','plotter','banks','convoy','kiln','tide','garden','pollen','winter','ferry','harbor','rain','aurora'].includes(example)
+const demo = ['seedling','prism','depot','balance','echo','loom','tram','shift','bells','sky','plate','lifts','switchback','resonance','comet','yard','skyline','freight','plotter','banks','convoy','kiln','tide','garden','pollen','winter','ferry','harbor','rain','aurora'].includes(example)
   ? await (await import('./offline-demo.mjs'))[example+'Run']() : null;
 if (demo) {
   const back = document.createElement('a');
@@ -373,6 +374,11 @@ function renderMarkers(room, current, target, inspectionId, routes) {
     else if(shot)status.textContent=shot.early>0?(language==='en'?'Wait ':'等 ')+turnCost(shot.early,language==='en'):
       shot.early<0?(language==='en'?'Missed · Retry':'已错过 · 重拍'):
         route.actions.length?arrivalStatus(true):(language==='en'?'Shoot now':'现在拍摄');
+    else if(route?.reposition)status.textContent=language==='en'?'Switch sides':'建议换边';
+    else if(route?.timedApproach){
+      const side=approachSide(route.timedApproach,language==='en');
+      status.textContent=language==='en'?side+' · In time':'从'+side+'靠近';
+    }
     else if(specific)status.textContent=specific;
     else if(rate){
       status.textContent=rate.label;
@@ -449,7 +455,18 @@ function renderInspector(inspection,rules,id) {
   const specific=liftGateStatus(run,id,language==='en')??bellStatus(run,id,language==='en',rules.route)??kilnStatus(run,id,language==='en')??prismStatus(run,id,language==='en');
   if(specific){status.hidden=false;status.textContent=specific;}
   if(shot){status.hidden=false;status.textContent=shot.tip;status.dataset.tone=shot.early<0?'blocked':'ready';}
-  if(inspectionAction?.type==='walk')inspectionButton.setAttribute('aria-describedby','operation-forecast');
+  const reposition=rules.route?.reposition;
+  sideButton.hidden=!reposition||walking.active();
+  sideButton.disabled=busy;
+  if(reposition){
+    status.textContent=language==='en'?'Too slow here':'这侧会超时';
+    status.dataset.tone='blocked';
+    sideButton.dataset.objectId=id;
+    sideButton.textContent=(language==='en'?'Too late from here. Switch sides · ':'这侧会超时，换边 · ')+
+      turnCost(reposition.actions.length,language==='en');
+  }
+  if(!sideButton.hidden)inspectionButton.setAttribute('aria-describedby',sideButton.id);
+  else if(inspectionAction?.type==='walk')inspectionButton.setAttribute('aria-describedby','operation-forecast');
   else inspectionButton.removeAttribute('aria-describedby');
   if(inspectionAction){
     if(run.room.technique!=='greenhouse'){
@@ -782,7 +799,7 @@ function render() {
     previousInspectionRoom=room;
   }
   routeOverlay=walking.active()?{tiles:walkCommand.tiles.slice(walkCommand.cursor),blocked:walkCommand.blocked}
-    :rules.route&&{tiles:rules.route.tiles,blocked:rules.branches.length?!rules.branches.some(b=>b.selected):!rules.route.arrival.won};
+    :rules.route&&{tiles:rules.route.reposition?.tiles??rules.route.tiles,blocked:rules.branches.length?!rules.branches.some(b=>b.selected):!rules.route.arrival.won};
   if(room.technique==='generated'&&!open&&!current.won){
     setText(element('mission-title'),'完成这项挑战');
     if(brief?.goal?.[language==='en'?'en':'zh'])element('mission-description').textContent=brief.goal[language==='en'?'en':'zh'];
@@ -1505,6 +1522,14 @@ element('generation-cancel').addEventListener('click',()=>generationController?.
 missionButton.addEventListener('click', () => {
   selected = null;
   performAction(missionAction);
+});
+sideButton.addEventListener('click',()=>{
+  if(sideButton.hidden||walking.active()||awaitingInput())return;
+  const at=run.room.objects.find(o=>o.id===sideButton.dataset.objectId)?.at;
+  const destination=at&&planWalk(run.room,run.current,at,true)?.reposition?.arrival;
+  if(!destination)return;
+  inspectionButton.focus({preventScroll:true});
+  walkTo([destination.x,destination.y]);
 });
 inspectionButton.addEventListener('click', () => {
   const advancingTutorial = inspectionAction?.type === 'operate' && run.room.technique === 'greenhouse';

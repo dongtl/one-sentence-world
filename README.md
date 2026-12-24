@@ -654,6 +654,14 @@ Timed devices count game turns. Clicking a distant tile can move several tiles i
 
 In the greenhouse, the reset dialog lets you compare keeping water versus battery. Previewing does not change progress; the reset happens only after confirmation. The objective card then shows the water and battery values before and after the latest reset, saved with the run. The second room explains the inherited memory, and “Choose another memory” lets you compare the other branch.
 
+### A timed approach
+
+[Try the Echo reconstruction room](http://127.0.0.1:4173/?demo=resonance) in a separate offline save. Use #3, keep the two units of charge and reset. Select #4. The dotted walk takes four steps, even though the closest side is only two steps away. The clock starts when you operate the tuner. Approaching from the other side lets you reach the seal with one turn left.
+
+![A four-step route to the far side of the tuner before the countdown](docs/images/ui-v053-resonance-en.png)
+
+On a fixed floor with three mandatory timed stations, a device walk can choose another side when the usual approach would miss the deadline. You still operate each device yourself. If you are already beside it, **Switch sides** is optional. Each step costs a turn and Undo reverses the walk as one command. Clicking a floor tile always targets that tile. Branching routes and exact beats keep their normal controls. Run `npm run verify:resonance` to replay the example.
+
 ## Facts become the next puzzle
 
 Before completing the greenhouse, you can retain water or power. Victory unlocks a third fact: **“This seedling is blooming.”** The same seedling, its identity and its appearance enter the next room. Its position may change. Its flowering state must affect a real operation in the verified solution.

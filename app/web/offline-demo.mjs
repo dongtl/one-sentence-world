@@ -26,6 +26,7 @@ import {cometPuzzle} from '../game/puzzle-comet.mjs';
 import {tramPuzzle} from '../game/puzzle-tram.mjs';
 import {kilnPuzzle} from '../game/puzzle-kiln.mjs';
 import {placePuzzle,placeEcho,proceduralDrawings} from '../game/puzzle-synthesis.mjs';
+import {synthesizeResetPuzzle} from '../game/puzzle-reset.mjs';
 import {compilePuzzle} from '../game/puzzle-program.mjs';
 import {puzzleHistoryEntry,reviewPuzzle} from '../game/puzzle-quality.mjs';
 import {projectVerification} from '../game/diagnostic-data.mjs';
@@ -62,6 +63,13 @@ export const yardRun=()=>demoRun(c=>yardPuzzle(c,{start:'WPPW',water:'WWPP',powe
   'resource_power',{factRoute:'routing',tags:['routing','resource','reset'],requiresReversibleRouting:true,minDecisions:2},29013,19);
 export const cometRun=()=>demoRun(c=>cometPuzzle(c,{water:'57',power:'76'}),'comet-demo-v1',5,
   'resource_power',{factRoute:'timed',tags:['timed','resource','reset'],requiresTimeWindow:true,minDecisions:2},29013,16);
+// Same gallery and battery as the recorded room 33. The nearest tuner
+// approach loses the last tick at the seal.
+export function resonanceRun(){
+  const target={factRoute:'timed',tags:['timed','resource'],minInteractions:4,minDecisions:2,requiresTimeWindow:true};
+  return demoRun(c=>placePuzzle(synthesizeResetPuzzle({...c,target}),c),
+    'resonance-demo-v1',4,'resource_power',target,20261224,32);
+}
 export function switchbackRun(){
   const target={factRoute:'timed',tags:['timed','resource','routing'],requiresTimeWindow:true,requiresReversibleRouting:true};
   return demoRun(c=>liftPuzzle({...c,target},{gate:'A1',start:'opposite',water:'33',power:'20'}),

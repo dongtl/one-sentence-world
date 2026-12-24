@@ -49,6 +49,11 @@ export function turnCost(steps,en){
   return steps+(en?(steps===1?' turn':' turns'):' 回合');
 }
 
+export function approachSide(side,en){
+  return en?{left:'Left side',right:'Right side',top:'Top side',bottom:'Bottom side'}[side]
+    :{left:'左侧',right:'右侧',top:'上方',bottom:'下方'}[side];
+}
+
 function renderForecast(forecast,rules,room,current,en,bell,guide){
   const {route,branches}=rules;
   const chosen=branches.find(b=>b.selected);
@@ -63,7 +68,9 @@ function renderForecast(forecast,rules,room,current,en,bell,guide){
     return;
   }
   if(walking){
-    const outcome=guide?.arrival?.early>0?(en?'Arrive early':'将提前抵达'):bell?bell.outcome:branches.length
+    const side=approachSide(route.timedApproach,en);
+    const outcome=side?(en?'Use the '+side.toLowerCase()+' to beat the clock':'从'+side+'靠近，避免超时'):
+      guide?.arrival?.early>0?(en?'Arrive early':'将提前抵达'):bell?bell.outcome:branches.length
       ? (chosen?(en?'Ready on arrival':'抵达后可操作'):(en?'Blocked on arrival':'抵达时无法操作'))
       : (route.arrival.won?(en?'Reach the exit':'可以离开房间'):(en?'Exit closes before arrival':'抵达时出口已锁定'));
     forecast.append(node('strong',turnCost(route.actions.length,en)+' · '+outcome));
