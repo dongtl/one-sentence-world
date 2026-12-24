@@ -1402,6 +1402,27 @@ dialog h2 { font-size: 23px; }
 :root[data-play-layout="narrow"] #inspection-close {display:block;position:sticky;top:0;min-height:30px;padding:4px 7px;font-size:11px;white-space:nowrap;}
 :root[data-play-layout="narrow"] .inspection-heading h3 {font-size:15px;}
 :root[data-play-layout="narrow"] .inspection-status {display:none;}
+/* In landscape the header and a hint can leave just 108px for the sheet.
+   Preserve a readable rules area even when the player can switch sides. */
+@media (max-height: 440px) {
+  :root[data-play-layout="narrow"] #inspector {
+    overflow:auto; overscroll-behavior:contain; padding:6px; gap:4px;
+  }
+  :root[data-play-layout="narrow"] .inspector-body {min-width:0;min-height:42px;}
+}
+@media (min-width:420px) and (max-height:440px) {
+  :root[data-play-layout="narrow"] #inspector[data-open="true"]:has(#timed-reposition:not([hidden])) {
+    display:grid; height:var(--sheet-limit);
+    grid-template-columns:minmax(0,1fr) 42%;
+    grid-template-rows:auto minmax(42px,1fr);
+    grid-template-areas:"heading switch" "preview operate";
+    column-gap:8px;
+    & .inspection-heading {grid-area:heading;}
+    & #timed-reposition {grid-area:switch;}
+    & #inspection-action {grid-area:operate;max-height:none;align-self:start;}
+    & .inspector-body {grid-area:preview;}
+  }
+}
 :root[data-play-layout="narrow"] #play-feedback {position:fixed;z-index:25;left:8px;right:8px;bottom:calc(var(--viewport-bottom-gap,0px) + 4px);gap:2px;flex-direction:column;height:var(--feedback-height);padding:6px 10px;}
 :root[data-play-layout="narrow"] .play-feedback p {line-height:16px;}
 :root[data-play-layout="narrow"] .feedback-label {flex:0 0 auto;flex-direction:row;align-items:center;justify-content:space-between;font-size:10px;padding:0;}

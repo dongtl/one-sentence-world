@@ -132,12 +132,45 @@ try{
       await visible(action+','+shift);
       assert.deepEqual(await now(),near);
       if(w===320||w===960)await capture(output+'/'+lang+(w===320?'-phone':'-short')+'.png');
+      if(w===390){
+        await close();await tap('#request-hint');
+        await poll(()=>evaluate('document.querySelector("#hint-text").dataset.state==="ready"'),'No hint');
+        await choose(4);
+        const measurements=[];
+        for(const width of [568,480]){
+          await dimensions(width,320);await frame();
+          assert(await shown('#hint-text'));
+          assert(await shown(shift)&&await shown(action));
+          const heights=await evaluate(`(()=>{
+            const box=document.querySelector('.inspector-body'),forecast=document.querySelector('#operation-forecast');
+            const button=document.querySelector('#inspection-action').getBoundingClientRect();
+            const sheet=document.querySelector('#inspector').getBoundingClientRect();
+            return [box.clientHeight,Math.min(box.getBoundingClientRect().bottom,forecast.getBoundingClientRect().bottom)-
+              forecast.getBoundingClientRect().top,Math.round(sheet.bottom-button.bottom)];
+          })()`);
+          measurements.push([width,...heights]);
+          await capture(output+'/'+lang+'-'+width+'.png');
+        }
+        console.log('Landscape',lang,JSON.stringify(measurements));
+        for(const [,body,forecast,margin] of measurements){
+          assert(body>=36&&forecast>=24&&margin>=0,'Both actions and the forecast must fit with a visible hint');
+        }
+        for(const width of [568,480]){
+          await dimensions(width,320);await frame();
+          await visible(action+','+shift+',#inspection-close');
+          await evaluate('document.querySelector("#device-rules-title").scrollIntoView({block:"nearest"})');
+          await frame();await visible('#device-rules-title');
+          await evaluate('document.querySelector(".inspector-body").scrollTop=0');
+        }
+        assert.deepEqual(await now(),near,'rotating or reading the rules cannot take a turn');
+      }
       if(w===960){
         await evaluate('document.querySelector("#timed-reposition").focus()');
         for(const type of ['keyDown','keyUp'])await command('Input.dispatchKeyEvent',
           {type,key:'Enter',code:'Enter',windowsVirtualKeyCode:13,...(type==='keyDown'?{text:'\r'}:{})});
         await settled();
       }else await walk(shift);
+      if(w===390)await dimensions(w,h);
       assert.deepEqual(await position(),[3,3,0]);
       assert(!await shown(shift));
       if(w===1366){
