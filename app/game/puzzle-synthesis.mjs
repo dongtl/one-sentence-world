@@ -157,6 +157,10 @@ export function synthesizePuzzle(context){
     const chart=loomPuzzle({...context,seed:context.seed+(attempt-8)});
     return placePuzzle(chart,context);
   }
+  // All three lamp patterns may already be in the 20-room history.
+  // Try each winch ratio before resuming the ordinary layout search.
+  if(context.target?.noTimers&&(attempt===11||attempt===12))
+    return placePuzzle(balancePuzzle(context),context);
   const program=buildProgram(context);
   // Keep specialist proposals and the existing adjacent-room alternation.
   // A battery run can return to the same work after an intervening room.

@@ -8,7 +8,9 @@ import {captureFact} from '../app/game/facts.mjs';
 import {generateRoom,checkDraft} from '../app/game/harness.mjs';
 import {compilePuzzle} from '../app/game/puzzle-program.mjs';
 import {projectGenerationRecord} from '../app/game/diagnostic-data.mjs';
-import {replay} from '../app/game/engine.mjs';
+import {makeState,replay} from '../app/game/engine.mjs';
+import {walkDevices,walkToExit} from '../app/game/navigation.mjs';
+import {synthesizePuzzle,proceduralDrawings} from '../app/game/puzzle-synthesis.mjs';
 import {modelFromEnvironment} from '../app/server/provider.mjs';
 import {seedlingRun} from '../app/web/offline-demo.mjs';
 import {advanceRun} from '../app/web/progression.mjs';
@@ -63,7 +65,7 @@ test('only consecutive verified profiles count and dedicated choices still win',
   assert(!target(history,{remembered:water}).noTimers);
 });
 
-test('room 13 still has a legal route after the known production, reset and mirror loops are excluded',async()=>{
+function busyHistory(){
   // Campaign 20261224. Preserve this older save independently of future generator changes.
   const rows=[
     ['60f7ffcb04d39c2f','06c62b86358eb32e','exchange+resource+routing+timed','abc','Storm Post','sequence'],
@@ -79,6 +81,11 @@ test('room 13 still has a legal route after the known production, reset and mirr
     ['849af7382be95398','7375cb92ec6e5ff6','resource+routing+spatial+timed','abcd','Tide freight','crossing']
   ].map(([mechanics,strategy,profile,pattern,title,family])=>({v:1,mechanics,strategy,profile,pattern,title,family,
     interactions:4,decisions:3,tier:3,productionChain:title==='Cooling chamber control room',mirrorLoop:title==='Prism return room'}));
+  return rows;
+}
+
+test('room 13 still has a legal route after the known production, reset and mirror loops are excluded',async()=>{
+  const rows=busyHistory();
   const body={...req,index:12,seed:20261224,history:rows},target=directorTarget(body);
   assert(target.noTimers&&target.avoidProduction&&target.avoidMirrorLoop&&target.avoidSwitchLoop);
   const level=await generateRoom(body);
@@ -87,6 +94,47 @@ test('room 13 still has a legal route after the known production, reset and mirr
   assert(level.quality.reversibleRoutes>0&&!level.quality.productionChain);
   assert(!rows.some(h=>h.mechanics===level.quality.mechanics));
   assert(replay(level.room,level.solution,body.remembered).state.won);
+});
+
+test('a saved history containing every loom pattern can still leave by an independent untimed route',async()=>{
+  const rows=busyHistory();
+  // Verified looms from the 20261224 and 29011 campaigns, with all three
+  // patterns deliberately present in one normalized history.
+  for(const [i,mechanics,strategy,pattern,decisions] of [
+    [0,'d7998b8ceaf5c3f8','c49ccef6f233acf2','abcdbe',15],
+    [3,'70412ec08af08588','40151bfa43f22156','abcdbe',16],
+    [6,'f5f1dbbc453cccd8','cd88a3987cd3bd20','abcde',16]
+  ])rows[i]={v:1,mechanics,strategy,profile:'exchange+resource+routing',pattern,productionChain:false,
+    interactions:pattern.length,decisions,tier:3,title:'Starlight loom',family:'routing'};
+  const body={...req,index:12,seed:20261224,history:rows};
+  const level=await generateRoom(body);
+  assert(!rows.some(row=>row.mechanics===level.quality.mechanics));
+  assert.equal(level.impact.type,'required');
+  assert.deepEqual(level.room.timers,[]);
+  assert(level.quality.reversibleRoutes>0);
+  assert(replay(level.room,level.solution,body.remembered).state.won);
+});
+
+test('the backup winch supports both gear ratios and both rewards at every starting charge',()=>{
+  for(const value of [0,1,2,3])for(const attempt of [11,12]){
+    const remembered={...power,value},body={...req,remembered,history:busyHistory(),index:12,seed:20261224};
+    const context={...body,target:directorTarget(body),attempt};
+    const draft=synthesizePuzzle(context);
+    assert.equal(draft.title.en,'Tide scales');
+    const p=compilePuzzle(draft,context);
+    const {room,solution}=checkDraft({...p.room,assets:proceduralDrawings(p.briefs,context)},remembered,[],
+      {protocolVersion:2,library:p.library,plan:{technique:'generated',requireMemory:true}});
+    assert(reviewPuzzle(room,remembered,solution,context).reversibleRoutes>0);
+    const [winch,reverse,gate]=room.objects.slice(2);
+    const operate=(s,path)=>walkDevices(room,s,path.map(i=>[winch,reverse,gate][i]));
+    const fast=attempt===12;
+    const marked=operate(makeState(room,remembered),fast?[0,0,1,0,0]:[0,0,0,1,0,0]);
+    assert.equal(marked.values.power,3);
+    const direct=walkToExit(room,operate(marked,[2]));
+    const saving=walkToExit(room,operate(marked,fast?[1,0,1,0,1,0,2]:[1,0,0,2]));
+    assert(direct?.won&&saving?.won);
+    assert.deepEqual([direct.values.power,saving.values.power],[1,3]);
+  }
 });
 
 test('even an optional timer cannot hide behind an otherwise acceptable untimed solution',async()=>{

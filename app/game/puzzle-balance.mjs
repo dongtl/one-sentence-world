@@ -7,12 +7,14 @@ const action=(when,set,add,zh,en)=>({when,set,add,text:pair(zh,en)});
 
 export const scaleTitle=pair('潮汐天平','Tide scales');
 
-export function balancePuzzle({index,remembered,target,seed}){
+export function balancePuzzle({index,remembered,target,seed,attempt=0}){
   const inherited=target?.deviceRoute==='tune';
+  const battery=target?.noTimers&&remembered.definition.field==='power';
   const label=inherited?'潮汐闸':'潮汐闸 '+index,name=inherited?'Tide gate':'Tide gate '+index;
   // Both ratios can mark 1 and then reach 5. The 3 / 2 ratio makes
   // marking faster but requires three more gear changes to save power.
-  const up=inherited&&seed%4<2?3:2,down=5-up;
+  const highGear=battery?attempt%2===0:inherited&&seed%4<2;
+  const up=highGear?3:2,down=5-up;
   const steps=pair('正转加 '+up+'，反转减 '+down+'。','Forward adds '+up+'. Reverse subtracts '+down+'.');
   const running=[eq('released',1),eq('open',0)];
   const gate=[...running,eq('marked',1)];
@@ -25,10 +27,15 @@ export function balancePuzzle({index,remembered,target,seed}){
       scale:field(5,'潮位','Tide'),marked:field(1,'水位已刻录','Tide marked'),open:field(1,'潮汐闸已开启','Tide gate open')},
     devices:[
       {key:'winch',kind:'crank',label:pair('潮汐绞盘','Tide winch'),
-        hint:pair('凭继承事实用 1 水换 1 电启动。之后每次按当前档位移动指针。第一次到 1 时，再按一次刻录。越界时请换向。',
+        hint:battery?pair('凭继承的 '+remembered.value+' 格电，花 1 水启动并充满电池。按当前档位移动指针，到 1 再按一次刻录。越界时换向。',
+          'Start with the inherited '+remembered.value+' charge. Spend 1 water to fill the battery. Turn in the selected gear. At 1 press again to mark. Reverse at a limit.'):
+          pair('凭继承事实用 1 水换 1 电启动。之后每次按当前档位移动指针。第一次到 1 时，再按一次刻录。越界时请换向。',
           'Use the carried fact to start. Trade 1 water for 1 power. Each turn moves the needle in the selected gear. At 1, press again to mark. Change direction at a limit.'),
         actions:[
-          action([eq('memory',remembered.value),eq('released',0),['water','>=',1]],{released:1},{water:-1,power:1},
+          // Device runs start with two charge. A battery run can start
+          // empty, so its first operation must fund both advertised exits.
+          action([eq('memory',remembered.value),eq('released',0),['water','>=',1]],
+            battery?{released:1,power:3}:{released:1},battery?{water:-1}:{water:-1,power:1},
             '绞盘启动，当前正转。','Winch started in forward gear.'),
           action([...running,eq('scale',1),eq('marked',0)],{marked:1},{},
             '水位已刻录。在 1 花 2 电开闸，或调到 5 免电开闸。','Tide marked. Open at 1 for 2 power, or at 5 for free.'),
