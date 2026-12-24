@@ -457,6 +457,36 @@ function verifiedBeacon(room,fact,graph){
     graph.nodes[e.to].state.values.water===proof.water))return proof;
 }
 
+// A different sprite does not change the collection job. Both stations
+// spend reserves and mark separate bits, then a third requires both.
+// A return mirror gives a resource back, unlike the processing bench.
+function collectionJob(room,fact,steps){
+  const memory=fact.definition.field;
+  const spends=({delta})=>delta.water<0||delta.power<0;
+  const source=step=>step.ranges.has(memory);
+  if(steps.some(s=>s.object.kind==='pump'&&source(s))&&
+     steps.some(s=>s.object.kind==='console'&&spends(s)))return true;
+  const jobs=[];
+  for(const step of steps){
+    if(!spends(step))continue;
+    for(const [id,value] of Object.entries(step.operation.set)){
+      if(value===1&&room.fields[id].max===1&&step.ranges.get(id)?.[1]===0&&
+        id!==memory&&!room.timers.includes(id))jobs.push({step,id});
+    }
+  }
+  for(const {step:collector,id:x} of jobs){
+    const range=collector.ranges.get(memory);
+    if(!range||range[0]!==fact.value||range[1]!==fact.value)continue;
+    for(const {step:bench,id:y} of jobs){
+      if(x===y||collector.object===bench.object)continue;
+      if(['water','power'].some(k=>bench.delta[k]>0||bench.operation.add[k]>0))continue;
+      if(steps.some(s=>s.object!==collector.object&&s.object!==bench.object&&
+        s.ranges.get(x)?.[0]===1&&s.ranges.get(y)?.[0]===1))return true;
+    }
+  }
+  return false;
+}
+
 export function analyzePuzzle(room,fact,solution,{maxStates=16000,checkTrades=false,checkKiln=false,checkSprint=false,checkBells=false,checkCargo=false,bloomRoute,deviceRoute,journey,checkPulse=false,checkBeacon=false,checkPayment=false,checkPrism=false}={}) {
   if(!Number.isInteger(maxStates)||maxStates<1||maxStates>16000)fail('玩法分析预算无效');
   let terrainUsed=false;
@@ -609,9 +639,7 @@ export function analyzePuzzle(room,fact,solution,{maxStates=16000,checkTrades=fa
     new Set(object.actions.filter(action=>Object.hasOwn(action.set,id)).map(action=>action.set[id])).size>1)).length;
   // Read the actual winning operations. Extra converter visits, cosmetic names,
   // or a different order do not hide the same pair of mandatory jobs.
-  const productionChain=!resets&&!terrainUsed&&selectedOperations.some(({object,operation})=>object.kind==='pump'&&
-    operation.when.some(([id])=>id===fact.definition.field))&&
-    selectedOperations.some(({object,delta})=>object.kind==='console'&&(delta.water<0||delta.power<0));
+  const productionChain=!resets&&!terrainUsed&&collectionJob(room,fact,selectedOperations);
   const ferry=terrainUsed&&!resets&&verifyFerry(room,graph,{checkPayment});
   const cargo=checkCargo&&!resets&&verifyCargo(room,fact,graph,token=>graphFor(room,token,maxStates),maxStates);
   const pulse=checkPulse&&!resets&&verifiedPulse(room,fact,graph);

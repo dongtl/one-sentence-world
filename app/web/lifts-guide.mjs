@@ -66,7 +66,7 @@ export function renderLifts(run,en,selected,busy,routes){
   for(const b of el('lift-keys').children){
     const i=Number(b.dataset.stop);
     b.hidden=lost||phase===3||(!phase?i!==3:ready?i<4||i>6&&!(aligned&&i===7):i!==(missed?7:8));
-    if(b.hidden){delete b.dataset.objectId;continue;}
+    if(b.hidden){delete b.dataset.objectId;delete b.dataset.ready;continue;}
     const o=room.objects[i-1];
     b.dataset.objectId=o.id;
     b.disabled=busy||(ready&&!allowed(i));

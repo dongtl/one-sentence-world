@@ -72,6 +72,10 @@ try{
     }
     assert(!await evaluate('document.querySelector("#inspection-action").disabled'),'Blocked #'+n);
     await click(action);await settled();
+    if(n===7&&await shown(marker(8))&&await evaluate('document.documentElement.dataset.playLayout==="narrow"')){
+      assert.equal(await evaluate('document.activeElement?.dataset.stop??null'),'8','Dispatch and retry must focus the receipt');
+      await visible(marker(8));
+    }
   }
   const chart='#lift-tools',status='#lift-status',now='#lift-floors';
   const floors=()=>evaluate('[...document.querySelectorAll("#lift-floors [aria-current=true]")].map(e=>e.textContent).join("")');

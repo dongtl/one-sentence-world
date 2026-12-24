@@ -1030,7 +1030,7 @@ function revealGuide(focus=true){
   const target=guide.hidden||fired?boardWrap:guide;
   target.scrollIntoView({block:'start'});
   const next=guide.hidden||fired?boardWrap.querySelector('[data-kind="exit"]'):
-    guide.querySelector('button[data-ready="true"]')??guide.querySelector('button:not([hidden])');
+    guide.querySelector('button[data-ready="true"]:not([hidden]):enabled')??guide.querySelector('button:not([hidden]):enabled');
   if(focus)(next??element('board')).focus({preventScroll:true});
 }
 

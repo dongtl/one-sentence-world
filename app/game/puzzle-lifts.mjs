@@ -104,12 +104,13 @@ const cache=new WeakMap();
 export function liftChart({room,startFact,index,seed}){
   if(startFact?.definition?.field!=='power'||room?.memoryFacts?.at(-1)?.property!=='delivered'||
     ![7,8].includes(room.objects.length))return;
-  const known=cache.get(room);
-  if(known?.fact===startFact&&known.index===index&&known.seed===seed)return known.chart;
+  const known=cache.get(room),charge=startFact.value;
   const timed=room.objects.length===8,ctx={remembered:startFact,index,seed,target:{factRoute:timed?'timed':'routing'}};
-  let chart;
+  let chart,rules;
   try{
-    const rules=programRules(room);
+    rules=programRules(room);
+    if(known?.fact===startFact&&known.index===index&&known.seed===seed&&
+      known.charge===charge&&known.rules===rules)return known.chart;
     for(const spec of liftOptions(startFact.value)){
       const plan=compilePuzzle(liftPuzzle(ctx,spec),ctx);
       if(programRules(plan.room)===rules){
@@ -117,6 +118,6 @@ export function liftChart({room,startFact,index,seed}){
       }
     }
   }catch{/* Unrelated programs keep the ordinary inspector. */}
-  cache.set(room,{fact:startFact,index,seed,chart});
+  cache.set(room,{fact:startFact,index,seed,charge,rules,chart});
   return chart;
 }

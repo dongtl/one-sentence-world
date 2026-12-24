@@ -64,9 +64,12 @@ test('recent winning operations, including older history, count for four rooms o
   assert(!directorTarget({...ctx,director:undefined}).avoidProduction);
 });
 
-test('simulated designer gets actionable feedback and both client and server reject renamed repeated work',async()=>{
+for(const change of ['title','collector kind','both kinds'])
+test('simulated designer revises repeated work on server and client after changing '+change,async()=>{
   const program=old();
-  program.title={zh:'气泡迷宫',en:'Bubble maze'};
+  if(change==='title')program.title={zh:'气泡迷宫',en:'Bubble maze'};
+  else program.devices[0].kind='relay';
+  if(change==='both kinds')program.devices[1].kind='crank';
   const before=checked(program,ctx);
   assert.throws(()=>reviewPuzzle(before.room,ctx.remembered,before.solution,ctx),/collector.*console/i);
   let n=0;
@@ -94,6 +97,19 @@ test('simulated designer gets actionable feedback and both client and server rej
 });
 
 const visit=(room,state,...ns)=>walkDevices(room,state,ns.map(n=>room.objects[n-1]));
+test('lift instruments follow in-place changes to drive rules and starting charge',async()=>{
+  const {liftChart}=await import('../app/game/puzzle-lifts.mjs');
+  const {liftsRun}=await import('../app/web/offline-demo.mjs');
+  const run=liftsRun(),chart=liftChart(run);
+  const drive=run.room.objects[4].actions[0].add;
+  drive[chart.fields.a]=-1;
+  assert(!liftChart(run),'stale drive controls');
+  drive[chart.fields.a]=1;
+  assert(liftChart(run));
+  run.startFact.value=0;
+  assert(!liftChart(run),'stale starting charge');
+});
+
 test('restore truthful lift labels and reject a fake delivery after reloading',async()=>{
   const {liftChart}=await import('../app/game/puzzle-lifts.mjs');
   const {liftsRun}=await import('../app/web/offline-demo.mjs');
