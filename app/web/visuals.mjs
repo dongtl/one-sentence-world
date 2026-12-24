@@ -6,6 +6,7 @@ import { ASSET_PALETTE } from '../game/schema.mjs';
 import { resolveSceneColor } from './themes.mjs';
 import { plateFilm } from '../game/puzzle-plate.mjs';
 import { winches } from '../game/puzzle-convoy.mjs';
+import { readCars } from '../game/puzzle-yard.mjs';
 const contextThemes=new WeakMap();
 const ink=(ctx,color)=>resolveSceneColor(color,contextThemes.get(ctx)??'forest');
 
@@ -602,6 +603,47 @@ function drawCoil(ctx,weight,marks){
 // their individual next directions. A bar means the car is at its stop.
 // The sky advances only on a game turn. The first shutter spends one
 // tick, so the second arc starts at first.beat - 1, above the first lens.
+// The upper wall stays outside the walkable grid. A tanker has a round
+// drum and a charging car has a square battery, in every palette.
+function drawYard(ctx,chart,v){
+  const {ink:dark,mint,gold,water}=colors,rail='#819399',steel='#31463d';
+  ctx.save();
+  for(let x=7;x<540;x+=16)stripe(ctx,x,46,7,11,steel);
+  stripe(ctx,0,47,540,3,rail);stripe(ctx,0,54,540,2,rail);
+  if(v[chart.fields.sent]){ctx.restore();return}
+  const wheels=x=>{
+    for(const dx of [-23,23]){
+      circle(ctx,x+dx,42,7,dark);circle(ctx,x+dx,42,4,rail);circle(ctx,x+dx,42,1.6,dark);
+    }
+    box(ctx,x-36,33,72,6,2,dark,rail);
+  };
+  stripe(ctx,100,35,366,4,dark);
+  const cars=readCars(v,chart.fields);
+  for(let i=0;i<4;i++){
+    const x=138+88*i;
+    wheels(x);
+    if(cars[i]==='W'){
+      box(ctx,x-11,4,22,8,2,steel,water);
+      box(ctx,x-34,9,68,24,11,water,dark);
+      for(const dx of [-20,16])stripe(ctx,x+dx,10,4,22,steel);
+      stripe(ctx,x-11,14,22,3,'#f0f3fa');
+      stripe(ctx,x-11,26,22,3,steel);
+    }else{
+      box(ctx,x-32,10,64,23,3,gold,dark);
+      for(const dx of [-23,12])stripe(ctx,x+dx,5,11,5,rail);
+      stripe(ctx,x-23,19,12,4,dark);
+      stripe(ctx,x+10,19,13,4,dark);stripe(ctx,x+15,15,4,12,dark);
+    }
+  }
+  wheels(487);
+  box(ctx,451,19,70,15,4,steel,mint);
+  box(ctx,453,6,32,27,3,steel,mint);
+  stripe(ctx,459,10,19,12,water);stripe(ctx,468,10,3,12,steel);
+  stripe(ctx,499,9,11,10,rail);stripe(ctx,495,6,19,5,steel);
+  circle(ctx,519,24,4,gold);
+  ctx.restore();
+}
+
 function drawComet(ctx,room,chart,v){
   const f=chart.fields,count=v[f.clock],track=v[f.track],shots=v[f.shots];
   const route=track===1?chart.water:chart.power;
@@ -719,7 +761,7 @@ function drawTram(ctx,powered){
   for(const x of [18,42])circle(ctx,x,42,4,powered?'#ffffda':navy);
 }
 
-export function paintBoard(canvas, room, state, theme='forest', route, boats, cargo, beam, kiln, bells, sky, plate, convoy, selected, shift, lifts, comet) {
+export function paintBoard(canvas, room, state, theme='forest', route, boats, cargo, beam, kiln, bells, sky, plate, convoy, selected, shift, lifts, comet, yard) {
   const width = room.grid[0].length * cell;
   const height = room.grid.length * cell;
   const pixelRatio = Math.min(window.devicePixelRatio || 1, 2.5);
@@ -764,6 +806,7 @@ export function paintBoard(canvas, room, state, theme='forest', route, boats, ca
   }
 
   if(comet)drawComet(ctx,room,comet,state.values);
+  if(yard)drawYard(ctx,yard,state.values);
   const exitOpen = testConditions(room.exit.when, state.values);
   ctx.save();
   ctx.translate(room.exit.at[0] * cell, room.exit.at[1] * cell);

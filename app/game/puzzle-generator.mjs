@@ -5,6 +5,7 @@ import {compilePuzzle} from './puzzle-program.mjs';
 import {expandStarPlate} from './puzzle-plate.mjs';
 import {expandShift} from './puzzle-shift.mjs';
 import {expandLifts} from './puzzle-lifts.mjs';
+import {expandYard} from './puzzle-yard.mjs';
 import {expandComet} from './puzzle-comet.mjs';
 import {expandConvoy} from './puzzle-convoy.mjs';
 import {expandSkyRelay} from './puzzle-sky.mjs';
@@ -69,7 +70,7 @@ export async function generatePuzzleRoom(request,{provider,onProgress,signal,onD
     attempts.push({source,accepted:true,reason:source==='model'?'模型规则与玩法验收通过':'内置程序与玩法验收通过'});
     delivered={...level,source,protocolVersion:2,qualityVersion:1,attempts,collaboration,diagnosticId:diagnosticId??null,
       ...(request.director?{director:readDirectorContract(director)}:{}),
-      provenance:{source,model:source==='model'?String(provider?.modelName??'custom-provider'):null,promptVersion:'puzzle-director-v31'}};
+      provenance:{source,model:source==='model'?String(provider?.modelName??'custom-provider'):null,promptVersion:'puzzle-director-v32'}};
     return delivered;
   }
   try{
@@ -87,7 +88,8 @@ export async function generatePuzzleRoom(request,{provider,onProgress,signal,onD
             ?{...designContract,...lastEvidence}:lastEvidence;
           const proposal=await provider.planPuzzle({...context,attempt,feedback:feedback??seedFeedback,
             feedbackEvidence,previous},activeSignal);
-          const program=proposal&&Object.hasOwn(proposal,'comet')?expandComet(proposal,context):
+          const program=proposal&&Object.hasOwn(proposal,'yard')?expandYard(proposal,context):
+            proposal&&Object.hasOwn(proposal,'comet')?expandComet(proposal,context):
             proposal&&Object.hasOwn(proposal,'twinLifts')?expandLifts(proposal,context):
             proposal&&Object.hasOwn(proposal,'tramShift')?expandShift(proposal,context):
             proposal&&Object.hasOwn(proposal,'canalConvoy')?expandConvoy(proposal,context):
@@ -117,16 +119,22 @@ export async function generatePuzzleRoom(request,{provider,onProgress,signal,onD
     // A return to the observatory and a linear tuning job have different
     // visit patterns, yet both make the player start again after one move.
     const separateResets=request.director?.mode==='auto'&&remembered.definition.field==='power'&&
-      target.factRoute==='timed'&&visits?.reset&&!target.reserve&&!target.usesPulse;
+      (target.factRoute==='timed'||target.avoidSwitchLoop)&&visits?.reset&&!target.reserve&&!target.usesPulse;
     const limit=128;
     let first,selected,alternatives=0;
-    for(let attempt=0;attempt<limit&&alternatives<2;attempt++){
+    for(let attempt=0;attempt<limit;attempt++){
+      // Late success on one grammar can skip every compact layout of
+      // the other. Try the base and exchange versions of the compact
+      // layout if both regular alternatives failed after a late success.
+      const compact=separateResets&&first?.number>1&&alternatives>=2&&alternatives<4;
+      if(alternatives>=2&&!compact)break;
       signal?.throwIfAborted();
       let candidate;
       try{
-        const trial={...context,attempt};
+        const trial={...context,attempt:compact?1:attempt};
         if(first)alternatives++;
-        const program=first?synthesizeAlternative(trial,visits,alternatives):synthesizePuzzle(trial);
+        const variant=compact?alternatives-2:alternatives;
+        const program=first?synthesizeAlternative(trial,visits,variant):synthesizePuzzle(trial);
         const plan=compilePuzzle(program,context);
         const assets=proceduralDrawings(plan.briefs,trial);
         const room=validateRoom({...plan.room,assets},{library:plan.library});

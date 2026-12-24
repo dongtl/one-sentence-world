@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Dong.
 import {crowdedProfile,deviceKey,reserveKey,historyFamily,puzzleTarget,readPuzzleHistory,wasProduction} from './puzzle-quality.mjs';
 import {recentLinearReset} from './puzzle-comet.mjs';
+import {recentSwitchLoop} from './puzzle-yard.mjs';
 import {tideLockTitle} from './puzzle-tide.mjs';
 import {harborTarget} from './harbors.mjs';
 export const DIRECTOR_MODES=['auto','exchange','routing','timed','reset','spatial'];
@@ -177,6 +178,8 @@ export function directorTarget(context){
     const secondaryPacks=factRoute==='spatial'?[['exchange'],['routing'],[],['timed'],['exchange','routing'],['exchange','timed']]:
       factRoute==='reset'?[[],['routing'],['timed'],['exchange'],['exchange','routing'],['exchange','timed']]:null;
     return {...target,factRoute,tags:[factRoute,'resource'],...(secondaryPacks?{secondaryPacks}:{}),
+      ...(context.director&&factRoute==='routing'&&context.remembered.definition.field==='power'&&
+        recentSwitchLoop(readPuzzleHistory(context.history))?{avoidSwitchLoop:true}:{}),
       ...(context.director&&factRoute==='timed'&&context.remembered.definition.field==='power'&&
         recentLinearReset(readPuzzleHistory(context.history))?{avoidLinearReset:true}:{}),
         ...(context.director&&context.remembered.definition.field==='power'&&recent.slice(-4).some(wasProduction)

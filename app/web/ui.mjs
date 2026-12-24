@@ -19,6 +19,7 @@ import { BACKUP_KEY, SAVE_KEY, loadSavedRun, persistSavedRun } from './saves.mjs
 import { attachAudioControls } from './audio-ui.mjs';
 import {buildRunDiagnostic} from './diagnostics.mjs';
 import {shiftChart} from '../game/puzzle-shift.mjs';
+import {yardChart} from '../game/puzzle-yard.mjs';
 import {cometChart} from '../game/puzzle-comet.mjs';
 import {activeLens,shotPreview} from './comet-guide.mjs';
 import {liftChart} from '../game/puzzle-lifts.mjs';
@@ -81,7 +82,7 @@ const arrows = {
 };
 
 const example = new URLSearchParams(location.search).get('demo');
-const demo = ['seedling','prism','depot','balance','echo','loom','tram','shift','bells','sky','plate','lifts','comet','banks','convoy','kiln','tide','garden','pollen','winter','ferry','harbor','rain','aurora'].includes(example)
+const demo = ['seedling','prism','depot','balance','echo','loom','tram','shift','bells','sky','plate','lifts','comet','yard','banks','convoy','kiln','tide','garden','pollen','winter','ferry','harbor','rain','aurora'].includes(example)
   ? await (await import('./offline-demo.mjs'))[example+'Run']() : null;
 if (demo) {
   const back = document.createElement('a');
@@ -269,7 +270,7 @@ function draw() {
   const boats=run.verification?.source==='offline'?run.verification.quality?.ferry:null;
   paintBoard(canvas,run.room,run.current,themeController.current(),routeOverlay,boats,cargoInstruments(run.verification),
     prismRay(run.room,run.current,run.verification?.quality?.prism),run.verification?.quality?.kiln,run.verification?.quality?.bells,skyChart(run),plateChart(run),
-    convoyChart(run),selected,shiftChart(run),liftChart(run),cometChart(run));
+    convoyChart(run),selected,shiftChart(run),liftChart(run),cometChart(run),yardChart(run));
 }
 
 function placeMarker(node, room, x, y) {
@@ -1030,6 +1031,7 @@ function showError(message) {
 const narrowLayout=()=>document.documentElement.dataset.playLayout==='narrow';
 function guidedRoom(){
   const quality=run.verification?.quality;
+  if(yardChart(run))return 'yard-tools';
   if(cometChart(run))return 'comet-tools';
   if(liftChart(run))return 'lift-tools';
   if(shiftChart(run))return 'shift-tools';
@@ -1042,7 +1044,7 @@ function revealGuide(focus=true){
   if(!guidedRoom()||run.current.won||!narrowLayout()||document.querySelector('dialog[open]'))return;
   if(focus||!selected)playPanels.close({restoreFocus:false});
   const guide=element(guidedRoom());
-  const fired=['bell-tools','kiln-tools','sky-tools','plate-tools','convoy-tools','shift-tools','lift-tools','comet-tools'].includes(guide.id)&&testConditions(run.room.exit.when,run.current.values);
+  const fired=['bell-tools','kiln-tools','sky-tools','plate-tools','convoy-tools','shift-tools','lift-tools','comet-tools','yard-tools'].includes(guide.id)&&testConditions(run.room.exit.when,run.current.values);
   const target=guide.hidden||fired?boardWrap:guide;
   target.scrollIntoView({block:'start'});
   const next=guide.hidden||fired?boardWrap.querySelector('[data-kind="exit"]'):
@@ -1259,7 +1261,7 @@ function revealPreview(record) {
   const flower=run.verification?.quality?.bloomRoute;
   const quality=run.verification?.quality;
   const warning=!won&&(!branch||branch.stranded)&&(flower||trade||run.verification?.reserve||guidedRoom()||quality?.deviceRoute||quality?.journey||quality?.ferry||quality?.cargo||currentResetChoices()!==null)&&
-    resetWarning(run.room,fact,run.verification,language,undefined,run.current,skyChart(run),plateChart(run),cometChart(run));
+    resetWarning(run.room,fact,run.verification,language,undefined,run.current,skyChart(run),plateChart(run),cometChart(run),yardChart(run));
   element('preview-consequence').classList.toggle('unwinnable',Boolean(warning));
   if(warning){
     element('preview-consequence').textContent=warning;
@@ -1438,7 +1440,7 @@ element('plate-keep').addEventListener('click',()=>{
 element('sky-wait').addEventListener('click',()=>act({type:'wait'}));
 element('bell-wait').addEventListener('click',()=>act({type:'wait'}));
 element('wait-turn').addEventListener('click',()=>act({type:'wait'}));
-element('comet-target').addEventListener('click',event=>{
+for(const id of ['comet-target','yard-action'])element(id).addEventListener('click',event=>{
   const command=event.currentTarget.dataset.command;
   if(command==='memory')focusMemory();
   if(command==='restart')element('restart-room').click();
@@ -1460,7 +1462,7 @@ const ferryComparison=attachFerryComparison(()=>{
   if(awaitingInput()||walking.active())return null;
   return {run,language};
 });
-for(const id of ['ferry-guide','cargo-guide','pulse-guide','beacon-guide','prism-guide','kiln-tools','bell-tools','sky-tools','plate-tools','convoy-tools','shift-tools','lift-tools','comet-tools'])element(id).addEventListener('click',event=>{
+for(const id of ['ferry-guide','cargo-guide','pulse-guide','beacon-guide','prism-guide','kiln-tools','bell-tools','sky-tools','plate-tools','convoy-tools','shift-tools','lift-tools','comet-tools','yard-tools'])element(id).addEventListener('click',event=>{
   const button=event.target.closest('button[data-object-id]');
   if(button&&!button.hidden)selectDevice(button.dataset.objectId,button);
 });
@@ -1576,7 +1578,7 @@ window.addEventListener('resize',()=>{
   const narrow=narrowLayout();
   // Reflow between two phone widths can anchor the choice under the
   // sticky toolbar. Ignore height-only resizes from the soft keyboard.
-  const reshaped=(atBeaconChoice(run)||run.verification?.quality?.prism||run.verification?.quality?.kiln||run.verification?.quality?.bells||skyChart(run)||plateChart(run)||convoyChart(run)||shiftChart(run)||liftChart(run)||cometChart(run))&&window.innerWidth!==lastPlayWidth;
+  const reshaped=(atBeaconChoice(run)||run.verification?.quality?.prism||run.verification?.quality?.kiln||run.verification?.quality?.bells||skyChart(run)||plateChart(run)||convoyChart(run)||shiftChart(run)||liftChart(run)||cometChart(run)||yardChart(run))&&window.innerWidth!==lastPlayWidth;
   if(narrow&&(!wasNarrow||reshaped)&&!walking.active())requestAnimationFrame(()=>revealGuide(false));
   lastPlayWidth=window.innerWidth;
   wasNarrow=narrow;

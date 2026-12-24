@@ -9,6 +9,7 @@ import {bellSites} from '../game/puzzle-bells.mjs';
 import {plateOffer} from '../game/puzzle-plate.mjs';
 import {shiftOffer} from '../game/puzzle-shift.mjs';
 import {liftOffer,liftOptions} from '../game/puzzle-lifts.mjs';
+import {yardOffer,manifests} from '../game/puzzle-yard.mjs';
 import {cometOffer,tracks} from '../game/puzzle-comet.mjs';
 import {convoyOffer} from '../game/puzzle-convoy.mjs';
 import {skyOffer} from '../game/puzzle-sky.mjs';
@@ -169,6 +170,7 @@ export function modelFromEnvironment(env, request = fetch) {
         deviceSlots:[[3,1],[6,1],[3,4],[6,4]]}:null;
       const shift=shiftOffer({index,target,director,remembered});
       const lifts=liftOffer({target,history,director,remembered});
+      const yard=yardOffer({target,history,director,remembered});
       const comet=cometOffer({target,director,remembered});
       const bells=target?.useBells?bellSites({index,seed,remembered}):null;
       const sites=bells??optical??post;
@@ -248,6 +250,8 @@ export function modelFromEnvironment(env, request = fetch) {
           ? 'Compare with variety.lastVisits even across families. reset marks a one-fact reset in the preceding verified solution. returnVisit means revisiting a device after another station within one life. If the contract allows, vary one of these decisions. An extra station in a straight line or pressing the same button twice does not count. Preserve the requested challenge.'
           : '',
         target?.avoidProduction?'One of the last four rooms used a memory-gated collector and a consuming console. Do a different job, even if a switch, timer or converter intervened. Keep the requested routing or deadline.':'',
+        target?.avoidSwitchLoop?'Avoid the old charge reset that goes selector, tuner, selector, stabilizer and seal. Replaying that route still counts even if a different solution is shorter.':'',
+        yard?'You may instead submit only {"yard":ORDER}. Choose an exact ORDER from '+JSON.stringify(manifests)+'. W = tank, P = battery. Select the arrangement and both player objectives. Adjacent swaps must turn start into the chosen order. Keeping water or power determines the order and full reward.':'',
         comet?'Avoid a one-way timed reset after charging. Design another timed job, or return only {"comet":PAIR}. Choose one exact PAIR from '+JSON.stringify(tracks)+
           '. Each string is an ordered pair of lenses for two exact shutter times after keeping that reserve. 57 and 75 cross the sky. 56 and 76 finish in the center. Decide which reward should require the longer trip.':'',
         lifts?'You may instead return only {"twinLifts":PAIR}. Choose one exact PAIR from '+JSON.stringify(liftOptions(remembered.value))+

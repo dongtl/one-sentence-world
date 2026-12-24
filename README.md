@@ -92,6 +92,18 @@ Try the [Pressure tram](http://127.0.0.1:4173/?demo=shift). You carried **3 char
 
 This offline example has a separate save. From room 9, automatic mode tries this rule first for ordinary tram jobs. A model can submit `tramShift` to choose the coil order, a target of 10 or 11 and the ticket stop. General model programs and fallback rooms must also pass delivery and retry checks. Run `npm run verify:shift` to check both languages, all three themes, touch controls and both rewards.
 
+### Switchyard
+
+[Play Switchyard](http://127.0.0.1:4173/?demo=yard) with a separate offline save. Two tankers and two battery cars are waiting at the top of the map. Your one fact picks the order.
+
+1. Get both orders at **#3**. Keep water or charge through a reset, then return to #3 to load. The water order pays 3 water and 1 charge. The charge order pays 1 water and 3 charge.
+2. Match the train on the left to the order on the right. **#4, #5 and #6** swap cars 1 and 2, 2 and 3, or 3 and 4 respectively. Select a lever to preview a swap, then approach and use it. Matching cars stay put. Repeat a swap to reverse it.
+3. **Dispatch at #7** when the order matches, then reach the exit. Keeping just the dispatch receipt loses the train's other state.
+
+![The train, its order and the preview of swapping the first two cars at lever 4.](docs/images/ui-v048-yard-en.png)
+
+Automatic charge routing checks the last 12 rooms for a familiar selector job. The verifier replays the old switch order when that challenge recurs. The designer can propose a different puzzle or use `yard` to choose one of 12 starting trains and paired orders. Each proposal must pass the ordinary checks. Run `npm run verify:yard` to exercise both routes.
+
 ### Comet snapshots
 
 [Try the observatory](http://127.0.0.1:4173/?demo=comet) with a separate offline save. The charge you brought into the room affects when the comet passes each lens. Split the beam at #3, reset with one true sentence about water or charge, then start the clock at #4.

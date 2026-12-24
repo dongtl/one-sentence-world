@@ -18,6 +18,7 @@ import {skyPuzzle} from '../game/puzzle-sky.mjs';
 import {bellsPuzzle} from '../game/puzzle-bells.mjs';
 import {shiftPuzzle} from '../game/puzzle-shift.mjs';
 import {liftPuzzle} from '../game/puzzle-lifts.mjs';
+import {yardPuzzle} from '../game/puzzle-yard.mjs';
 import {cometPuzzle} from '../game/puzzle-comet.mjs';
 import {tramPuzzle} from '../game/puzzle-tram.mjs';
 import {kilnPuzzle} from '../game/puzzle-kiln.mjs';
@@ -48,6 +49,8 @@ export const echoRun=()=>demoRun(placeEcho,'echo-demo-v1',4);
 export const loomRun=()=>demoRun(placed(loomPuzzle),'loom-demo-v1',5,'resource_power');
 export const kilnRun=()=>demoRun(kilnPuzzle,'kiln-demo-v1',5,'resource_water',
   {factRoute:'exchange',reserve:'mix',useKiln:true,tags:['exchange','resource'],minDecisions:2},20261204,4);
+export const yardRun=()=>demoRun(c=>yardPuzzle(c,{start:'WPPW',water:'WWPP',power:'PPWW'}),'yard-demo-v1',5,
+  'resource_power',{factRoute:'routing',tags:['routing','resource','reset'],requiresReversibleRouting:true,minDecisions:2},29013,19);
 export const cometRun=()=>demoRun(c=>cometPuzzle(c,{water:'57',power:'76'}),'comet-demo-v1',5,
   'resource_power',{factRoute:'timed',tags:['timed','resource','reset'],requiresTimeWindow:true,minDecisions:2},29013,16);
 export function liftsRun(){
