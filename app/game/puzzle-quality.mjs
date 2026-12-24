@@ -4,7 +4,6 @@ import {advance,makeState,isBeside,testConditions,replay} from './engine.mjs';
 import {analyzeOrdering} from './puzzle-ordering.mjs';
 import {buildPuzzleGraph,needsEdge} from './puzzle-graph.mjs';
 import {resetOutcomes} from './reset-outcomes.mjs';
-import {repeatsChargeRoute} from './puzzle-comet.mjs';
 import {copiedSwitchRoute} from './puzzle-yard.mjs';
 import {copiedMirrorRoute} from './puzzle-skyline.mjs';
 import {straightGateRun,repeatedShoreTrade} from './puzzle-freight.mjs';
@@ -141,8 +140,9 @@ export function readPuzzleHistory(input) {
     Number.isInteger(item.interactions)&&item.interactions>=0&&item.interactions<=200&&
     Number.isInteger(item.decisions)&&item.decisions>=0&&item.decisions<=10000&&
     Number.isInteger(item.tier)&&item.tier>=1&&item.tier<=4&&typeof item.title==='string'&&item.title.length<=100)
-    .map(({v,mechanics,strategy,profile,interactions,decisions,tier,title,family,pattern,productionChain,tradeChoice,kiln,sprint,bells,bloomRoute,ferryChoice,cargoField,beaconLight,devicePair,deviceChoice,canalJob,mirrorLoop,gateRun,liftStop})=>({v,mechanics,strategy,profile,interactions,decisions,tier,title,...patternEntry(pattern),...chainEntry(productionChain),...bloomEntry(bloomRoute),...lightEntry(beaconLight),...pairEntry(devicePair),...choiceEntry(deviceChoice),
+    .map(({v,mechanics,strategy,profile,interactions,decisions,tier,title,family,pattern,productionChain,tradeChoice,kiln,sprint,bells,bloomRoute,ferryChoice,cargoField,beaconLight,devicePair,deviceChoice,canalJob,mirrorLoop,gateRun,chargeReplay,liftStop})=>({v,mechanics,strategy,profile,interactions,decisions,tier,title,...patternEntry(pattern),...chainEntry(productionChain),...bloomEntry(bloomRoute),...lightEntry(beaconLight),...pairEntry(devicePair),...choiceEntry(deviceChoice),
       ...liftEvidence(liftStop),
+      ...(chargeReplay===true&&profile.split('+').includes('timed')?{chargeReplay:true}:{}),
       ...(typeof gateRun==='boolean'&&profile.split('+').includes('spatial')?{gateRun}:{}),
       ...(mirrorLoop===true&&profile.split('+').includes('routing')?{mirrorLoop:true}:{}),
       ...(profile.split('+').includes('spatial')&&['convoy','device','other'].includes(canalJob)?{canalJob}:{}),
@@ -173,6 +173,7 @@ export function puzzleHistoryEntry(proof,brief={},room,startFact) {
     !proof.tags.includes('spatial')&&!proof.resetRequired&&copiedMirrorRoute(room,startFact);
   return {v:1,mechanics:proof.mechanics,strategy:proof.strategy,profile:proof.tags.join('+'),...patternEntry(proof.pattern),...chainEntry(proof.productionChain),
     ...(mirrorLoop?{mirrorLoop:true}:{}),
+    ...(proof.chargeReplay?{chargeReplay:true}:{}),
     ...(startFact?.definition?.field==='power'&&junction?.startsWith('junction_')?
       liftEvidence(startFact.value+junction.slice(9)):{}),
     ...(room?.timers?.length&&startFact&&proof.tags.includes('spatial')?{gateRun:straightGateRun(room,startFact)}:{}),
@@ -189,6 +190,44 @@ export function puzzleHistoryEntry(proof,brief={},room,startFact) {
 }
 
 function graphFor(room,fact,maxStates){return buildPuzzleGraph(room,fact,maxStates,floorAreas);}
+
+// Follow one preparation, a charge reset, then two or three other distinct
+// stations. The shared graph includes every reachable operating tile and
+// wait, even when the shortest solution avoids resetting entirely.
+export function repeatsChargeRoute(room,fact,graph=graphFor(room,fact,16000)){
+  const {nodes,distanceWithoutReset}=graph;
+  const flags=new Map(room.objects.map(({id},i)=>[id,1<<i]));
+  const seen=new Set(),queue=[],forks=new Map();
+  function visit(index,mask,count,kept){
+    if(kept&&distanceWithoutReset[index]>4-count)return;
+    // At most fourteen devices. Count is determined by the mask.
+    const key=(index*16384+mask)*2+Number(kept);
+    if(seen.has(key))return;
+    seen.add(key);
+    queue.push({index,mask,count,kept});
+  }
+  visit(0,0,0,false);
+  for(const {index,mask,count,kept} of queue){
+    const {state,edges}=nodes[index];
+    if(state.won&&kept&&count>=3)return true;
+    for(const {to,action} of edges){
+      if(action.type==='interact'){
+        const bit=flags.get(action.id);
+        if((mask&bit)||count===(kept?4:1))continue;
+        visit(to,mask|bit,count+1,kept);
+      }else if(action.type==='restore'){
+        if(kept||count!==1||action.fact.field!=='power'||state.values.power===nodes[0].state.values.power||
+          distanceWithoutReset[to]>3)continue;
+        // A resource reset drops every other field. The two amounts
+        // determine both outcomes, independently of time and position.
+        const pair=state.values.water*4+state.values.power;
+        if(!forks.has(pair))forks.set(pair,resetOutcomes(room,state));
+        if(!forks.get(pair))visit(to,mask,count,true);
+      }else visit(to,mask,count,kept);
+    }
+  }
+  return false;
+}
 
 // Use actual arrival and first-match effects, never the saved brief or
 // solution. Only display a prediction at a fork that commits to one payout.
@@ -666,6 +705,7 @@ export function analyzePuzzle(room,fact,solution,{maxStates=16000,checkTrades=fa
   const repeated=balances&&forcedTradeStation(room,graph,selectedOperations);
   return {version:1,exhaustive:true,states:graph.nodes.length,interactions,decisions:decisions.length,productionChain,
     ...(repeated?{repeatedTrade:repeated}:{}),
+    ...(fact?.definition?.field==='power'&&tags.includes('timed')&&repeatsChargeRoute(room,fact,graph)?{chargeReplay:true}:{}),
     ...(cargo?{cargo}:{}),
     ...(pulse?{pulse}:{}),
     ...(beacon?{beacon}:{}),
@@ -755,7 +795,7 @@ export function reviewPuzzle(room,fact,solution,{history=[],target,maxStates}={}
     if(!resetOutcomes(room,split))
       fail('最近已做过单线计时重置。Replace the one-way reset. Give water and charge distinct winning paths and rewards or design a different timed job.');
   }
-  if(target?.avoidChargeReplay&&repeatsChargeRoute(room,fact))
+  if(target?.avoidChargeReplay&&proof.chargeReplay)
     fail('旧的蓄能路线仍然可用。The player can still prepare, keep charge and visit two or three new stations to win. Change the job or offer two winning memories with different routes and rewards.');
   const previous=readPuzzleHistory(history);
   if(previous.some(item=>item.mechanics===proof.mechanics))fail('交互机制重复：最近二十关已经出现相同机制，请重新设计');

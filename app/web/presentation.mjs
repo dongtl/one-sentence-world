@@ -172,16 +172,24 @@ function yardResetAdvice(room,v,{fields:f}){
   return ['货单已丢失，请重开本关。','Orders lost. Restart this room.'];
 }
 
+function hourglassResetAdvice(room,values,fields){
+  if(values[fields.done])return ['取消重置，直接走向出口。','Cancel and walk to the exit.'];
+  if(values[fields.home])return ['取消重置继续，或等任一倒计时结束后回原站免费重试。','Cancel to continue. After either clock runs out, retry at your station for free.'];
+  const ready=n=>room.objects[n-1].actions.some(a=>testConditions(a.when,values));
+  if(ready(3))return ['取消重置，先去 3 号分砂。','Cancel and split the sand at #3 first.'];
+  for(const n of [5,6])if(ready(n))return ['取消重置，去 '+n+' 号出发。','Cancel and depart from #'+n+'.'];
+  if(values.water===3&&!values[fields.flipped])return ['返回改选水量或电量。','Go back and keep water or charge.'];
+  return ['重开本关可恢复分砂器。','Restart the room to recover the splitter.'];
+}
+
 export function resetWarning(room,fact,verification,language,maxStates=2400,current,flight,plate,comet,yard,hourglass) {
   const {status}=findPlayableSolution(room,fact,{maxStates});
   if(status==='solved')return null;
   if(status==='budget')return language==='en'
     ?'The preview could not verify a win after this reset. Go back if you want to keep playing from here.'
     :'预览暂时无法确认重置后能否通关。可以返回继续当前进度。';
-  const advice=hourglass&&current?.values[hourglass.fields.home]
-    ? current.values[hourglass.fields.done]
-      ? ['取消重置，直接走向出口。','Cancel and walk to the exit.']
-      : ['取消重置继续，或等任一倒计时结束后回原站免费重试。','Cancel to continue. After either clock runs out, retry at your station for free.']
+  const advice=hourglass&&current
+    ? hourglassResetAdvice(room,current.values,hourglass.fields)
     : yard&&current
     ? yardResetAdvice(room,current.values,yard)
     : comet&&current?.values[comet.fields.track]

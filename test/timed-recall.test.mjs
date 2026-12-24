@@ -2,8 +2,9 @@
 // Copyright (c) 2026 Dong.
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import {puzzleHistoryEntry,readPuzzleHistory,reviewPuzzle,repeatsChargeRoute} from '../app/game/puzzle-quality.mjs';
+import {resetWarning} from '../app/web/presentation.mjs';
 import {directorTarget} from '../app/game/director.mjs';
-import {repeatsChargeRoute} from '../app/game/puzzle-comet.mjs';
 import {hourglassOffer,glasses,hourglassPuzzle,hourglassChart,expandHourglass} from '../app/game/puzzle-hourglass.mjs';
 import {makeState,restoreFact,advance} from '../app/game/engine.mjs';
 import {planWalk,walkDevices,walkToExit} from '../app/game/navigation.mjs';
@@ -187,4 +188,53 @@ test('while the glass rests the longer history still admits a rested comet, with
   assert(target.avoidLinearReset);
   assert(!hourglassOffer({...context,target,history}));
   assert(!directorTarget({...request,history:[...history,comet]}).avoidLinearReset);
+});
+
+function verified(program,c){
+  const p=compilePuzzle(program,c);
+  const {room,solution}=checkDraft({...p.room,assets:proceduralDrawings(p.briefs,c)},c.remembered,[],
+    {protocolVersion:2,library:p.library,plan:{technique:'generated',requireMemory:true}});
+  return {room,solution,brief:p.brief};
+}
+
+test('a different approach tile cannot hide a winning charge replay while the comet rests',()=>{
+  const trial={...context,attempt:2},draft=placePuzzle(synthesizeResetPuzzle(trial),trial);
+  draft.devices[1].actions[0].set.window=8;
+  draft.exit.push(['staged','=',1]);
+  const {room,solution}=verified(draft,trial);
+  assert.throws(()=>reviewPuzzle(room,trial.remembered,solution,trial),/keep charge/);
+});
+
+test('remember the charge route even when an alternative wins without resetting',()=>{
+  const first={...request,history:[]};
+  const c={...first,target:directorTarget(first)};
+  const draft=placePuzzle(synthesizeResetPuzzle(c),c);
+  draft.title={zh:'双重水道',en:'Two canals'};
+  draft.devices[0].actions.push({when:[['primed','=',1],['power','=',2],['water','=',0]],
+    set:{water:3,primed:0},add:{},text:{zh:'满水',en:'Refill'}});
+  const {room,solution,brief}=verified(draft,c);
+  const q=reviewPuzzle(room,c.remembered,solution,c);
+  assert(!q.pattern.includes('R'));
+  const history=readPuzzleHistory([puzzleHistoryEntry(q,brief,room,c.remembered)]);
+  const later={...first,index:16,remembered:{...battery,value:2},history};
+  assert(directorTarget(later).avoidChargeReplay);
+  assert.throws(()=>reviewPuzzle(room,c.remembered,solution,context),/keep charge/);
+});
+
+test('wrong resets give an actionable way out before splitting, before departure and in flight',()=>{
+  const {room}=compilePuzzle(hourglassPuzzle(context),context);
+  const chart=hourglassChart({...context,room,startFact:context.remembered});
+  const start=makeState(room,context.remembered);
+  const warn=(s,key,lang)=>resetWarning(room,captureFact(room,s,'resource_'+key),{},lang,2400,s,null,null,null,null,chart);
+  const prepared=walkDevices(room,start,[room.objects[2]]);
+  for(const lang of ['zh-CN','en']){
+    assert.match(warn(start,'water',lang),/3/);
+    for(const [key,other,n] of [['water','power',5],['power','water',6]]){
+      assert.equal(warn(prepared,key,lang),null);
+      const kept=restoreFact(room,prepared,captureFact(room,prepared,'resource_'+key));
+      assert.match(warn(kept,other,lang),new RegExp(n));
+      const live=walkDevices(room,kept,[room.objects[n-1]]);
+      assert.match(warn(live,key,lang),/取消|Cancel/);
+    }
+  }
 });
