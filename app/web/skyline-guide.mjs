@@ -63,5 +63,13 @@ export function renderSkyline(run,en,selected,busy){
     if(selected===id(n))forecast=tip;
   }
   if(selected===id(8)&&!open)forecast=match?status:(en?'Match either outline first.':'先拼出任一目标轮廓。');
-  return {goal:lit&&!open&&!match?(en?'Match Water or Power. Use the higher digit in each column.':'每列取较大的数字，拼出水城或电城。'):status,forecast};
+  // The two exact offsets are the solution. An outline uniquely identifies
+  // them, so the player can check the print rule using the visible skyline.
+  function printConditions(branch){
+    const goal=branch.index===0?chart.water:chart.power;
+    return [...branch.conditions.filter(c=>c.field!==f.a&&c.field!==f.b),
+      {text:(en?'Skyline = ':'轮廓 = ')+goal,current:shape,met:shape===goal}];
+  }
+  return {goal:lit&&!open&&!match?(en?'Match Water or Power. Use the higher digit in each column.':'每列取较大的数字，拼出水城或电城。'):status,
+    forecast,printConditions:selected===id(8)?printConditions:undefined};
 }

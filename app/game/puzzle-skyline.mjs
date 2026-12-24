@@ -1,43 +1,77 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (c) 2026 Dong.
 import {compilePuzzle,programRules} from './puzzle-program.mjs';
-import {makeState} from './engine.mjs';
-import {walkDevices,walkToExit} from './navigation.mjs';
+import {advance,makeState} from './engine.mjs';
+import {planWalk,walkDevices,walkToExit} from './navigation.mjs';
 
+// S = selector, M = return mirror, T = trade. Try at most two trades
+// in the same four slots for both old histories and live replay.
+const orders=['SMS'];
+for(let i=0;i<=3;i++){
+  const once='SMS'.slice(0,i)+'T'+'SMS'.slice(i);
+  orders.push(once);
+  for(let j=i+1;j<=once.length;j++)orders.push(once.slice(0,j)+'T'+once.slice(j));
+}
+const patterns=new Set(orders.map(order=>{
+  const roles=[...'I'+order+'F'],keys=[...new Set(roles)];
+  return roles.map(role=>'abcde'[keys.indexOf(role)]).join('');
+}));
 export function recentMirrorLoop(history){
-  return history.slice(-12).some(h=>h.title==='Prism return room'||
-    (/^exchange\+ordering\+resource\+routing(?:\+timed)?$/.test(h.profile)&&/^abc(?:bd|bde|dbe|dce|dbce)$/.test(h.pattern)));
+  return history.slice(-12).some(h=>h.mirrorLoop||h.title==='Prism return room'||
+    (/^exchange\+ordering\+resource\+routing(?:\+timed)?$/.test(h.profile)&&patterns.has(h.pattern)));
 }
 
-// Replay both exchanges and the return to the selector. The balancer can
-// trade on either side of the switches. Match roles by the program, without
-// trusting object numbers, the name, or the shortest solution's order.
+function exchange(room,state,device){
+  const arrival=planWalk(room,state,device.at,true)?.arrival;
+  if(!arrival)return;
+  const next=advance(room,arrival,{type:'interact',id:device.id});
+  if(!next.changed)return;
+  const {set,add}=device.actions[next.interactionIndex];
+  const before=arrival.values,after=next.state.values;
+  for(const [spent,gain] of [['water','power'],['power','water']]){
+    if(after[spent]>=before[spent])continue;
+    // A full tank masks an attempted gain. Only the selected action
+    // counts, and the engine applies set before add.
+    const requested=(set[gain]??before[gain])+(add[gain]??0);
+    if(after[gain]>before[gain]||before[gain]===room.fields[gain].max&&
+      (requested>before[gain]||set[gain]===before[gain]&&requested===before[gain]))
+      return {state:next.state,spent};
+  }
+}
+function follows(room,first,selector,mirror,trade,order){
+  let state=first.state;
+  for(const role of order){
+    if(role==='S'){
+      state=walkDevices(room,state,[selector]);
+      if(!state)return;
+    }else{
+      const change=exchange(room,state,role==='M'?mirror:trade);
+      if(!change||role==='M'&&change.spent===first.spent)return;
+      state=change.state;
+    }
+  }
+  return state;
+}
+
 export function copiedMirrorRoute(room,fact){
   const devices=room.objects.filter(o=>o.actions.length);
-  const trades=devices.filter(o=>o.actions.some(({add})=>add.water*add.power<0));
+  const trades=devices.filter(o=>o.actions.some(({add,set})=>
+    (add.water!=null||set.water!=null)&&(add.power!=null||set.power!=null)));
   if(trades.length<2)return false;
   const start=makeState(room,fact);
   for(const incident of trades){
-    const charged=walkDevices(room,start,[incident]);
-    if(!charged)continue;
+    const first=exchange(room,start,incident);
+    if(!first)continue;
     for(const mirror of trades){
       if(mirror===incident)continue;
       for(const selector of devices){
         if(selector===incident||selector===mirror||selector.actions.length<2)continue;
         const rest=devices.filter(d=>![incident,selector,mirror].includes(d));
-        for(const seal of rest){
-          const wins=steps=>walkToExit(room,walkDevices(room,charged,[...steps,seal]))?.won;
-          const route=[selector,mirror,selector];
-          if(wins(route))return true;
-          for(const trade of rest){
-            if(trade===seal||!trades.includes(trade))continue;
-            // Up to two exchanges, including one on each route.
-            for(let i=0;i<=route.length;i++){
-              const once=route.toSpliced(i,0,trade);
-              if(wins(once))return true;
-              for(let j=i+1;j<=once.length;j++)
-                if(wins(once.toSpliced(j,0,trade)))return true;
-            }
+        for(const order of orders){
+          const candidates=order.includes('T')?rest.filter(d=>trades.includes(d)):[null];
+          for(const trade of candidates){
+            const back=follows(room,first,selector,mirror,trade,order);
+            if(back&&rest.some(seal=>seal!==trade&&walkToExit(room,walkDevices(room,back,[seal]))?.won))return true;
           }
         }
       }
@@ -132,6 +166,16 @@ export function skylinePuzzle(context,spec=skylineSpec(context)){
 // The compact property stores the two masks, B's starting rail and the
 // outlines. Verify the actual room before attaching a dedicated instrument.
 const cache=new WeakMap();
+// A designer can send an expanded program or a patch. Bind these to
+// the same cooldown, visible controls and history name as compact input.
+export function checkSkylinePlan(plan,context){
+  const {remembered,index,seed}=context;
+  const chart=skylineChart({room:plan.room,startFact:remembered,index,seed});
+  if(!chart)return plan;
+  if(!skylineOffer(context))throw Error('Skyline theatre unavailable. Design another routing task.');
+  const {a,b,rail,water,power}=chart;
+  return compilePuzzle(skylinePuzzle(context,{a,b,rail,water,power}),context);
+}
 export function skylineChart({room,startFact,index,seed}){
   if(startFact?.definition?.field!=='power'||room?.objects?.length!==8)return;
   const id=room.memoryFacts?.at(-1)?.property;

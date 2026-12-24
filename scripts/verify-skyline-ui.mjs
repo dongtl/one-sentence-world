@@ -129,6 +129,13 @@ try{
       }
       await select('#theme',en?'graphite':'paper');
       if(w===1366){
+        await click('#map-markers [data-object-id="'+demo.room.objects[7].id+'"]');
+        await click('#device-rules-title');
+        const rules=await read('#rule-branches');
+        assert.doesNotMatch(rules,/Space before|左侧空格/);
+        for(const word of ['323100','031231',en?'Projector':'投影灯',en?'Printed':'已印影'])
+          assert(rules.includes(word),rules);
+        await click('#device-rules-title');
         await click(lever(4));await frame();
         await capture(output+'/'+lang+'.png');
         assert((await read(forecast)).includes('233120'),await read(forecast));

@@ -197,3 +197,60 @@ test('a far shore with the same visit order cannot displace a first mirror',asyn
   assert(!recentMirrorLoop([history[2],...Array(12).fill(bank)]));
   assert(recentMirrorLoop([history[2],...Array(11).fill(bank)]));
 });
+
+test('mirror replay uses the actual exchange including set effects, clamped gains and unused branches',async()=>{
+  const {copiedMirrorRoute}=await import('../app/game/puzzle-skyline.mjs');
+  const draft=oldJob(),incident=draft.devices[1];
+  incident.actions[0].set={primed:1,water:2,power:1};
+  incident.actions[0].add={};
+  const {room,solution}=check(draft,ctx);
+  assert(walkToExit(room,visit(room,makeState(room,remembered),4,3,5,3,7,6))?.won);
+  assert(copiedMirrorRoute(room,remembered));
+  assert.throws(()=>reviewPuzzle(room,remembered,solution,ctx),/mirror.*return/i);
+  const unused=structuredClone(room.objects[3].actions[0]);
+  unused.set={};unused.add={water:-1,power:1};unused.when=[['power','=',3]];
+  room.objects[3].actions.push(unused);
+  room.objects[3].actions[0].set.water=3;
+  assert(walkToExit(room,visit(room,makeState(room,remembered),4,3,5,3,7,6))?.won);
+  assert(!copiedMirrorRoute(room,remembered));
+  const full={...ctx,remembered:{...remembered,value:3}};
+  const saturated=synthesizeRoutingPuzzle(full);
+  saturated.resources.water=3;
+  const charged=check(saturated,full);
+  assert(copiedMirrorRoute(charged.room,full.remembered));
+});
+
+test('complete programs respect the theatre interval on server and client and cannot forge text',async()=>{
+  const {skylinePuzzle}=await import('../app/game/puzzle-skyline.mjs');
+  const raw=skylinePuzzle(ctx,skyline);
+  raw.title={zh:'山谷',en:'Valley'};
+  raw.devices[1].label={zh:'右移',en:'Move right'};
+  const provider={modelName:'fixture',async planPuzzle(){return structuredClone(raw)},async draw(){return deviceRecipe}};
+  const request={...req,generationMode:'ai'};
+  const recent=history.map((h,i)=>i===4?{...h,title:'Skyline theatre'}:h);
+  const cooled=await generateRoom({...request,history:recent},{provider,designAttempts:1});
+  assert.equal(cooled.source,'offline');
+  const level=await generateRoom(request,{provider});
+  assert.equal(level.source,'model');
+  assert.equal(level.brief.title.en,'Skyline theatre');
+  assert.equal(level.room.objects[3].label,'A ← 滑轨');
+  const previous={...start,index:req.index-1,current:{...start.current,values:{...start.current.values,power:remembered.value}}};
+  const receive=puzzleHistory=>advanceRun({...previous,puzzleHistory},request,{
+    generateRemote:async()=>level,generateOffline:b=>generateRoom(b)
+  });
+  assert.equal((await receive(history)).nextRun.puzzleHistory.at(-1).title,'Skyline theatre');
+  assert.equal((await receive(recent)).level.source,'offline');
+});
+
+test('renamed mirror history remembers the return even with two shifted balancer visits',async()=>{
+  const {recentMirrorLoop}=await import('../app/game/puzzle-skyline.mjs');
+  const {puzzleHistoryEntry,readPuzzleHistory}=await import('../app/game/puzzle-quality.mjs');
+  const {room,solution}=check(synthesizeRoutingPuzzle({...ctx,attempt:3}),ctx);
+  const s=visit(room,makeState(room,remembered),4,7,3,7,5,3,6);
+  assert(walkToExit(room,s)?.won);
+  const row={...history[2],title:'Valley',pattern:'abcbdce'};
+  assert(recentMirrorLoop([row]));
+  const proof=reviewPuzzle(room,remembered,solution,{target:{...ctx.target,avoidMirrorLoop:false}});
+  const saved=puzzleHistoryEntry({...proof,pattern:'abcdef'},{title:{en:'Valley'}},room,remembered);
+  assert(recentMirrorLoop(readPuzzleHistory([saved])));
+});

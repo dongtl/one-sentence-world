@@ -6,7 +6,7 @@ import {expandStarPlate} from './puzzle-plate.mjs';
 import {expandShift} from './puzzle-shift.mjs';
 import {expandLifts} from './puzzle-lifts.mjs';
 import {expandYard} from './puzzle-yard.mjs';
-import {expandSkyline} from './puzzle-skyline.mjs';
+import {checkSkylinePlan,expandSkyline} from './puzzle-skyline.mjs';
 import {expandComet} from './puzzle-comet.mjs';
 import {expandConvoy} from './puzzle-convoy.mjs';
 import {expandSkyRelay} from './puzzle-sky.mjs';
@@ -99,7 +99,7 @@ export async function generatePuzzleRoom(request,{provider,onProgress,signal,onD
             proposal&&Object.hasOwn(proposal,'skyRelay')?expandSkyRelay(proposal,context):
             expandProgramPatch(proposal,previous);
           previous=program;const artifact={attempt:attempt+1,program};programs.push(artifact);
-          try{current=compilePuzzle(program,context);artifact.compiled=true;
+          try{current=checkSkylinePlan(compilePuzzle(program,context),context);artifact.compiled=true;
             const {assets,...room}=current.room;return {room,briefs:current.briefs};
           }catch(error){artifact.rejection=String(error.message).slice(0,190);lastEvidence={kind:'compile',message:String(error.message).slice(0,1200),revision:attempt+1};throw error;}
         },draw:(brief,activeSignal)=>provider.draw(brief,activeSignal)};

@@ -7,6 +7,7 @@ import {generationPlan} from '../game/rooms.mjs';
 import {mergeAssetLibrary, validateCarriedFact} from '../game/schema.mjs';
 import {deviceKey,reserveKey,readPuzzleHistory,reviewPuzzle,puzzleHistoryEntry} from '../game/puzzle-quality.mjs';
 import {compilePuzzle} from '../game/puzzle-program.mjs';
+import {checkSkylinePlan} from '../game/puzzle-skyline.mjs';
 import {validateRoom} from '../game/schema.mjs';
 import {projectProgram,projectVerification} from '../game/diagnostic-data.mjs';
 import {normalizeDirector,readDirectorContract,directorTarget,reserveOffer} from '../game/director.mjs';
@@ -63,7 +64,8 @@ export async function advanceRun(run, request, {generateRemote, generateOffline,
       if(result.provenance?.source!==result.source||(offline&&result.source!=='offline')||
         (result.source==='model'?typeof result.provenance.model!=='string'||!result.provenance.model.trim():result.provenance.model!=null))
         throw new Error('生成结果未通过本地复核，请重试');
-      boundPlan=compilePuzzle(result.design,{...body,library});
+      const context={...body,remembered:fact,target,library};
+      boundPlan=checkSkylinePlan(compilePuzzle(result.design,context),context);
       const boundRoom=validateRoom({...boundPlan.room,assets:checked.room.assets},{library});
       if(stable(boundRoom)!==stable(checked.room)||stable(boundPlan.brief)!==stable(result.brief))throw new Error('生成结果未通过本地复核，请重试');
       if(result.qualityVersion!==1||!['title','goal','challenge'].every(key=>

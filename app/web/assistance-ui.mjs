@@ -476,7 +476,8 @@ export function renderAssistance({run,locale,selected,busy,rules,routes}){
       const block=node('section',null,'rule-branch');block.dataset.selected=String(b.selected);
       block.append(node('h4',(en?'Operation ':'操作 ')+(b.index+1)+' · '+(b.selected?(en?'executes first':'优先执行'):b.eligible?
         (!rules.route?(en?'out of reach':'目前无法靠近'):(en?'another operation takes priority':'满足条件，上方操作优先')):(en?'requirements unmet':'条件未满足'))));
-      const list=node('ul');list.append(...b.conditions.map(c=>node('li',(c.met?'✓ ':'○ ')+c.text+' · '+timing+(c.currentText??c.current),c.met?'met':'unmet')));
+      const conditions=skyline?.printConditions?.(b)??b.conditions;
+      const list=node('ul');list.append(...conditions.map(c=>node('li',(c.met?'✓ ':'○ ')+c.text+' · '+timing+(c.currentText??c.current),c.met?'met':'unmet')));
       block.append(list,node('p',b.effects.map(e=>effectText(e,en)).join(en?'; ':'；')||
         (en?'No numeric change at the current values.':'当前数值不会改变。')));return block;
     }));
