@@ -733,6 +733,8 @@ export function reviewPuzzle(room,fact,solution,{history=[],target,maxStates}={}
     checkBeacon:target?.crossing==='beacon',checkPayment:target?.crossing==='ferry',checkPrism:target?.usesPrism,
     deviceRoute:target?.deviceRoute,journey:target?.journey,bloomRoute:target?.usesBloom?target.factRoute:undefined});
   const fail=message=>{throw Object.assign(new Error(message),{quality:proof});};
+  if(target?.noTimers&&room.timers.length)
+    fail('连续计时后应提供不限时换向。Remove all timers, including optional clocks. Keep both directions useful without deadlines.');
   if(!proof.exhaustive)fail('玩法状态搜索超出预算，尚不能证明选择与难度');
   if(!target?.useBells&&fact?.definition?.field==='power'&&duetField(room))
     fail('本次任务没有安排双钟合奏。The duet recording is reserved for Twin bells. Design the requested challenge instead.');

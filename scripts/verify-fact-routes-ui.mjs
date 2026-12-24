@@ -6,7 +6,10 @@ import {mkdir} from 'node:fs/promises';
 import {createGameServer} from '../server.mjs';
 import {ownedBrowser,poll} from './helpers/owned-browser.mjs';
 import {SAVE_KEY} from '../app/web/saves.mjs';
-import {echoRun} from '../app/web/offline-demo.mjs';
+import {echoRun,seedlingRun} from '../app/web/offline-demo.mjs';
+import {captureFact} from '../app/game/facts.mjs';
+import {generateRoom} from '../app/game/harness.mjs';
+import {advanceRun} from '../app/web/progression.mjs';
 import {findPlayableSolution,replay} from '../app/game/engine.mjs';
 import {directorLabel} from '../app/game/director.mjs';
 
@@ -101,7 +104,50 @@ try {
     assert(await evaluate('document.querySelector("#director-preview").hidden'));
     console.log('PASS',lang,expected,'after edits, confirmation, reload and in-room reset preview');
   }
+  // Recreate the two consecutive hybrid clocks in the saved battery campaign.
+  let charged=seedlingRun(29011);
+  while(charged.index<4){
+    const body={index:charged.index+1,seed:charged.seed,protocolVersion:2,qualityVersion:1,
+      remembered:captureFact(charged.room,charged.current,'resource_power'),
+      director:{version:1,mode:'auto'},generationMode:'offline'};
+    const {level,nextRun}=await advanceRun(charged,body,{generateOffline:b=>generateRoom(b)});
+    nextRun.current=replay(nextRun.room,level.solution,nextRun.startFact).state;
+    assert(nextRun.current.won);
+    charged=nextRun;
+  }
+  assert.equal(charged.current.values.power,1);
+  for(const lang of ['zh-CN','en']){
+    await evaluate('localStorage.setItem("'+key+'",'+JSON.stringify(JSON.stringify(charged))+')');
+    await command('Page.reload');await ready();
+    await select('#language',lang);
+    await click('#open-memory');
+    const label=lang==='en'?'Untimed routes':'不限时换向';
+    const cardText=()=>text(card('power'));
+    assert((await cardText()).includes(label),'Missing '+label+' in '+await cardText());
+    for(const theme of ['forest','paper','graphite']){
+      await select('#theme',theme);
+      for(const [w,h] of [[320,568],[960,480],[1366,768]])await size(w,h);
+    }
+    await select('#director-mode','timed');
+    assert(!(await cardText()).includes(label));
+    assert((await cardText()).includes(directorLabel('timed',lang)));
+    await select('#director-mode','auto');
+    assert((await cardText()).includes(label));
+    await capture(out+'/cadence-'+lang+'.png');
+    await click(card('power'));await preview();
+    assert((await text('#director-preview')).includes(label));
+    assert.match(await text('#preview-consequence'),lang==='en'?/no countdown/i:/没有倒计时/);
+    await click('#preview-confirm');
+    await poll(async()=> (await saved()).index===5,'No untimed room',30000);
+    await command('Page.reload');await ready();
+    const next=await saved();
+    assert.equal(next.verification.factRoute,'routing');
+    assert.deepEqual(next.room.timers,[]);
+    const solution=findPlayableSolution(next.room,next.startFact);
+    assert(replay(next.room,solution.actions,next.startFact).state.won);
+    console.log('PASS',lang,'untimed promise, override, confirm, reload and win');
+  }
   assert.equal(await evaluate('localStorage.getItem("'+SAVE_KEY+'")'),'reserved');
   assert.deepEqual(calls,[]);assert.deepEqual(page.errors,[]);
-  console.log('PASS 18 theme, locale and size combinations, no API requests or gameplay save changes');
+  console.log('PASS 36 theme, locale and size combinations, no API requests or gameplay save changes');
 } finally {await page?.close();server.close()}

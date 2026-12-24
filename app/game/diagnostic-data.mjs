@@ -66,7 +66,7 @@ export function projectRoom(value){try{const room=validateRoom(value);if(room.tr
 export function projectFact(value){try{const fact=validateCarriedFact(value);if(fact.translations){const keys=[fact.subject?.label,fact.definition.label,...fact.definition.statements];
   fact.translations.en=Object.fromEntries(keys.filter(key=>key&&Object.hasOwn(fact.translations.en,key)).map(key=>[key,fact.translations.en[key]]));}return fact;}catch{return undefined;}}
 export const projectGenerationRecord=shape({id:nullable(text(64)),index:integer,seed:integer,qualityVersion:integer,director:readDirectorContract,
-  source:text(12),model:nullable(text(120)),target:shape({tier:integer,tags:array(text(16),5),minInteractions:integer,minDecisions:integer,requiresReversibleRouting:boolean,requiresTimeWindow:boolean,factRoute:readFactRoute,usesBloom:boolean,usesPulse:boolean,preferFerry:boolean,
+  source:text(12),model:nullable(text(120)),target:shape({tier:integer,tags:array(text(16),5),minInteractions:integer,minDecisions:integer,requiresReversibleRouting:boolean,requiresTimeWindow:boolean,noTimers:boolean,factRoute:readFactRoute,usesBloom:boolean,usesPulse:boolean,preferFerry:boolean,
     usesPrism:boolean,deviceRoute,journey,reserve,useKiln:boolean,useBells:boolean,crossing:value=>['beacon','ferry'].includes(value)?value:undefined}),
   history:readPuzzleHistory,remembered:projectFact,brief:nullable(brief),quality:nullable(quality),
   programs:array(shape({attempt:integer,program:projectProgram,compiled:boolean,rejection:text(900)}),4),

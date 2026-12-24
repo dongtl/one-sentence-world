@@ -460,7 +460,11 @@ Leave the lighthouse with **1 water and 3 charge**. With **Choose automatically*
 | Water | Memory reset | Terrain crossing |
 | Charge | Reversible routes | Timed challenge |
 
-These are starting preferences. When both previous rooms used the preferred mechanic, the other one in the row takes over. After a recent crossing followed by a reset, two or three water can also lead to a trade with two verified finishes. Ordinary four-card exits can offer recipes or timed deliveries sooner to avoid duplicating a device task. Check the preview. A manual selection takes priority. A reset before reaching the exit still stays in the same room.
+These are starting preferences. If both previous rooms used the preferred mechanic, the game usually switches to the other one in the row.
+
+**After two rooms with countdowns**, keep any amount of charge at an ordinary exit with **Choose automatically** selected. The card offers **Untimed routes**, even if both rooms also involved switching. Walk, wait and try both directions without a deadline. To keep racing, choose **Timed challenge** manually.
+
+After a recent crossing followed by a reset, two or three water can also lead to a trade with two verified finishes. Ordinary four-card exits can offer recipes or timed deliveries sooner to avoid duplicating a device task. Check the preview. A manual selection takes priority. A reset before reaching the exit still stays in the same room.
 
 In v0.20, all four lighthouse endings produced different water and charge solutions in offline play. We replayed all eight paths and none worked without the retained fact. The same check runs on 80 recorded resource choices. These are sample results. Mechanics can recur. Run `npm run verify:fact-routes` to test the bilingual previews and saved results with an isolated Chromium profile.
 

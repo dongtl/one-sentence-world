@@ -40,7 +40,7 @@ import {deviceNumber,deviceReference,deviceRules,numberedName} from '../game/ass
 import {exitName} from '../game/station-names.mjs';
 import {deviceRoutes,planWalk} from '../game/navigation.mjs';
 import {hintInWorker} from './hints.mjs';
-import {normalizeDirector,directorLabel,resourceRoute,bloomRoute,pulseOpening,crossingOpening,prismOpening,deviceRoute,journeyRoute,reserveOffer,nextKiln,nextBells} from '../game/director.mjs';
+import {normalizeDirector,directorLabel,resourcePlan,bloomRoute,pulseOpening,crossingOpening,prismOpening,deviceRoute,journeyRoute,reserveOffer,nextKiln,nextBells} from '../game/director.mjs';
 import {choiceHistory,pairedExit} from './progression.mjs';
 import {prismRay} from '../game/prism-proof.mjs';
 import {prismGuide,prismStatus} from './prism-guide.mjs';
@@ -910,7 +910,10 @@ function challengePreview(fact,mode='auto') {
     if(offer==='sprint')return {label:en?'Timed delivery':'限时送达',
       description:en?'Race the clock. Retry for free if late.':'倒计时内送达，超时可免费重发。'};
   }
-  const route=mode==='auto'?resourceRoute(fact,run.puzzleHistory):mode;
+  const {factRoute:route,noTimers}=mode==='auto'?resourcePlan(fact,run.puzzleHistory):{factRoute:mode};
+  if(noTimers)return language==='en'?
+    {label:'Untimed routes',description:'No countdown. Try both directions and plan the order.'}:
+    {label:'不限时换向',description:'没有倒计时。试试两个方向，再安排操作顺序。'};
   if (!route) return null;
   if(route==='cargo'){
     const en=language==='en',full=fact.value===3;

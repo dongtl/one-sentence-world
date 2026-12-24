@@ -30,13 +30,26 @@ export function cargoOffer(field,history){
     !rows.some(row=>row.cargoField===field)&&
     !['ordering+resource+routing','ordering+resource'].some(p=>crowdedProfile(rows,p));
 }
+// The same automatic choice drives both the exit preview and generation.
+// Two rooms can each have BOTH tags. Alternating away from routing in
+// that case used to promise a third clock to players with low charge.
+export function resourcePlan(remembered,history){
+  const rows=readPuzzleHistory(history),factRoute=preferredRoute(remembered,rows);
+  if(remembered?.definition?.field==='power'&&['timed','routing'].includes(factRoute)&&
+      rows.length>=2&&rows.slice(-2).every(h=>h.profile.split('+').includes('timed')))
+    return {factRoute:'routing',noTimers:true};
+  return {factRoute};
+}
 export function resourceRoute(remembered,history){
+  return resourcePlan(remembered,history).factRoute;
+}
+function preferredRoute(remembered,rows){
   const {definition,value}=remembered??{};
   if(definition?.type!=='resource'||!Object.hasOwn(routes,definition.field)||
     !Number.isInteger(value)||value<0||value>3)return;
   const pair=routes[definition.field],index=value<2?0:1;
-  if(value>=2&&cargoOffer(definition.field,history))return 'cargo';
-  const rows=readPuzzleHistory(history),recent=rows.slice(-2);
+  if(value>=2&&cargoOffer(definition.field,rows))return 'cargo';
+  const recent=rows.slice(-2);
   if(recent.length===2&&recent.every(item=>item.profile.split('+').includes(pair[index])))return pair[1-index];
   // A reset between crossings used to defeat the two-room repeat guard.
   // Look at actual families, including older histories that only have tags.
@@ -151,7 +164,7 @@ export function directorTarget(context){
     const journey=context.director&&journeyRoute(context.remembered,context.history,context.seed,context.index);
     if(journey)return {...target,journey,factRoute:journey,tags:[journey,'resource'],
       ...(journey==='routing'?{requiresReversibleRouting:true}:{})};
-    const factRoute=resourceRoute(context.remembered,context.history);
+    const plan=resourcePlan(context.remembered,context.history),{factRoute}=plan;
     if(!factRoute)return target;
     const reserve=context.director&&reserveOffer(context.remembered,context.history,context.index);
     if(reserve){
@@ -181,7 +194,7 @@ export function directorTarget(context){
     // at the near bank before allowing a straight walk across.
     const secondaryPacks=factRoute==='spatial'?[['exchange'],['routing'],[],['timed'],['exchange','routing'],['exchange','timed']]:
       factRoute==='reset'?[[],['routing'],['timed'],['exchange'],['exchange','routing'],['exchange','timed']]:null;
-    return {...target,factRoute,tags:[factRoute,'resource'],...(secondaryPacks?{secondaryPacks}:{}),
+    return {...target,...plan,tags:[factRoute,'resource'],...(secondaryPacks?{secondaryPacks}:{}),
       ...(context.director&&context.remembered.definition.field==='power'&&['routing','timed'].includes(factRoute)?
         {limitShoreTrades:true,...(factRoute==='timed'&&recentGateRun(readPuzzleHistory(context.history))?{avoidGateRun:true}:{})}:{}),
       ...(context.director&&factRoute==='routing'&&context.remembered.definition.field==='power'&&

@@ -149,10 +149,17 @@ export function synthesizePuzzle(context){
   if(context.target?.factRoute==='exchange')return placePuzzle(gardenPuzzle(context),context);
   if(context.target?.preferResetFork&&!context.attempt)return placePuzzle(tideLockPuzzle(context),context);
   if(context.target?.preferFerry&&!context.attempt)return ferryPuzzle(context);
+  const {attempt=0,history=[]}=context;
+  // A quiet routing job can exhaust both the mirror and reset grammars
+  // while the other specialists are resting. After the usual eight
+  // proposals try the three distinct lamp patterns, using the same floor.
+  if(context.target?.noTimers&&attempt>=8&&attempt<11){
+    const chart=loomPuzzle({...context,seed:context.seed+(attempt-8)});
+    return placePuzzle(chart,context);
+  }
   const program=buildProgram(context);
   // Keep specialist proposals and the existing adjacent-room alternation.
   // A battery run can return to the same work after an intervening room.
-  const {attempt=0,history=[]}=context;
   const variety=varietyEvidence(history);
   if(program.devices[0].key==='collector'&&context.target?.avoidProduction&&(!variety.lastProductionChain||attempt>=8)){
     if(attempt<3&&plotterOffer(context)){
