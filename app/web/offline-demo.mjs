@@ -17,6 +17,7 @@ import {platePuzzle} from '../game/puzzle-plate.mjs';
 import {skyPuzzle} from '../game/puzzle-sky.mjs';
 import {bellsPuzzle} from '../game/puzzle-bells.mjs';
 import {shiftPuzzle} from '../game/puzzle-shift.mjs';
+import {liftPuzzle} from '../game/puzzle-lifts.mjs';
 import {tramPuzzle} from '../game/puzzle-tram.mjs';
 import {kilnPuzzle} from '../game/puzzle-kiln.mjs';
 import {placePuzzle,placeEcho,proceduralDrawings} from '../game/puzzle-synthesis.mjs';
@@ -46,6 +47,11 @@ export const echoRun=()=>demoRun(placeEcho,'echo-demo-v1',4);
 export const loomRun=()=>demoRun(placed(loomPuzzle),'loom-demo-v1',5,'resource_power');
 export const kilnRun=()=>demoRun(kilnPuzzle,'kiln-demo-v1',5,'resource_water',
   {factRoute:'exchange',reserve:'mix',useKiln:true,tags:['exchange','resource'],minDecisions:2},20261204,4);
+export function liftsRun(){
+  const target={factRoute:'timed',tags:['timed','resource'],requiresTimeWindow:true};
+  return demoRun(c=>liftPuzzle({...c,target},{water:'02',power:'13'}),
+    'lifts-demo-v1',6,'resource_power',target,29011,4);
+}
 export function banksRun(){
   const target={journey:'spatial',factRoute:'spatial',tags:['spatial','resource'],tier:2,minInteractions:3,minDecisions:1};
   return demoRun(c=>journeyPuzzle({...c,target,director:{version:1,mode:'auto'},history:[]},placePuzzle),

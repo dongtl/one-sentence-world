@@ -38,6 +38,7 @@ export function lighthouseEntry(room,proof){
 // Older saves have the English title, but no evidence about the devices used.
 const productionTitles=new Set(['Cooling chamber','Pressure regulator','Storage plate'].map(name=>name+' control room'));
 const chainEntry=value=>typeof value==='boolean'?{productionChain:value}:{};
+export const wasProduction=row=>row?.productionChain??productionTitles.has(row?.title);
 export function varietyEvidence(history){
   const recent=readPuzzleHistory(history).slice(-10);
   const recentPrisms=recent.slice(-6).filter(row=>row.title==='Prism return room').length;
@@ -45,7 +46,7 @@ export function varietyEvidence(history){
     !row.pattern.includes('R')&&new Set(row.pattern).size===row.pattern.length).length;
   const last=recent.at(-1),lastVisits=visitStructure(last?.pattern);
   return {sampleSize:recent.length,singleVisitSequences,recentPrisms,...(lastVisits?{lastVisits}:{}),
-    lastProductionChain:last?.productionChain??productionTitles.has(last?.title)};
+    lastProductionChain:wasProduction(last)};
 }
 const fail=message=>{throw new Error(message);};
 const hash=text=>{let a=2166136261,b=0x9e3779b9;for(let i=0;i<text.length;i++){
@@ -694,6 +695,8 @@ export function reviewPuzzle(room,fact,solution,{history=[],target,maxStates}={}
   if(target?.tags?.includes('spatial')&&testConditions(room.water??[],makeState(room,fact).values))
     fail('地形通路挑战必须先打通水道，不能在开局时就允许通行');
   if(target?.requiresReversibleRouting&&proof.reversibleRoutes<1)fail('所选双路换向需要实际使用可逆档位，分阶段的单向操作不能替代可逆换向');
+  if(target?.avoidProduction&&proof.productionChain)
+    fail('最近四关已经做过采集加工。Replace the memory-gated collector and consuming console with a different job. Keep the requested timing or routing.');
   const previous=readPuzzleHistory(history);
   if(previous.some(item=>item.mechanics===proof.mechanics))fail('交互机制重复：最近二十关已经出现相同机制，请重新设计');
   if(previous.slice(-2).some(item=>item.strategy===proof.strategy))fail('近期解题策略重复，调整数值或位置不足以成为新关');

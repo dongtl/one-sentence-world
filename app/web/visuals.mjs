@@ -598,6 +598,45 @@ function drawCoil(ctx,weight,marks){
   if(marks)stripe(ctx,11,48,39,4,colors.water);
 }
 
+// The cars are blue and amber on all three palettes. The arrows show
+// their individual next directions. A bar means the car is at its stop.
+function drawLift(ctx,slot,f,v,ready){
+  const inkColor=colors.ink;
+  if(slot===2){
+    stripe(ctx,9,8,48,5,inkColor);
+    for(const [x,k,tint] of [[12,f.a,colors.water],[36,f.b,colors.gold]]){
+      const y=38-v[k]*9;
+      stripe(ctx,x+9,7,3,45,inkColor);
+      box(ctx,x,y,19,18,3,tint,inkColor);
+      stripe(ctx,x+4,y+4,11,6,'#fff2cd');
+    }
+    stripe(ctx,9,54,48,3,inkColor);
+  }else if(slot===3){
+    const reverse=v[f.reverse];
+    box(ctx,10,15,46,33,8,inkColor);
+    for(const i of [0,1]){
+      const x=23+i*20;
+      stripe(ctx,x-3,18,6,27,'#85a1af');
+      circle(ctx,x,i&&reverse?39:24,7,i?colors.gold:colors.water);
+    }
+  }else if(slot===4||slot===5){
+    const step=slot===4?1:-1;
+    for(const [x,k,d,tint] of [[21,f.a,step,colors.water],[46,f.b,v[f.reverse]?-step:step,colors.gold]]){
+      if(v[k]===(d===1?3:0)){
+        box(ctx,x-10,27,20,9,2,tint,inkColor);
+        continue;
+      }
+      stripe(ctx,x-4,20,9,28,tint);
+      for(let i=0;i<4;i++)stripe(ctx,x-3-i*3,d===1?9+i*4:49-i*4,7+i*6,5,tint);
+    }
+  }else{
+    box(ctx,13,14,41,36,4,ready?colors.mint:'#c88f56',inkColor);
+    stripe(ctx,29,14,10,16,'#ffe5ae');
+    stripe(ctx,19,39,15,5,inkColor);
+    stripe(ctx,9,52,49,4,inkColor);
+  }
+}
+
 function drawTram(ctx,powered){
   const navy='#172733',paint=powered?colors.gold:'#95aab3';
   stripe(ctx,12,54,38,4,navy);
@@ -609,7 +648,7 @@ function drawTram(ctx,powered){
   for(const x of [18,42])circle(ctx,x,42,4,powered?'#ffffda':navy);
 }
 
-export function paintBoard(canvas, room, state, theme='forest', route, boats, cargo, beam, kiln, bells, sky, plate, convoy, selected, shift) {
+export function paintBoard(canvas, room, state, theme='forest', route, boats, cargo, beam, kiln, bells, sky, plate, convoy, selected, shift, lifts) {
   const width = room.grid[0].length * cell;
   const height = room.grid.length * cell;
   const pixelRatio = Math.min(window.devicePixelRatio || 1, 2.5);
@@ -674,7 +713,9 @@ export function paintBoard(canvas, room, state, theme='forest', route, boats, ca
     ctx.translate(object.at[0] * cell + 7, object.at[1] * cell + 1);
     ctx.scale(.76, .76);
     const coil=shift?.coils[shift.numbers.indexOf(slot+1)];
-    if(coil){
+    if(lifts&&slot>=2&&slot<(lifts.timed?7:6)){
+      drawLift(ctx,slot,lifts.fields,state.values,object.actions.some(a=>testConditions(a.when,state.values)));
+    }else if(coil){
       drawCoil(ctx,room.fields[coil].max/2,state.values[coil]);
     }else if(shift&&slot===2){
       drawTram(ctx,state.values[shift.phase]>0);

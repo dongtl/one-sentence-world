@@ -92,6 +92,17 @@ Try the [Pressure tram](http://127.0.0.1:4173/?demo=shift). You carried **3 char
 
 This offline example has a separate save. From room 9, automatic mode tries this rule first for ordinary tram jobs. A model can submit `tramShift` to choose the coil order, a target of 10 or 11 and the ticket stop. General model programs and fallback rooms must also pass delivery and retry checks. Run `npm run verify:shift` to check both languages, all three themes, touch controls and both rewards.
 
+### Twin lifts
+
+[Try the twin lifts](http://127.0.0.1:4173/?demo=lifts) in a separate offline save. The sentence you keep sets the starting floors. A starts at the retained charge and B starts at three minus that charge. Even an empty battery gives you a playable starting pair.
+
+![A starts on 3 and B on 0. Selecting the down control shows A moving to 2 while B stays put.](docs/images/ui-v046-lifts-en.png)
+
+* Start at #3. Switch between moving together and moving in opposite directions at #4. Controls #5 and #6 move the lifts one floor. A dash means that car stays at its limit. Use this to adjust just one car.
+* Match **A0 B2** for full water or **A1 B3** for full charge in the demo. Dispatch at #7. On timed jobs, sign at #8 within five turns. If you miss it, return to #7 to retry for free. The floors stay aligned.
+
+Ordinary automatic battery routes now check the previous four rooms for another collection and processing job. A model can propose two destinations with `twinLifts` or design a different challenge. The engine checks the actual operations. Later rooms can have other starting floors and destinations. Run `npm run verify:lifts` to replay the demo and an untimed zero-charge room.
+
 ### Two banks, one bonus
 
 [Try the Prismatic exchange](http://127.0.0.1:4173/?demo=banks) in a separate offline save. Use the seedling at #3 to open the canal. Each bank spends one unit to supply the other resource. The first bank gives two units, the second gives one. Which fact do you want to carry out?

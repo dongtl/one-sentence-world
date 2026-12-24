@@ -10,6 +10,7 @@ import {pulseGuide} from './pulse-guide.mjs';
 import {beaconGuide} from './beacon-guide.mjs';
 import {renderPlate} from './plate-guide.mjs';
 import {renderShift} from './shift-guide.mjs';
+import {renderLifts} from './lifts-guide.mjs';
 import {renderConvoy} from './convoy-guide.mjs';
 import {waterBerths} from '../game/puzzle-convoy.mjs';
 import {bankForecast} from '../game/puzzle-quality.mjs';
@@ -409,13 +410,15 @@ function renderChoices(bar,room,{phase,status,items},en,selected,busy){
 export function renderAssistance({run,locale,selected,busy,rules,routes}){
   const {room,current}=run,en=locale==='en',readout=roomReadout(room,current,locale);
   const kiln=run.verification?.quality?.kiln;
-  renderCounter(room,readout,rules,en,current,kiln,run.verification?.quality?.bells);
+  const lifts=renderLifts(run,en,selected,busy,routes);
+  if(lifts)element('counter-meter').hidden=true;
+  else renderCounter(room,readout,rules,en,current,kiln,run.verification?.quality?.bells);
   renderGlazes(run,kiln,en,selected,busy);
   renderBells(run,en,selected,busy,rules,routes);
   renderSky(run,en,selected,busy,routes);
   const plateStatus=renderPlate(run,en,selected,busy);
   const convoy=renderConvoy(run,en,selected,busy);
-  const instrument=renderShift(run,en,selected,busy,routes)??convoy;
+  const instrument=renderShift(run,en,selected,busy,routes)??convoy??lifts;
   renderLoom(room,current,rules,en);
   renderTrades(run,rules,en);
   renderBloom(run,en);

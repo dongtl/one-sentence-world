@@ -8,6 +8,7 @@ import {pulseSites} from '../game/puzzle-pulse.mjs';
 import {bellSites} from '../game/puzzle-bells.mjs';
 import {plateOffer} from '../game/puzzle-plate.mjs';
 import {shiftOffer} from '../game/puzzle-shift.mjs';
+import {liftOffer,liftOptions} from '../game/puzzle-lifts.mjs';
 import {convoyOffer} from '../game/puzzle-convoy.mjs';
 import {skyOffer} from '../game/puzzle-sky.mjs';
 import {varietyEvidence} from '../game/puzzle-quality.mjs';
@@ -166,6 +167,7 @@ export function modelFromEnvironment(env, request = fetch) {
       const optical=target?.usesPrism?{layout:'open',grid:['#########',...Array(5).fill('#.......#'),'#########'],
         deviceSlots:[[3,1],[6,1],[3,4],[6,4]]}:null;
       const shift=shiftOffer({index,target,director,remembered});
+      const lifts=liftOffer({target,history,director,remembered});
       const bells=target?.useBells?bellSites({index,seed,remembered}):null;
       const sites=bells??optical??post;
       const activeDevice=target?.usesBloom||optical||target?.deviceRoute||target?.journey;
@@ -243,6 +245,9 @@ export function modelFromEnvironment(env, request = fetch) {
         variety.lastVisits&&!previous
           ? 'Compare with variety.lastVisits even across families. reset marks a one-fact reset in the preceding verified solution. returnVisit means revisiting a device after another station within one life. If the contract allows, vary one of these decisions. An extra station in a straight line or pressing the same button twice does not count. Preserve the requested challenge.'
           : '',
+        target?.avoidProduction?'One of the last four rooms used a memory-gated collector and a consuming console. Do a different job, even if a switch, timer or converter intervened. Keep the requested routing or deadline.':'',
+        lifts?'You may instead return only {"twinLifts":PAIR}. Choose one exact PAIR from '+JSON.stringify(liftOptions(remembered.value))+
+          '. A starts at the carried charge and B at 3 minus that charge. Each move is one floor together or opposite. Each stops separately at 0 or 3. Pick A/B stops for full water versus full charge. Consider which reward requires pinning one lift. The engine adds the requested deadline and free retry on timed jobs.':'',
         shift
           ? 'For this late tram prefer the standalone recipe {"tramShift":{"order":"231","goal":10,"stop":2}}. Choose a permutation of "123" for coil weights at #4, #7 and #8, goal 10 or 11 and stop 0 to 3 for the ticket desk. Subtract the carried charge and 6 from the goal to find which weights need doubling. A remainder of 3 allows two solutions. Vary the decision. The engine builds reversible pressure controls, exact dispatch, a free retry and both ticket rewards.' : '',
         convoyOffer({target,history,director,remembered})

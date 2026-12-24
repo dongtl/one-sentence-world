@@ -30,6 +30,7 @@ import {plateOffer,platePuzzle} from './puzzle-plate.mjs';
 import {convoyOffer,convoyPuzzle} from './puzzle-convoy.mjs';
 import {skyOffer,skyPuzzle} from './puzzle-sky.mjs';
 import {shiftOffer,shiftPuzzle} from './puzzle-shift.mjs';
+import {liftOffer,liftPuzzle} from './puzzle-lifts.mjs';
 import {tramPuzzle} from './puzzle-tram.mjs';
 import {kilnPuzzle} from './puzzle-kiln.mjs';
 
@@ -127,10 +128,17 @@ export function synthesizePuzzle(context){
   if(context.target?.preferResetFork&&!context.attempt)return placePuzzle(tideLockPuzzle(context),context);
   if(context.target?.preferFerry&&!context.attempt)return ferryPuzzle(context);
   const program=buildProgram(context);
-  // Keep specialist proposals and the original fallback budget. Only interrupt
-  // another production candidate after the same work in the previous room.
+  // Keep specialist proposals and the existing adjacent-room alternation.
+  // A battery run can return to the same work after an intervening room.
   const {attempt=0,history=[]}=context;
   const variety=varietyEvidence(history);
+  if(program.devices[0].key==='collector'&&context.target?.avoidProduction&&(!variety.lastProductionChain||attempt>=8)){
+    if(attempt<4&&liftOffer(context))return liftPuzzle(context);
+    // Alternate genuine reversals and timed deadlines without forcing a
+    // second lift lesson. Reuse the existing family and location search.
+    if(attempt%3===0)return alternateFamily(context);
+    return chargeAlternative(context,synthesizeRoutingPuzzle(context),variety);
+  }
   // Try another layout family after several failed charge designs. Preserve
   // the later search for the original program, including its compact sites.
   if(attempt>=4&&attempt<8&&['routing','timed'].includes(context.target?.factRoute)&&
