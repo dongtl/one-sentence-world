@@ -62,6 +62,11 @@ export const yardRun=()=>demoRun(c=>yardPuzzle(c,{start:'WPPW',water:'WWPP',powe
   'resource_power',{factRoute:'routing',tags:['routing','resource','reset'],requiresReversibleRouting:true,minDecisions:2},29013,19);
 export const cometRun=()=>demoRun(c=>cometPuzzle(c,{water:'57',power:'76'}),'comet-demo-v1',5,
   'resource_power',{factRoute:'timed',tags:['timed','resource','reset'],requiresTimeWindow:true,minDecisions:2},29013,16);
+export function switchbackRun(){
+  const target={factRoute:'timed',tags:['timed','resource','routing'],requiresTimeWindow:true,requiresReversibleRouting:true};
+  return demoRun(c=>liftPuzzle({...c,target},{gate:'A1',start:'opposite',water:'33',power:'20'}),
+    'switchback-demo-v1',8,'resource_power',target,29011,11);
+}
 export function liftsRun(){
   const target={factRoute:'timed',tags:['timed','resource'],requiresTimeWindow:true};
   return demoRun(c=>liftPuzzle({...c,target},{water:'02',power:'13'}),

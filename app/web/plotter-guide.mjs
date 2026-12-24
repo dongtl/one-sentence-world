@@ -5,6 +5,7 @@ import {displayPad,plotterChart,pose,projectPlot} from '../game/puzzle-plotter.m
 
 const el=id=>document.getElementById('plotter-'+id);
 const symbols={L:'↶',F:'↑',R:'↷'};
+const turnCount=(n,en)=>en?n+(n===1?' turn':' turns'):n+' 回合';
 let draft;
 
 // A move, undo, restart or new room invalidates the uncommitted draft.
@@ -52,7 +53,7 @@ function miniature(chart,current,preview,en){
 
 // With no device selected, use the idle inspector to explain walking costs.
 function renderTrace(p,labels,en){
-  const turns=n=>en?n+(n===1?' turn':' turns'):n+' 回合';
+  const turns=n=>turnCount(n,en);
   const status=document.getElementById('inspection-status');
   document.getElementById('inspection-name').textContent=en?'Command preview':'指令预演';
   status.hidden=!p.cost;
@@ -98,7 +99,7 @@ export function renderPlotter(run,en,selected,busy){
   el('queue').textContent=word?[...word].map(c=>symbols[c]).join(' '):done?(en?'Exit open':'出口已开'):
     !online?(en?'Power up':'先通电'):phase==='weld'?(en?'Aligned':'已对准'):phase==='late'?(en?'Retry':'需重试'):(en?'Free preview':'免费预演');
   const pad=p?.match==='water'?(en?'Water':'水盘'):(en?'Power':'电盘');
-  const dock=p?(en?'Weld in '+p.delivery+' turns':'到台焊接需 '+p.delivery+' 回合'):'';
+  const dock=p?(en?'Weld in ':'到台焊接需 ')+turnCount(p.delivery,en):'';
   const goal={
     off:en?'Open #3, then queue turns and steps.':'先在 3 号通电，再编排转向和前进。',
     lost:en?'No power. Restart this room.':'无法通电，请重开本关。',
@@ -126,7 +127,7 @@ export function renderPlotter(run,en,selected,busy){
   back.setAttribute('aria-label',back.title);
   go.disabled=busy||!word||!p||p.late;
   go.textContent=en?'Run':'执行';
-  go.title=word?(en?'Cost '+p.cost+' turns':'执行耗时 '+p.cost+' 回合'):goal;
+  go.title=word?(en?'Cost ':'执行耗时 ')+turnCount(p.cost,en):goal;
   const target=room.objects[phase==='weld'?6:2];
   main.hidden=done;
   main.disabled=busy||done||!!word;

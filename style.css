@@ -1002,6 +1002,12 @@ dialog h2 { font-size: 23px; }
 #lift-floors [data-car="b"] {color:var(--gold);}
 #lift-power,#lift-tools[data-late="true"] #lift-status {color:var(--gold);}
 #lift-status {color:var(--mint);text-align:center;}
+#lift-status span {display:block;margin-top:2px;color:var(--muted);font-size:11px;}
+#lift-tools[data-unlocked="true"] #lift-status span {color:var(--mint);}
+#lift-floors b[data-gate="true"] {position:relative;outline:1px dashed currentColor;outline-offset:1px;}
+#lift-floors b[data-gate="true"]::after {content:"";position:absolute;top:-2px;right:2px;width:5px;height:5px;transform:rotate(45deg);background:var(--gold);border:1px solid var(--panel);}
+#lift-floors b[data-gate="true"][aria-current="true"] {outline-color:var(--mint);}
+#lift-tools[data-unlocked="true"] [data-stop="4"]:enabled {border-color:var(--mint);box-shadow:inset 0 -3px var(--mint);}
 #lift-keys {display:flex;gap:4px;min-width:0;}
 #lift-keys button {
   flex:auto;min-width:58px;min-height:38px;line-height:1.2;font:inherit;padding:4px 6px;
@@ -1353,11 +1359,20 @@ dialog h2 { font-size: 23px; }
 /* Keep the 24px map cells and the projected head visible at the lower
    edge of each desktop breakpoint, even when controls span two rows. */
 @media(max-height:660px) and (min-width:801px){
-  :root:not([data-play-layout="narrow"]):has(#plotter-tools:not([hidden])) {
+  :root:not([data-play-layout="narrow"]):has(:is(#plotter-tools,#lift-tools):not([hidden])) {
     --feedback-height:54px;
     & .play-feedback {padding-block:4px;}
     & .board-panel {padding-block:3px;}
     & .map-stage {margin-top:2px;row-gap:2px;}
+    & #lift-tools {grid-template-columns:auto auto minmax(66px,1fr) minmax(0,1.7fr);margin-top:1px;gap:5px;font-size:11px;}
+    & #lift-keys {grid-column:auto;gap:3px;}
+    & #lift-keys button {min-width:0;padding:2px 3px;min-height:34px;line-height:1.2;}
+    & #lift-floors b {min-width:18px;line-height:16px;}
+    & #lift-orders span {padding:1px 3px;}
+    & .room-status,& .board-footer {margin-top:0;}
+    & .map-intention {display:none;}
+    & .touch-controls {gap:4px;}
+    & .touch-controls button {min-width:32px;width:32px;min-height:32px;}
   }
 }
 :root[data-play-layout="narrow"] {--feedback-height:96px;}

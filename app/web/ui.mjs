@@ -28,6 +28,7 @@ import {skylineChart} from '../game/puzzle-skyline.mjs';
 import {cometChart} from '../game/puzzle-comet.mjs';
 import {activeLens,shotPreview} from './comet-guide.mjs';
 import {liftChart} from '../game/puzzle-lifts.mjs';
+import {liftGateStatus} from './lifts-guide.mjs';
 import {convoyChart} from '../game/puzzle-convoy.mjs';
 import {plateChart} from '../game/puzzle-plate.mjs';
 import {skyChart} from '../game/puzzle-sky.mjs';
@@ -87,7 +88,7 @@ const arrows = {
 };
 
 const example = new URLSearchParams(location.search).get('demo');
-const demo = ['seedling','prism','depot','balance','echo','loom','tram','shift','bells','sky','plate','lifts','comet','yard','skyline','freight','plotter','banks','convoy','kiln','tide','garden','pollen','winter','ferry','harbor','rain','aurora'].includes(example)
+const demo = ['seedling','prism','depot','balance','echo','loom','tram','shift','bells','sky','plate','lifts','switchback','comet','yard','skyline','freight','plotter','banks','convoy','kiln','tide','garden','pollen','winter','ferry','harbor','rain','aurora'].includes(example)
   ? await (await import('./offline-demo.mjs'))[example+'Run']() : null;
 if (demo) {
   const back = document.createElement('a');
@@ -366,7 +367,7 @@ function renderMarkers(room, current, target, inspectionId, routes) {
     const rate=run.verification?.quality?.tradeFinishes&&!current.won&&tradeRate(object,route);
     if(!rate)delete status.dataset.trade;
     const shot=shotPreview(run,id,route,language==='en');
-    const specific=bellStatus(run,id,language==='en',route)??kilnStatus(run,id,language==='en')??prismStatus(run,id,language==='en');
+    const specific=liftGateStatus(run,id,language==='en')??bellStatus(run,id,language==='en',route)??kilnStatus(run,id,language==='en')??prismStatus(run,id,language==='en');
     const coil=shift?.coils[shift.numbers.indexOf(room.objects.indexOf(object)+1)];
     if(coil&&current.values[coil])status.textContent=(language==='en'?'Latched +':'已接入 +')+current.values[coil];
     else if(shot)status.textContent=shot.early>0?(language==='en'?'Wait ':'等 ')+turnCost(shot.early,language==='en'):
@@ -445,7 +446,7 @@ function renderInspector(inspection,rules,id) {
     status.dataset.tone='blocked';
     status.textContent=language==='en'?'Out of reach':'暂时无法靠近';
   }
-  const specific=bellStatus(run,id,language==='en',rules.route)??kilnStatus(run,id,language==='en')??prismStatus(run,id,language==='en');
+  const specific=liftGateStatus(run,id,language==='en')??bellStatus(run,id,language==='en',rules.route)??kilnStatus(run,id,language==='en')??prismStatus(run,id,language==='en');
   if(specific){status.hidden=false;status.textContent=specific;}
   if(shot){status.hidden=false;status.textContent=shot.tip;status.dataset.tone=shot.early<0?'blocked':'ready';}
   if(inspectionAction?.type==='walk')inspectionButton.setAttribute('aria-describedby','operation-forecast');

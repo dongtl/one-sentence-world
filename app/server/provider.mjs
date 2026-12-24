@@ -8,7 +8,7 @@ import {pulseSites} from '../game/puzzle-pulse.mjs';
 import {bellSites} from '../game/puzzle-bells.mjs';
 import {plateOffer} from '../game/puzzle-plate.mjs';
 import {shiftOffer} from '../game/puzzle-shift.mjs';
-import {liftOffer,liftOptions} from '../game/puzzle-lifts.mjs';
+import {liftOffer,liftChoices} from '../game/puzzle-lifts.mjs';
 import {yardOffer,manifests} from '../game/puzzle-yard.mjs';
 import {skylineOffer,skylineSpec} from '../game/puzzle-skyline.mjs';
 import {freightBrief,freightOffer} from '../game/puzzle-freight.mjs';
@@ -172,7 +172,8 @@ export function modelFromEnvironment(env, request = fetch) {
       const optical=target?.usesPrism?{layout:'open',grid:['#########',...Array(5).fill('#.......#'),'#########'],
         deviceSlots:[[3,1],[6,1],[3,4],[6,4]]}:null;
       const shift=shiftOffer({index,target,director,remembered});
-      const lifts=liftOffer({target,history,director,remembered});
+      const liftContext={target,history,director,remembered,seed,index};
+      const lifts=liftOffer(liftContext)?liftChoices(liftContext):null;
       const yard=yardOffer({target,history,director,remembered});
       const freight=freightOffer({target,history,director,remembered});
       const skyline=skylineOffer({target,history,director,remembered});
@@ -266,7 +267,8 @@ export function modelFromEnvironment(env, request = fetch) {
         yard?'You may instead submit only {"yard":ORDER}. Choose an exact ORDER from '+JSON.stringify(manifests)+'. W = tank, P = battery. Select the arrangement and both player objectives. Adjacent swaps must turn start into the chosen order. Keeping water or power determines the order and full reward.':'',
         comet?'Avoid a one-way timed reset after charging. Design another timed job, or return only {"comet":PAIR}. Choose one exact PAIR from '+JSON.stringify(tracks)+
           '. Each string is an ordered pair of lenses for two exact shutter times after keeping that reserve. 57 and 75 cross the sky. 56 and 76 finish in the center. Decide which reward should require the longer trip.':'',
-        lifts?'You may instead return only {"twinLifts":PAIR}. Choose one exact PAIR from '+JSON.stringify(liftOptions(remembered.value))+
+        lifts?'You may instead return only {"twinLifts":PAIR}. Choose one exact PAIR from '+JSON.stringify(lifts)+
+          (lifts[0].gate?'. This return has a changeover. The gate names the only car and floor permitting a direction switch. Choose the initial coupling, changeover floor, and which reward requires a second visit to that floor.':'')+
           '. A starts at the carried charge and B at 3 minus that charge. Each move is one floor together or opposite. Each stops separately at 0 or 3. Pick A/B stops for full water versus full charge. Consider which reward requires pinning one lift. The engine adds the requested deadline and free retry on timed jobs.':'',
         shift
           ? 'For this late tram prefer the standalone recipe {"tramShift":{"order":"231","goal":10,"stop":2}}. Choose a permutation of "123" for coil weights at #4, #7 and #8, goal 10 or 11 and stop 0 to 3 for the ticket desk. Subtract the carried charge and 6 from the goal to find which weights need doubling. A remainder of 3 allows two solutions. Vary the decision. The engine builds reversible pressure controls, exact dispatch, a free retry and both ticket rewards.' : '',

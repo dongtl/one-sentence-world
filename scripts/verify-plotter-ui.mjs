@@ -98,6 +98,8 @@ try{
     if(await evaluate('document.querySelector("#inspection-action").hasAttribute("aria-describedby")')){
       await visible(action);await click(action);await settled();
     }
+    if(n===7&&await evaluate('document.documentElement.lang==="en"'))
+      assert.match(await read('#goal-conditions'),/Weld in 1 turn\b/);
     await visible(action);await click(action);await settled();await close();
   }
 
@@ -149,6 +151,7 @@ try{
       await select('#theme',en?'graphite':'paper');
       if(w===1366){
         await append('F');
+        if(en)assert.equal(await evaluate('document.getElementById("plotter-run").title'),'Cost 1 turn');
         assert(await disabled(button('F')),'no step through the edge');
         await click(back);
         await append('R');

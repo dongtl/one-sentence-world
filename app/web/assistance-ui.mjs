@@ -15,7 +15,7 @@ import {renderYard} from './yard-guide.mjs';
 import {renderPlotter} from './plotter-guide.mjs';
 import {renderFreight} from './freight-guide.mjs';
 import {renderSkyline} from './skyline-guide.mjs';
-import {renderLifts} from './lifts-guide.mjs';
+import {liftGateStatus,renderLifts} from './lifts-guide.mjs';
 import {renderConvoy} from './convoy-guide.mjs';
 import {waterBerths} from '../game/puzzle-convoy.mjs';
 import {bankForecast} from '../game/puzzle-quality.mjs';
@@ -486,7 +486,8 @@ export function renderAssistance({run,locale,selected,busy,rules,routes,moving})
         (en?'No numeric change at the current values.':'当前数值不会改变。')));return block;
     }));
     const object=room.objects.find(o=>o.id===selected),field=readout.find(r=>r.field===object?.stateField);
-    if(!prism&&field&&(field.mode||field.max>1))element('inspection-status').textContent=(field.mode?(en?'Mode ':'档位 '):'')+field.value+' / '+field.max;
+    if(!prism&&field&&(field.mode||field.max>1)&&!liftGateStatus(run,selected,en))
+      element('inspection-status').textContent=(field.mode?(en?'Mode ':'档位 '):'')+field.value+' / '+field.max;
   }else content.replaceChildren();
   element('undo-turn').disabled=busy||!(run.undoHistory?.length);
   element('request-hint').disabled=busy||current.won;

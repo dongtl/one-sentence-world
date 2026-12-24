@@ -5,12 +5,28 @@ import {liftChart} from '../game/puzzle-lifts.mjs';
 
 const el=id=>document.getElementById(id);
 const floors=(v,f)=>'A'+v[f.a]+' B'+v[f.b];
+const atChangeover=(v,f,gate)=>!!gate&&v[f[gate[0].toLowerCase()]]===Number(gate[1]);
+
+export function liftGateStatus(run,id,en){
+  if(id!==run.room.objects[3]?.id)return;
+  const chart=liftChart(run),gate=chart?.spec.gate;
+  if(!gate)return;
+  const v=run.current.values,f=chart.fields;
+  if(!v[f.phase])return en?'Start at #3':'先启动 3 号';
+  if(v[f.phase]!==1)return en?'Dispatched':'已发货';
+  return atChangeover(v,f,gate)?(en?'Ready to switch':'可换轨'):(en?'Needs ':'需到 ')+gate;
+}
 
 export function renderLifts(run,en,selected,busy,routes){
   const bar=el('lift-tools'),chart=liftChart(run);
   bar.hidden=!chart;
   if(!chart)return;
   const {room,current}=run,{fields:f,spec,timed}=chart,v=current.values;
+  const gate=spec.gate;
+  const atGate=values=>atChangeover(values,f,gate);
+  const unlocked=atGate(v);
+  bar.dataset.gate=gate??'';
+  bar.dataset.unlocked=String(!!unlocked);
   const phase=v[f.phase],clock=v[f.clock],ready=phase===1;
   const at=n=>routes.get(room.objects[n-1].id)?.arrival;
   const allowed=n=>{
@@ -29,6 +45,12 @@ export function renderLifts(run,en,selected,busy,routes){
     missed?(en?'Too late · Retry at 0':'赶不上 · 归零重发'):
     (en?'Sign at #8 · ':'8 号签收 · ')+clock+(en?' left':' 回合');
   el('lift-status').textContent=status;
+  const note=gate+(en?(unlocked?' ready':' locked'):(unlocked?' 可换轨':' 未到站'));
+  if(gate&&phase<=1){
+    const indicator=document.createElement('span');
+    indicator.textContent=phase?note:(en?'Switch at ':'换轨层 ')+gate;
+    el('lift-status').append(indicator);
+  }
   bar.dataset.late=String(lost||missed);
   let forecast,next;
   const n=room.objects.findIndex(o=>o.id===selected)+1;
@@ -45,13 +67,17 @@ export function renderLifts(run,en,selected,busy,routes){
     next=after;
     const hold=v[f.a]===next[f.a]?'A':v[f.b]===next[f.b]?'B':'';
     forecast=floors(v,f)+' → '+floors(next,f)+(hold?' · '+hold+(en?' stays':' 停住'):'');
+    if(gate&&!!unlocked!==atGate(next))forecast+=(atGate(next)?
+      (en?' · #4 unlocks':' · 解锁 4 号'):(en?' · #4 locks':' · 4 号锁定'));
   }
   const shafts=el('lift-floors');
-  shafts.setAttribute('aria-label',floors(v,f)+(next?' → '+floors(next,f):''));
+  shafts.setAttribute('aria-label',floors(v,f)+(next?' → '+floors(next,f):'')+
+    (gate?(en?' · Changeover ':' · 换轨层 ')+gate:''));
   for(const row of shafts.children){
     const k=f[row.dataset.car];
     for(const [i,mark] of [...row.querySelectorAll('b')].entries()){
       mark.setAttribute('aria-current',String(v[k]===i));
+      mark.dataset.gate=String(gate===row.dataset.car.toUpperCase()+i);
       mark.dataset.next=String(next?.[k]===i&&v[k]!==i);
     }
   }
@@ -79,5 +105,12 @@ export function renderLifts(run,en,selected,busy,routes){
   el('lift-keys').hidden=lost||phase===3;
   const goal=ready&&!aligned?(en?'Blue is A, amber is B. A bar means that lift stays put.':'蓝色是 A，橙色是 B。横杠表示这一台会停在原层。'):
     aligned&&timed?(en?'Dispatch starts a 5-turn clock.':'发货后开始 5 回合倒计时。'):status;
+  if(gate&&ready&&!aligned){
+    const hint=unlocked?(en?'Switch at #4 now or keep moving.':'现在可以用 4 号换向，也可以继续移动。'):
+      (en?'Bring '+gate[0]+' to floor '+gate[1]+' to unlock #4.':'让 '+gate[0]+' 到 '+gate[1]+' 层，就能用 4 号换向。');
+    if(n===4)forecast=unlocked?(v[f.reverse]?(en?'Opposite → Together':'反向 → 同向'):
+      (en?'Together → Opposite':'同向 → 反向')):hint;
+    return {goal:hint,forecast};
+  }
   return {goal,forecast};
 }

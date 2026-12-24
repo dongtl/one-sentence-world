@@ -153,6 +153,16 @@ Those times apply to this demo. Think for as long as you like. Each step, wait o
 
 Ordinary automatic timed battery rooms check the last eight rooms for repeated reset sequences. A model can use `comet` to pair two lens orders with different rewards or design another timed challenge. Validation uses actual moves. Run `npm run verify:comet` to replay both paths in temporary saves.
 
+### Switchback lifts
+
+[Try Switchback lifts](http://127.0.0.1:4173/?demo=switchback) offline with a separate save. In this example A starts at floor 3 and B at 0. Start the motor at #3. Select #6 twice, once before moving and once after the first move. Watch how the preview changes as A approaches the diamond on floor 1. Only A on floor 1 can release #4 in this room.
+
+![The highlighted A1 stop and the projected changeover in Switchback lifts](docs/images/ui-v052-switchback-en.png)
+
+Pick a delivery before switching. One order needs one change of direction and the other needs at least two. The harder order can pay out water or charge. You can backtrack freely while steering. Only dispatch at #7 starts the clock in timed rooms. Sign at #8 within five turns or retry for free at #7 after expiry. At the exit, pass on a single true fact.
+
+The first Twin lifts lesson allows free switching. In automatic battery rooms the lifts take a six-room break between appearances. If a lift room is still in the last twenty rooms, the next lift offer uses a marked floor. A designer can pick a verified `twinLifts` combination of starting direction, changeover and destinations. Saved rooms keep their original controls. Run `npm run verify:switchback` to test both payouts and the previews.
+
 ### Twin lifts
 
 [Try the twin lifts](http://127.0.0.1:4173/?demo=lifts) in a separate offline save. The sentence you keep sets the starting floors. A starts at the retained charge and B starts at three minus that charge. Even an empty battery gives you a playable starting pair.

@@ -837,13 +837,19 @@ function drawObservatory(ctx,slot,f,v,ready){
   }
 }
 
-function drawLift(ctx,slot,f,v,ready){
+function drawLift(ctx,slot,{fields:f,spec},v,ready){
   const inkColor=colors.ink;
   if(slot===2){
     stripe(ctx,9,8,48,5,inkColor);
     for(const [x,k,tint] of [[12,f.a,colors.water],[36,f.b,colors.gold]]){
       const y=38-v[k]*9;
       stripe(ctx,x+9,7,3,45,inkColor);
+      if(spec.gate&&f[spec.gate[0].toLowerCase()]===k){
+        const dock=Number(spec.gate[1]);
+        const signal=v[k]===dock?colors.mint:tint;
+        stripe(ctx,x-6,45-dock*9,30,4,signal);
+        circle(ctx,x-5,47-dock*9,3,signal);
+      }
       box(ctx,x,y,19,18,3,tint,inkColor);
       stripe(ctx,x+4,y+4,11,6,'#fff2cd');
     }
@@ -851,6 +857,7 @@ function drawLift(ctx,slot,f,v,ready){
   }else if(slot===3){
     const reverse=v[f.reverse];
     box(ctx,10,15,46,33,8,inkColor);
+    if(spec.gate)stripe(ctx,17,8,32,5,ready?colors.mint:colors.gold);
     for(const i of [0,1]){
       const x=23+i*20;
       stripe(ctx,x-3,18,6,27,'#85a1af');
@@ -963,7 +970,7 @@ export function paintBoard(canvas, room, state, theme='forest', route, boats, ca
     }else if(comet&&slot>=2){
       drawObservatory(ctx,slot,comet.fields,state.values,object.actions.some(a=>testConditions(a.when,state.values)));
     }else if(lifts&&slot>=2&&slot<(lifts.timed?7:6)){
-      drawLift(ctx,slot,lifts.fields,state.values,object.actions.some(a=>testConditions(a.when,state.values)));
+      drawLift(ctx,slot,lifts,state.values,object.actions.some(a=>testConditions(a.when,state.values)));
     }else if(coil){
       drawCoil(ctx,room.fields[coil].max/2,state.values[coil]);
     }else if(shift&&slot===2){

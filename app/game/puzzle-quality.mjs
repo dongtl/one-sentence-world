@@ -7,6 +7,7 @@ import {resetOutcomes} from './reset-outcomes.mjs';
 import {copiedSwitchRoute} from './puzzle-yard.mjs';
 import {copiedMirrorRoute} from './puzzle-skyline.mjs';
 import {straightGateRun,repeatedShoreTrade} from './puzzle-freight.mjs';
+import {liftEvidence} from './lift-orders.mjs';
 import {verifyFerry} from './puzzle-ferry.mjs';
 import {verifyCargo} from './puzzle-cargo.mjs';
 import {verifyPulse} from './pulse-proof.mjs';
@@ -139,7 +140,8 @@ export function readPuzzleHistory(input) {
     Number.isInteger(item.interactions)&&item.interactions>=0&&item.interactions<=200&&
     Number.isInteger(item.decisions)&&item.decisions>=0&&item.decisions<=10000&&
     Number.isInteger(item.tier)&&item.tier>=1&&item.tier<=4&&typeof item.title==='string'&&item.title.length<=100)
-    .map(({v,mechanics,strategy,profile,interactions,decisions,tier,title,family,pattern,productionChain,tradeChoice,kiln,sprint,bells,bloomRoute,ferryChoice,cargoField,beaconLight,devicePair,deviceChoice,canalJob,mirrorLoop,gateRun})=>({v,mechanics,strategy,profile,interactions,decisions,tier,title,...patternEntry(pattern),...chainEntry(productionChain),...bloomEntry(bloomRoute),...lightEntry(beaconLight),...pairEntry(devicePair),...choiceEntry(deviceChoice),
+    .map(({v,mechanics,strategy,profile,interactions,decisions,tier,title,family,pattern,productionChain,tradeChoice,kiln,sprint,bells,bloomRoute,ferryChoice,cargoField,beaconLight,devicePair,deviceChoice,canalJob,mirrorLoop,gateRun,liftStop})=>({v,mechanics,strategy,profile,interactions,decisions,tier,title,...patternEntry(pattern),...chainEntry(productionChain),...bloomEntry(bloomRoute),...lightEntry(beaconLight),...pairEntry(devicePair),...choiceEntry(deviceChoice),
+      ...liftEvidence(liftStop),
       ...(typeof gateRun==='boolean'&&profile.split('+').includes('spatial')?{gateRun}:{}),
       ...(mirrorLoop===true&&profile.split('+').includes('routing')?{mirrorLoop:true}:{}),
       ...(profile.split('+').includes('spatial')&&['convoy','device','other'].includes(canalJob)?{canalJob}:{}),
@@ -164,11 +166,14 @@ export function puzzleTarget({index=1,seed=0,history=[]}={}) {
 }
 
 export function puzzleHistoryEntry(proof,brief={},room,startFact) {
+  const junction=room?.memoryFacts?.at(-1)?.property;
   const canalJob=proof.journey!=='spatial'?'other':room?.memoryFacts?.at(-1)?.property==='convoy'?'convoy':'device';
   const mirrorLoop=room&&startFact?.definition?.field==='power'&&proof.tags.includes('routing')&&
     !proof.tags.includes('spatial')&&!proof.resetRequired&&copiedMirrorRoute(room,startFact);
   return {v:1,mechanics:proof.mechanics,strategy:proof.strategy,profile:proof.tags.join('+'),...patternEntry(proof.pattern),...chainEntry(proof.productionChain),
     ...(mirrorLoop?{mirrorLoop:true}:{}),
+    ...(startFact?.definition?.field==='power'&&junction?.startsWith('junction_')?
+      liftEvidence(startFact.value+junction.slice(9)):{}),
     ...(room?.timers?.length&&startFact&&proof.tags.includes('spatial')?{gateRun:straightGateRun(room,startFact)}:{}),
     ...(proof.tags.includes('spatial')?{canalJob}:{}),
     ...(proof.sprint?{sprint:true,...(proof.bells?{bells:true}:{})}:{}),
