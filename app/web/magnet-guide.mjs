@@ -7,20 +7,28 @@ const element=id=>document.getElementById(id);
 const labels=[['左站','Left'],['水轮','Wheel'],['磁芯','Magnet'],['电机','Motor'],['右站','Right']];
 const side=(right,en)=>right?(en?'Right':'右台'):(en?'Left':'左台');
 
+function needsRestart(run,chart){
+  const v=run.current.values;
+  return !v[chart.on]&&!run.room.objects[2].actions.some(a=>testConditions(a.when,v));
+}
+
 function describe(run,chart,number,en){
   if(number<3||number>7)return;
   const v=run.current.values,object=run.room.objects[number-1],right=v[chart.car];
   const action=object.actions.find(a=>testConditions(a.when,v));
   const t=(zh,english)=>en?english:zh;
   let label=labels[number-3][Number(en)],status,forecast;
-  if(v[chart.signed]){
+  if(needsRestart(run,chart)){
+    status=t('重开本关','Restart room');
+    forecast=t('重置后失去了启动条件。请点「重开本关」恢复 3 号装置。',
+      'The reset removed the start condition. Restart the room to restore device #3.');
+  }else if(v[chart.signed]){
     status=t('已签收','Signed');
     forecast=t('余量已锁定，可以去出口了。','Payout locked. Go to the exit.');
   }else if(!v[chart.on]){
     if(number===3)label=t('启动','Start');
-    status=number===3?(action?label:t('须重开','Retry')):t('先启动','Start at #3');
-    if(action)forecast=en?run.room.translations.en[object.hint]:object.hint;
-    if(!action)forecast=number===3?t('启动条件已丢失。撤销重置或重开本关。','Start conditions lost. Undo the reset or restart this room.'):
+    status=action?label:t('先启动','Start at #3');
+    forecast=action?(en?run.room.translations.en[object.hint]:object.hint):
       t('先在 3 号装置兑换水电，启动缆车。','Trade at #3 to power the car first.');
   }else if(action){
     const sign=action.set[chart.signed]===1;
@@ -87,7 +95,8 @@ export function renderMagnet(run,en,selected,busy){
     button.disabled=busy;
     if(active)forecast=view.forecast;
   }
-  const goal=v[chart.signed]?(en?'Signed · Go to the exit':'已签收，前往出口'):
+  const goal=needsRestart(run,chart)?(en?'Restart this room to restore #3':'请重开本关，恢复 3 号装置'):
+    v[chart.signed]?(en?'Signed · Go to the exit':'已签收，前往出口'):
     !powered?(en?'Start at #3 · One load per trip':'用 3 号启动，每趟一件'):
     count===3?(en?'All delivered · Sign at #7 or move again':'已运齐，可在 7 号签收或改运'):
     (en?'Delivered ':'已送达 ')+count+'/3 · '+caption[0];

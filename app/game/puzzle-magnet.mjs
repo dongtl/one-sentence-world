@@ -92,7 +92,8 @@ export function magnetPuzzle(context,spec=settings(context)){
         hint:pair('召唤空车向右。车和三件货物都在右台时，签收并锁定水电。',
           'Call the empty car right. With all three loads and the car here, sign to lock the payout.'),
         actions:[sign,...empty(1)]}],
-    exit:[eq('signed',1)],outgoing:{device:'dock',field:'signed',property:'magnet_load',
+    // A retained receipt alone is not a delivery in the new round.
+    exit:[eq('signed',1),eq('on',1)],outgoing:{device:'dock',field:'signed',property:'magnet_load',
       label:pair('货场签收记录','Yard receipt'),statements:{zh:['磁力货场尚未签收','磁力货场已签收全部货物'],
         en:['The magnet yard delivery is unsigned.','The magnet yard has received all three loads.']}}};
 }

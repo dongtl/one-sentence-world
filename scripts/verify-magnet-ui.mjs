@@ -56,15 +56,21 @@ try{
   const state=async()=>(await saved()).current;
   const platform=()=>evaluate('document.querySelector("#magnet-track").dataset.car');
   const enabled=()=>evaluate('[...document.querySelectorAll("#magnet-tools button[data-ready=true]")].map(e=>Number(e.dataset.stop))');
-  async function operate(n){
+  async function enter(selector){
+    await evaluate('document.querySelector('+JSON.stringify(selector)+').focus()');
+    for(const type of ['keyDown','keyUp'])await command('Input.dispatchKeyEvent',{type,key:'Enter',code:'Enter',windowsVirtualKeyCode:13,
+      ...(type==='keyDown'?{text:'\r',unmodifiedText:'\r'}:{})});
+    await frame();
+  }
+  async function operate(n,activate=click){
     assert((await enabled()).includes(n),'Expected station '+n);
     const before=await state();
-    await click(choice(n));
+    await activate(choice(n));
     assert.deepEqual(await state(),before,'Inspecting spent a move');
     if(await evaluate('document.querySelector("#inspection-action").hasAttribute("aria-describedby")')){
-      await click(action);await settled();
+      await activate(action);await settled();
     }
-    await click(action);await settled();
+    await activate(action);await settled();
     assert.notDeepEqual((await state()).values,before.values,'Failed to use #'+n);
   }
   let layouts=0,wins=0;
@@ -72,10 +78,10 @@ try{
   for(const lang of ['zh-CN','en']){
     const en=lang==='en';
     await dimensions(1366,768);await start();await select('#language',lang);await frame();
-    await evaluate('document.querySelector("#magnet-tools button").focus()');
-    for(const type of ['keyDown','keyUp'])await command('Input.dispatchKeyEvent',{type,key:'Enter',code:'Enter',windowsVirtualKeyCode:13});
-    await frame();assert.equal((await state()).turn,0);
-    assert.equal(await evaluate('document.querySelector("#magnet-tools button").getAttribute("aria-pressed")'),'true');
+    await enter(choice(5));
+    assert.equal((await state()).turn,0);
+    assert.equal(await evaluate('document.querySelector("#magnet-tools [aria-pressed=true]").dataset.stop'),'5');
+    assert.match(await read('#operation-forecast'),en?/power the car first/:/先在 3 号/);
     for(const [width,height] of [[1366,768],[1024,576],[960,480],[390,844],[320,568]]){
       const water=width===1366||width===320;
       await dimensions(width,height);await start();
@@ -133,7 +139,8 @@ try{
       for(const stop of [water?6:4,5,water?4:6,3,5])await operate(stop);
       const goal=water?'water':'power';
       assert.equal(await evaluate('document.querySelector("#trade-guide [data-matched=true]")?.dataset.pair'),goal);
-      await operate(7);
+      await operate(7,width===1366?enter:click);
+      const signed=await saved();
       assert.deepEqual(await enabled(),[]);
       const {values}=await state(),ends=demo.verification.quality.tradeFinishes[goal];
       assert.deepEqual([values.water,values.power],[ends.water,ends.power]);
@@ -142,11 +149,26 @@ try{
       await page.click('#open-memory');await frame();
       assert.match(await read('#memory-choices'),en?/received all three loads/i:/已签收全部货物/);
       await page.click('#memory-sheet-close');await frame();wins++;
+      if(width===1366||width===320){
+        assert(!signed.current.won);
+        await writeKey(key,JSON.stringify(signed));await reload();
+        await page.click('#open-memory');await frame();
+        await page.click('#memory-choices [data-fact="'+demo.room.memoryFacts.at(-1).id+'"]');await frame();
+        assert.match(await read('#preview-consequence'),en?/cannot win/:/无法通关/);
+        await page.click('#preview-confirm');await frame();await reload();
+        assert.deepEqual(await enabled(),[]);
+        assert.match(await read('#goal-conditions'),en?/Restart/:/重开本关/);
+        await click(choice(7));
+        assert.match(await read('#operation-forecast'),en?/Restart the room/:/重开本关/);
+        assert.doesNotMatch(await read('#operation-forecast'),/undo|撤销/i);
+        await page.click('#restart-room');await frame();
+        assert.deepEqual(await enabled(),[3]);
+      }
     }
-    console.log('PASS',lang,'keyboard, interlocks, undo, reload, both payouts and exit facts');
+    console.log('PASS',lang,'keyboard selection and signing, interlocks, undo, reload, receipt resets, both payouts and exit facts');
   }
   assert.equal(await readKey(SAVE_KEY),'campaign');
   assert.equal(await readKey(BACKUP_KEY),'backup');
   assert.deepEqual(calls,[]);assert.deepEqual(page.errors,[]);
-  console.log('PASS',layouts,'layouts,',wins,'touch finishes, no API requests');
+  console.log('PASS',layouts,'layouts,',wins,'finishes, no API requests');
 }finally{try{await page?.close()}finally{server.closeAllConnections();server.close()}}

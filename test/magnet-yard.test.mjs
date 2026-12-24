@@ -5,7 +5,9 @@ import test from 'node:test';
 import {directorTarget} from '../app/game/director.mjs';
 import {generateRoom} from '../app/game/harness.mjs';
 import {listMemoryFacts} from '../app/game/facts.mjs';
-import {findPlayableSolution,findSolution,replay,testConditions} from '../app/game/engine.mjs';
+import {findPlayableSolution,findSolution,replay,restoreFact,testConditions} from '../app/game/engine.mjs';
+import {magnetStatus} from '../app/web/magnet-guide.mjs';
+import {resetWarning} from '../app/web/presentation.mjs';
 import {advanceRun,choiceHistory} from '../app/web/progression.mjs';
 import {liftsRun,seedlingRun} from '../app/web/offline-demo.mjs';
 import {loadSavedRun} from '../app/web/saves.mjs';
@@ -105,6 +107,53 @@ test('all reachable cargo placements keep the unattended platform safe and let t
     assert(origins.size);
     for(const i of origins)for(const e of graph.nodes[i].back)if(e.action.type==='interact')origins.add(e.from);
     for(const i of arrivals)if(!graph.nodes[i].state.values[itemFields[3]])assert(origins.has(i),'Stuck at node '+i);
+  }
+});
+
+function signBeforeLeaving(n,goal){
+  const {room,startFact}=n;
+  // The shortest win can sign from the exit tile itself. Plan from below #7 instead,
+  // then replay those same steps against the real room with its original exit.
+  const {actions}=deliver({...n,room:{...room,exit:{...room.exit,at:[6,2]}}},goal);
+  const {valid,state}=replay(room,actions.slice(0,actions.findLastIndex(a=>a.type==='interact')+1),startFact);
+  assert(valid&&!state.won&&testConditions(room.exit.when,state.values));
+  return state;
+}
+
+test('retaining a yard receipt resets the delivery and cannot unlock a third payout',async()=>{
+  for(const value of [0,1]){
+    const {nextRun:n,level}=await enter(fixture(value));
+    const {room,startFact}=n;
+    for(const goal of Object.values(level.quality.tradeFinishes)){
+      const signed=signBeforeLeaving(n,goal);
+      for(const fact of listMemoryFacts(room,signed)){
+        const current=restoreFact(room,signed,fact);
+        assert(!testConditions(room.exit.when,current.values),fact.definition.id);
+        const canStart=fact.definition.id===startFact.definition.id;
+        assert.equal(findPlayableSolution(room,fact).status,canStart?'solved':'unsolved');
+        for(const lang of ['zh-CN','en']){
+          const warning=resetWarning(room,fact,n.verification,lang);
+          if(canStart)assert.equal(warning,null);
+          else assert.match(warning,lang==='en'?/cannot win/:/无法通关/);
+        }
+      }
+    }
+  }
+});
+
+test('a reset that loses the start condition points to a real restart even after reloading',async()=>{
+  const {nextRun:n,level}=await enter(fixture());
+  const {room,startFact}=n;
+  const signed=signBeforeLeaving(n,level.quality.tradeFinishes.water);
+  for(const fact of listMemoryFacts(room,signed)){
+    if(fact.definition.id===startFact.definition.id)continue;
+    const current=restoreFact(room,signed,fact);
+    const restored=reload({...n,current,undoHistory:[],resetRecord:{roomId:room.id,fact,before:signed.values}});
+    assert.deepEqual(restored.current,current);
+    for(const {id} of room.objects.slice(2)){
+      assert.equal(magnetStatus(restored,id,false),'重开本关');
+      assert.equal(magnetStatus(restored,id,true),'Restart room');
+    }
   }
 });
 
