@@ -52,11 +52,11 @@ export function forcedTradeStation(room,graph,steps){
     const n=(counts.get(object)??0)+1;
     counts.set(object,n);
     if(n!==3)continue;
-    const forced=requiredOnEveryWin(graph,(count,{action,operation},{values:a},{values:b})=>{
+      const forced=requiredOnEveryWin(graph,(count,{action},{values:a},{values:b})=>{
       if(action.type!=='interact'||action.id!==object.id||
         (b.water-a.water)*(b.power-a.power)>=0||fields.some(k=>a[k]!==b[k]))return count;
-      const op=object.actions[operation];
-      if(room.timers.some(k=>Object.hasOwn(op.set,k)||Object.hasOwn(op.add,k)))return count;
+        // Writing an expired clock back to zero is still just an exchange.
+        if(room.timers.some(k=>b[k]!==Math.max(0,a[k]-1)))return count;
       return count===2?fulfilled:count+1;
     });
     if(forced)return room.objects.indexOf(object)+1;

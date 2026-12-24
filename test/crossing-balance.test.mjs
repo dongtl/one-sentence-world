@@ -126,6 +126,21 @@ test('actual compulsory swaps are rejected on the server and client and can be r
   assert.match(prompt,/three.*exchanges at the same/i);
 });
 
+test('a timer write that does exactly what a normal turn would do cannot disguise compulsory exchanges',()=>{
+  const {ctx}=first;
+  const timed=value=>{
+    const program=oldProgram(ctx);
+    program.fields.delay={start:0,max:2,label:{zh:'供水倒计时',en:'Supply countdown'}};
+    program.timers=['delay'];
+    for(const action of program.devices[2].actions)action.set.delay=value;
+    const {room,solution}=checked(program,ctx);
+    assert.equal(hits(room,solution,5),3);
+    return ()=>reviewPuzzle(room,ctx.remembered,solution,{target:ctx.target});
+  };
+  assert.throws(timed(0),/5.*exchange/i);
+  assert.doesNotThrow(timed(2));
+});
+
 test('a working alternative can avoid the exchanger even when the supplied solution uses it three times',()=>{
   const {ctx}=first;
   const program=oldProgram(ctx);
@@ -164,6 +179,37 @@ test('preview follows actual operations, suppresses ambiguity and cannot retain 
   changed.devices[2].actions.push({when:[['built','=',1],['power','=',2],['water','=',1]],
     add:{power:-1,water:1},set:{},text:{zh:'追加调拨',en:'Extra transfer'}});
   assert.equal(preview(changed,5),undefined);
+});
+
+test('unlocking a bottleneck exit splits the floor and can change which transfers remain reachable',async()=>{
+  const {bankForecast}=await import('../app/game/puzzle-quality.mjs');
+  const {planWalk}=await import('../app/game/navigation.mjs');
+  const {ctx}=first,program=synthesizePuzzle(ctx);
+  program.layout='canal';
+  program.devices[1].at=[7,3];
+  program.devices[2].at=[2,3];
+  program.devices[3].at=[6,2];
+  for(const [i,at] of [[0,[6,3]],[1,[7,4]]]){
+    const key='light'+i,label={zh:'灯 '+i,en:'Light '+i};
+    program.fields[key]={start:0,max:1,label};
+    program.devices.push({key,kind:'switch',at,label,hint:{zh:'点灯',en:'Light up'},stateField:key,
+      actions:[{when:[['complete','=',1],[key,'=',0]],set:{[key]:1},add:{},text:{zh:'已点亮',en:'Lit'}}]});
+  }
+  program.devices[2].actions.push({when:[['complete','=',1],['power','=',1],['water','=',0]],
+    add:{power:-1,water:1},set:{},text:{zh:'追加调拨',en:'Extra transfer'}});
+  const {room}=checked(program,ctx);
+  const opened=visit(room,makeState(room,ctx.remembered),3);
+  const near=planWalk(room,opened,room.objects[4].at,true).arrival;
+  const calibrated=visit(room,near,5,4);
+  assert.deepEqual([calibrated.x,calibrated.y],[7,2]);
+  const signed=visit(room,calibrated,6);
+  assert.equal(visit(room,signed,5),null);
+  assert.equal(walkToExit(room,signed).values.power,1);
+  const west=planWalk(room,calibrated,[5,2]).arrival;
+  const alternate=walkToExit(room,visit(room,west,6,5));
+  assert(alternate.won);
+  assert.equal(alternate.values.water,1);
+  assert.equal(bankForecast(room,ctx.remembered,near,room.objects[4].id),undefined);
 });
 
 test('both carried truth values are required and the payment cannot be skipped',()=>{

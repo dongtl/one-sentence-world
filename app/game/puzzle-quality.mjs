@@ -361,6 +361,9 @@ function futureNeeds(room,graph,used,terrainUsed){
 
 function floorAreas(room,values) {
   const blocked=new Set(room.objects.map(object=>object.at.join(','))),areas=new Map();
+  // Stepping onto an unlocked exit ends play. Its two approaches may
+  // offer different remaining operations, even with identical values.
+  if(testConditions(room.exit.when,values))blocked.add(room.exit.at.join(','));
   const pass=(x,y)=>{const tile=room.grid[y]?.[x];return (tile==='.'||(tile==='~'&&testConditions(room.water,values)))&&!blocked.has(x+','+y);};
   for(let y=0;y<room.grid.length;y++)for(let x=0;x<room.grid[0].length;x++){
     const first=x+','+y;if(areas.has(first)||!pass(x,y))continue;
