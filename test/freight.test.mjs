@@ -222,3 +222,71 @@ test('an actual shipment survives reload with the same deadline, cargo and undo,
   room.objects[4].actions[0].set.load=3;
   assert.equal(freightChart(run),undefined);
 });
+
+test('a spent launch timer cannot disguise a crossing with a fresh far-bank deadline',()=>{
+  const p=oldJob();
+  p.devices[0].actions[0].set.window=1;
+  const {room,solution}=check(p,ctx);
+  const open=visit(room,makeState(room,remembered),3);
+  const expired=advance(room,open,{type:'wait'}).state;
+  assert.equal(expired.values[room.timers[0]],0);
+  for(const state of [open,expired])assert(walkToExit(room,visit(room,state,4,6,7))?.won);
+  assert.throws(()=>reviewPuzzle(room,remembered,solution,ctx),/timed crossing/i);
+});
+test('a verified launch deadline supersedes the legacy history guess and preserves first encounters',async()=>{
+  const {straightGateRun,recentGateRun}=await import('../app/game/puzzle-freight.mjs');
+  const p=oldJob();
+  p.devices[0].actions[0].set.window=12;
+  delete p.devices[1].actions[0].set.window;
+  const {room,solution}=check(p,ctx);
+  assert(!straightGateRun(room,remembered));
+  const q=reviewPuzzle(room,remembered,solution,ctx);
+  const row=puzzleHistoryEntry(q,{title:p.title},room,remembered);
+  assert.equal(row.profile,'ordering+resource+spatial+timed');assert.equal(row.pattern,'abcd');
+  const [saved]=readPuzzleHistory(JSON.parse(JSON.stringify([row])));
+  assert.equal(saved.gateRun,false);
+  assert(!recentGateRun([saved]));
+  const before=history.map((h,i)=>i===9?saved:h);
+  assert(!directorTarget({...req,history:before}).avoidGateRun);
+  delete saved.gateRun;
+  assert(recentGateRun(readPuzzleHistory([saved])));
+  assert(directorTarget({...req,history:before}).avoidGateRun);
+});
+
+test('mutually exclusive reversed dock operations retain freight identity and cooldown',async()=>{
+  const {freightPuzzle,checkFreightPlan}=await import('../app/game/puzzle-freight.mjs');
+  const p=freightPuzzle(ctx,manifest);
+  p.title={zh:'小船',en:'Boat'};
+  p.devices.at(-1).actions.reverse();
+  const plan=compilePuzzle(p,ctx);
+  const accepted=checkFreightPlan(plan,ctx);
+  assert.equal(accepted.brief.title.en,'Tide freight');
+  assert.deepEqual(accepted.program,freightPuzzle(ctx,manifest));
+  assert.throws(()=>checkFreightPlan(plan,{...ctx,history:[{title:'Tide freight'}]}),/unavailable/);
+  assert.throws(()=>checkFreightPlan(plan,{...ctx,director:{mode:'timed'}}),/unavailable/);
+  const unrelated=compilePuzzle(oldJob(),ctx);
+  assert.equal(checkFreightPlan(unrelated,ctx),unrelated);
+});
+
+for(const damaged of ['stripped marker','unreachable order'])test('freight fails server and client checks for '+damaged,async()=>{
+  const {freightPuzzle,checkFreightPlan}=await import('../app/game/puzzle-freight.mjs');
+  const {expandProgramPatch}=await import('../app/game/puzzle-repair.mjs');
+  const p=freightPuzzle(ctx,manifest);
+  const patch={patch:{outgoing:{property:'shipment'},title:{zh:'大船',en:'Barge'}}};
+  const stripped=expandProgramPatch(patch,p);
+  const invalid=structuredClone(p);
+  invalid.devices.at(-1).actions[1].when.at(-1)[2]=11;
+  const request={...req,generationMode:'ai'};
+  const previous={...start,index:req.index-1,puzzleHistory:history};
+  const [proposal,altered]=damaged==='stripped marker'?[patch,stripped]:[invalid,invalid];
+  const plan=compilePuzzle(altered,ctx);
+  assert.throws(()=>checkFreightPlan(plan,ctx),/freight/i);
+  const provider={modelName:'fixture',async planPuzzle(){return proposal},async draw(){return deviceRecipe}};
+  const level=await generateRoom(request,{provider,initialProgram:p,designAttempts:1});
+  assert.equal(level.source,'offline');
+  assert.match(level.attempts[0].reason,/freight/i);
+  const incoming={...level,...check(altered,ctx),source:'model',provenance:{source:'model',model:'fixture'},design:altered};
+  const {level:verified}=await advanceRun(previous,request,{generateRemote:async()=>incoming,generateOffline:body=>generateRoom(body)});
+  assert.equal(verified.source,'offline');
+  assert.equal(verified.room.title,'赶潮装船');
+});

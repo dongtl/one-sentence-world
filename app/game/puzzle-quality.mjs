@@ -140,7 +140,7 @@ export function readPuzzleHistory(input) {
     Number.isInteger(item.decisions)&&item.decisions>=0&&item.decisions<=10000&&
     Number.isInteger(item.tier)&&item.tier>=1&&item.tier<=4&&typeof item.title==='string'&&item.title.length<=100)
     .map(({v,mechanics,strategy,profile,interactions,decisions,tier,title,family,pattern,productionChain,tradeChoice,kiln,sprint,bells,bloomRoute,ferryChoice,cargoField,beaconLight,devicePair,deviceChoice,canalJob,mirrorLoop,gateRun})=>({v,mechanics,strategy,profile,interactions,decisions,tier,title,...patternEntry(pattern),...chainEntry(productionChain),...bloomEntry(bloomRoute),...lightEntry(beaconLight),...pairEntry(devicePair),...choiceEntry(deviceChoice),
-      ...(gateRun===true&&profile.split('+').includes('spatial')?{gateRun:true}:{}),
+      ...(typeof gateRun==='boolean'&&profile.split('+').includes('spatial')?{gateRun}:{}),
       ...(mirrorLoop===true&&profile.split('+').includes('routing')?{mirrorLoop:true}:{}),
       ...(profile.split('+').includes('spatial')&&['convoy','device','other'].includes(canalJob)?{canalJob}:{}),
       ...(['water','power'].includes(cargoField)?{cargoField}:{}),
@@ -169,7 +169,7 @@ export function puzzleHistoryEntry(proof,brief={},room,startFact) {
     !proof.tags.includes('spatial')&&!proof.resetRequired&&copiedMirrorRoute(room,startFact);
   return {v:1,mechanics:proof.mechanics,strategy:proof.strategy,profile:proof.tags.join('+'),...patternEntry(proof.pattern),...chainEntry(proof.productionChain),
     ...(mirrorLoop?{mirrorLoop:true}:{}),
-    ...(room&&proof.tags.includes('spatial')&&straightGateRun(room,startFact)?{gateRun:true}:{}),
+    ...(room?.timers?.length&&startFact&&proof.tags.includes('spatial')?{gateRun:straightGateRun(room,startFact)}:{}),
     ...(proof.tags.includes('spatial')?{canalJob}:{}),
     ...(proof.sprint?{sprint:true,...(proof.bells?{bells:true}:{})}:{}),
     ...(proof.tradeFinishes?{tradeChoice:true,...(proof.kiln?{kiln:true}:{})}:{}),

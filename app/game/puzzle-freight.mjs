@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (c) 2026 Dong.
-import {makeState,replay,testConditions} from './engine.mjs';
+import {advance,makeState,replay,testConditions} from './engine.mjs';
 import {planWalk,walkDevices,walkToExit} from './navigation.mjs';
 import {compilePuzzle,programRules} from './puzzle-program.mjs';
 
 export function recentGateRun(history){
-  return history.slice(-12).some(h=>h.gateRun||
-    (h.profile==='ordering+resource+spatial+timed'&&
+  return history.slice(-12).some(h=>h.gateRun===true||
+    (h.gateRun===undefined&&h.profile==='ordering+resource+spatial+timed'&&
       (h.pattern?/^abcd?$/.test(h.pattern):/ far shore$/i.test(h.title))));
 }
 
@@ -22,10 +22,17 @@ export function straightGateRun(room,fact){
   const far=devices.filter(d=>d.at[0]>4);
   for(const lift of devices.filter(d=>d.at[0]<4)){
     const open=walkDevices(room,start,[lift]);
-    if(!open||clock(open)||!testConditions(room.water,open.values))continue;
+    if(!open||open.won||!testConditions(room.water,open.values))continue;
+    // An early timer only changes the puzzle if waiting matters. An
+    // unrelated clock, or one that gets refilled, must not hide the route.
+    let delayed=open;
+    while(clock(delayed)&&!delayed.won)delayed=advance(room,delayed,{type:'wait'}).state;
+    if(!testConditions(room.water,delayed.values))continue;
     for(const calibrator of far){
-      const ready=walkDevices(room,open,[calibrator]);
+      const ready=walkDevices(room,delayed,[calibrator]);
       if(!ready||!clock(ready))continue;
+      const direct=delayed===open?ready:walkDevices(room,open,[calibrator]);
+      if(!direct)continue;
       for(const seal of far){
         if(seal===calibrator)continue;
         const pays=s=>{
@@ -33,7 +40,9 @@ export function straightGateRun(room,fact){
           const end=walkDevices(room,s,[seal]);
           return end&&end.values.water<s.values.water&&end.values.power<s.values.power&&walkToExit(room,end)?.won;
         };
-        if(pays(ready)||far.some(d=>d!==calibrator&&d!==seal&&pays(walkDevices(room,ready,[d]))))return true;
+        if(pays(ready)&&(direct===ready||pays(direct)))return true;
+        if(far.some(d=>d!==calibrator&&d!==seal&&pays(walkDevices(room,ready,[d]))&&
+          (direct===ready||pays(walkDevices(room,direct,[d])))))return true;
       }
     }
   }
@@ -178,13 +187,32 @@ export function freightBrief(context){
     beats(context.remembered.value)+' turns. At least one winning order must miss the tide if reversed. Trip costs include pickups and delivery. '+costs.join('. ');
 }
 
-// A full program and a model repair have to obey the same offer, title
-// and cooldown as the compact form, including when the title was changed.
+// A saved room can use the generic inspector. A proposed shipment must
+// prove its manifest even after edits to the receipt, labels or aliases.
+function freightTemplate({room,program}){
+  if(/^fr_(north|bend|cove)_/.test(room.memoryFacts.at(-1)?.property))return true;
+  if(!room.water?.length||room.objects.length!==8)return false;
+  if(['line','clock','first','second','load','sent'].every(k=>Object.hasOwn(program.fields,k)))return true;
+  const crates=room.objects.slice(3,7);
+  return crates.every(o=>o.actions.length===4)&&Object.values(piers).some(sites=>
+    sites.every(([x,y],i)=>room.objects[i+3].at[0]===x&&room.objects[i+3].at[1]===y));
+}
+
 export function checkFreightPlan(plan,context){
+  if(!freightTemplate(plan))return plan;
   const {remembered,index,seed}=context;
-  const chart=freightChart({room:plan.room,startFact:remembered,index,seed});
-  if(!chart)return plan;
   if(!freightOffer(context))throw Error('Tide freight unavailable. Design another timed task.');
+  const room=plan.room,run={room,startFact:remembered,index,seed};
+  let chart=freightChart(run);
+  // Accept either order only when both complete, mutually exclusive
+  // dock branches match. Always transmit the verified canonical order.
+  const dock=room.objects[7];
+  if(!chart&&dock?.actions.length===2){
+    const objects=[...room.objects];
+    objects[7]={...dock,actions:[...dock.actions].reverse()};
+    chart=freightChart({...run,room:{...room,objects}});
+  }
+  if(!chart)throw Error('Invalid freight program. Rebuild both deliverable orders with the compact freight schema.');
   const {pier,weights,water,power}=chart;
   return compilePuzzle(freightPuzzle(context,{pier,weights,water,power}),context);
 }
