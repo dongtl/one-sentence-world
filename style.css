@@ -826,16 +826,16 @@ dialog h2 { font-size: 23px; }
 }
 @media(max-height:660px) and (min-width:801px){
   :root:not([data-play-layout="narrow"]) {
-    & #plotter-tools {grid-template-columns:auto 1fr minmax(0,1.8fr) auto;grid-template-areas:"orders screen keys action";gap:6px;font-size:11px;line-height:1.16;margin-top:1px;}
-    & #plotter-orders {gap:0;}
-    & #plotter-grid {display:none;}
+    & #plotter-tools {grid-template-columns:auto auto minmax(max-content,1fr) minmax(max-content,2fr) auto;grid-template-areas:"board orders screen keys action";gap:5px;font-size:11px;line-height:1.16;margin-top:1px;}
+    & #plotter-orders {gap:1px;}
+    & #plotter-grid {grid-template-columns:repeat(3,17px);gap:1px;}
+    & #plotter-grid b {height:14px;border-radius:3px;font-size:11px;}
+    & #plotter-grid b[data-head="true"] {font-size:11px;}
     & #plotter-screen {display:grid;gap:0;grid-template-columns:1fr auto;}
     & #plotter-head {grid-area:1/1/2/2;}
     & #plotter-tools #plotter-queue {font-size:11px;white-space:nowrap;grid-column:1/-1;}
     & #plotter-keys {gap:2px;}
     & #plotter-tools button {padding:2px;min-height:30px;}
-    & #plotter-orders {grid-template-columns:auto auto;column-gap:7px;}
-    & #plotter-budget {grid-column:1/-1;}
   }
 }
 :root[data-play-layout="narrow"] #plotter-tools {
@@ -1348,6 +1348,16 @@ dialog h2 { font-size: 23px; }
     & #skyline-shapes>div {padding-block:1px;}
     & #skyline-shapes strong {margin-bottom:1px;}
     & #skyline-rails {row-gap:1px;}
+  }
+}
+/* Keep the 24px map cells and the projected head visible at the lower
+   edge of each desktop breakpoint, even when controls span two rows. */
+@media(max-height:660px) and (min-width:801px){
+  :root:not([data-play-layout="narrow"]):has(#plotter-tools:not([hidden])) {
+    --feedback-height:54px;
+    & .play-feedback {padding-block:4px;}
+    & .board-panel {padding-block:3px;}
+    & .map-stage {margin-top:2px;row-gap:2px;}
   }
 }
 :root[data-play-layout="narrow"] {--feedback-height:96px;}

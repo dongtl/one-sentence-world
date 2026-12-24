@@ -75,6 +75,13 @@ try{
   const tools='#plotter-tools',target='#plotter-action',go='#plotter-run',back='#plotter-back';
   const button=c=>'#plotter-'+c;
   const state=()=>evaluate('({...document.querySelector("#plotter-tools").dataset})');
+  async function checkGrid(water){
+    assert(await shown('#plotter-grid'),'Show the rehearsal board in short windows too');
+    await visible('#plotter-grid b');
+    const path=await evaluate(`[...document.querySelectorAll('#plotter-grid b')].flatMap((e,i)=>
+      e.dataset.track==='true'?[i+(e.dataset.head==='true'?e.textContent:'')]:[])`);
+    assert.deepEqual(path,water?['3','4','6↓']:['1','2→','4']);
+  }
   const disabled=selector=>evaluate('document.querySelector('+JSON.stringify(selector)+').disabled');
   const append=async word=>{for(const token of word)await click(button(token))};
   async function press(key,code){
@@ -118,9 +125,14 @@ try{
       assert.notEqual(await read('#inspection-number'),'3');
       if(w===1366){
         await append('RFRF');
-        for(const [width,height] of [[960,480],[1152,540],[801,541],[801,590],[900,600],[1280,600],[1024,670],[1536,864],[1910,915]]){
+        for(const [width,height] of [[960,480],[801,480],[1152,540],[801,541],[801,590],[900,600],[1280,600],[1024,670],[1536,864],[1910,915]]){
           await dimensions(width,height);await frame();
-          await visible(controls+',#board-wrap,#play-feedback');
+          // Below 960 × 480 this short window uses the stacked phone layout.
+          const stacked=width<960&&height<=540;
+          if(stacked)await reveal();
+          if(width===960&&height===480)await capture(output+'/'+lang+'-compact.png');
+          await checkGrid(false);
+          await visible(controls+',#play-feedback'+(stacked?'':',#board-wrap'));
         }
         await dimensions(w,h);await frame();
         assert.equal((await state()).draft,'RFRF');
@@ -167,6 +179,7 @@ try{
       assert.equal(preview.draft,word);
       assert.equal(preview.current,'b2w');assert.equal(preview.preview,dest);
       assert.equal(preview.phase,'match');
+      await checkGrid(route==='water');
       assert.equal(await readKey(key),before,'rehearsal is free');
       assert(await disabled(target),'do not weld the preview');
       if(w===1366){
