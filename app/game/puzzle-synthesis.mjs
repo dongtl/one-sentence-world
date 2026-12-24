@@ -34,6 +34,7 @@ import {liftOffer,liftPuzzle} from './puzzle-lifts.mjs';
 import {cometOffer,cometPuzzle} from './puzzle-comet.mjs';
 import {recentSwitchLoop,yardOffer,yardPuzzle} from './puzzle-yard.mjs';
 import {skylineOffer,skylinePuzzle} from './puzzle-skyline.mjs';
+import {freightOffer,freightPuzzle} from './puzzle-freight.mjs';
 import {tramPuzzle} from './puzzle-tram.mjs';
 import {kilnPuzzle} from './puzzle-kiln.mjs';
 
@@ -45,6 +46,7 @@ function alternateFamily(context){
   const families=history.map(historyFamily);
   const resetFirst=families.lastIndexOf('reset')<=families.lastIndexOf('crossing');
   const build=(attempt%4<2)===resetFirst?synthesizeResetPuzzle:synthesizeCrossingPuzzle;
+  if(build===synthesizeCrossingPuzzle&&attempt<8&&freightOffer(context))return freightPuzzle(context);
   if(build===synthesizeResetPuzzle&&cometOffer(context))return cometPuzzle(context);
   if(build===synthesizeResetPuzzle&&yardOffer(context))return yardPuzzle(context);
   return placePuzzle(build({...context,target:context.target??puzzleTarget(context)}),context);
@@ -62,6 +64,7 @@ export function synthesizeAlternative(context,visits,variant){
   const {target,history=[],remembered}=context;
   if(target.usesBloom)return bloomPuzzle(context);
   if(target.factRoute==='exchange')return placePuzzle(gardenPuzzle(context),context);
+  if(visits.reset&&freightOffer(context))return freightPuzzle(context);
   // The beacon offers a real deadline without a second large timed search.
   // Sending adds one charge, so its last-beat full battery needs at least two.
   if(variant===1&&target.factRoute==='timed'&&visits.reset&&remembered.value>=2&&

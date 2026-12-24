@@ -92,6 +92,18 @@ Try the [Pressure tram](http://127.0.0.1:4173/?demo=shift). You carried **3 char
 
 This offline example has a separate save. From room 9, automatic mode tries this rule first for ordinary tram jobs. A model can submit `tramShift` to choose the coil order, a target of 10 or 11 and the ticket stop. General model programs and fallback rooms must also pass delivery and retry checks. Run `npm run verify:shift` to check both languages, all three themes, touch controls and both rewards.
 
+### Tide freight
+
+[Try the crossing in a separate offline save](http://127.0.0.1:4173/?demo=freight). The power order needs two crates weighing 7 in total. Can you afford to fetch the far crate first and double back?
+
+1. Spend 1 water to open **gate #3**. You have 9 turns plus the charge carried from the last room. Each step, pickup and delivery costs one turn. Looking at a crate is free.
+2. Choose two crates at **#4 to #7**. For example, `5 B·4` means crate B at station 5 weighs 4. Select a second crate to preview the total, the trip to the dock and whether you can deliver on time.
+3. Deliver at **#8**. A water order pays 3 water and 1 charge. A power order pays 1 water and 3 charge. Take just one fact through the exit. If the load is wrong or the tide runs out, undo a move or return to #3 to clear the hold and restart the clock for free.
+
+![Crate B is aboard. Selecting D shows a delivery on the last turn.](docs/images/ui-v050-freight-en.png)
+
+For ordinary automatic battery challenges, the verifier looks back 12 rooms and replays crossings that only start the clock on the other bank. To avoid a repeat, the model can write another program or, when offered `freight`, choose a pier layout, four weights and two orders. The verifier walks all 12 pickup orders with the game's automatic pathfinder. Both rewards must be reachable and at least one winning pair must miss the tide in reverse. Run `npm run verify:freight` for an offline playthrough.
+
 ### Skyline theatre
 
 [Play Skyline theatre](http://127.0.0.1:4173/?demo=skyline) in an independent offline save. Which city would you print if you could carry only one fact into the next room?

@@ -4,6 +4,7 @@ import {crowdedProfile,deviceKey,reserveKey,historyFamily,puzzleTarget,readPuzzl
 import {recentLinearReset} from './puzzle-comet.mjs';
 import {recentSwitchLoop} from './puzzle-yard.mjs';
 import {recentMirrorLoop} from './puzzle-skyline.mjs';
+import {recentGateRun} from './puzzle-freight.mjs';
 import {tideLockTitle} from './puzzle-tide.mjs';
 import {harborTarget} from './harbors.mjs';
 export const DIRECTOR_MODES=['auto','exchange','routing','timed','reset','spatial'];
@@ -179,6 +180,8 @@ export function directorTarget(context){
     const secondaryPacks=factRoute==='spatial'?[['exchange'],['routing'],[],['timed'],['exchange','routing'],['exchange','timed']]:
       factRoute==='reset'?[[],['routing'],['timed'],['exchange'],['exchange','routing'],['exchange','timed']]:null;
     return {...target,factRoute,tags:[factRoute,'resource'],...(secondaryPacks?{secondaryPacks}:{}),
+      ...(context.director&&context.remembered.definition.field==='power'&&['routing','timed'].includes(factRoute)?
+        {limitShoreTrades:true,...(factRoute==='timed'&&recentGateRun(readPuzzleHistory(context.history))?{avoidGateRun:true}:{})}:{}),
       ...(context.director&&factRoute==='routing'&&context.remembered.definition.field==='power'&&
         recentSwitchLoop(readPuzzleHistory(context.history))?{avoidSwitchLoop:true}:{}),
       ...(context.director&&factRoute==='routing'&&context.remembered.definition.field==='power'&&

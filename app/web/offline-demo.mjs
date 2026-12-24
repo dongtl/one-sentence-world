@@ -20,6 +20,7 @@ import {shiftPuzzle} from '../game/puzzle-shift.mjs';
 import {liftPuzzle} from '../game/puzzle-lifts.mjs';
 import {yardPuzzle} from '../game/puzzle-yard.mjs';
 import {skylinePuzzle} from '../game/puzzle-skyline.mjs';
+import {freightPuzzle} from '../game/puzzle-freight.mjs';
 import {cometPuzzle} from '../game/puzzle-comet.mjs';
 import {tramPuzzle} from '../game/puzzle-tram.mjs';
 import {kilnPuzzle} from '../game/puzzle-kiln.mjs';
@@ -50,6 +51,8 @@ export const echoRun=()=>demoRun(placeEcho,'echo-demo-v1',4);
 export const loomRun=()=>demoRun(placed(loomPuzzle),'loom-demo-v1',5,'resource_power');
 export const kilnRun=()=>demoRun(kilnPuzzle,'kiln-demo-v1',5,'resource_water',
   {factRoute:'exchange',reserve:'mix',useKiln:true,tags:['exchange','resource'],minDecisions:2},20261204,4);
+export const freightRun=()=>demoRun(c=>freightPuzzle(c,{pier:'north',weights:'1423',water:3,power:7}),
+  'freight-demo-v1',4,'resource_power',{factRoute:'timed',tags:['timed','resource','spatial'],requiresTimeWindow:true,minDecisions:2},29011,14);
 export const skylineRun=()=>demoRun(c=>skylinePuzzle(c,{a:'312',b:'231',rail:0,water:'323100',power:'031231'}),
   'skyline-demo-v1',5,'resource_power',{factRoute:'routing',tags:['routing','resource'],requiresReversibleRouting:true,minDecisions:2},29013,10);
 export const yardRun=()=>demoRun(c=>yardPuzzle(c,{start:'WPPW',water:'WWPP',power:'PPWW'}),'yard-demo-v1',5,

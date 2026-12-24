@@ -606,6 +606,53 @@ function drawCoil(ctx,weight,marks){
 // tick, so the second arc starts at first.beat - 1, above the first lens.
 // The upper wall stays outside the walkable grid. A tanker has a round
 // drum and a charging car has a square battery, in every palette.
+// The boat sits inside the unused top wall. The tide marks show the
+// remaining turns, and the two holds reflect the actual pickup order.
+function drawFreight(ctx,chart,v){
+  const {ink:night,water,gold,mint}=colors,f=chart.fields;
+  const left=v[f.clock],done=v[f.sent],open=v[f.line];
+  ctx.save();
+  box(ctx,8,2,524,56,6,night,'#516e6b');
+  circle(ctx,470,21,13,gold);
+  for(let i=0;i<chart.turns;i++){
+    const x=24+i*23;
+    const h=6+i*2;
+    box(ctx,x,39-h,17,h,2,done?mint:i<left?water:'#516e6b');
+  }
+  // Harbor lights and waves.
+  for(let i=0;i<3;i++){
+    stripe(ctx,306+i*11,32-i*6,3,11+i*6,mint);
+    stripe(ctx,306+i*11,32-i*6,7,3,gold);
+  }
+  for(let i=0;i<17;i++){
+    stripe(ctx,16+i*30,46,23,2,water);
+    stripe(ctx,27+i*30,51,15,2,'#516e6b');
+  }
+  const x=done?390:open?344:318;
+  box(ctx,x+5,14,25,21,3,mint);
+  stripe(ctx,x+9,18,16,7,night);
+  stripe(ctx,x+14,8,6,7,gold);
+  for(const [i,k] of [f.first,f.second].entries()){
+    const w=v[k]?Number(chart.weights[v[k]-1]):0,b=x+34+i*29;
+    box(ctx,b,11,25,23,2,w?gold:night,'#516e6b');
+    for(let j=0;j<w;j++)stripe(ctx,b+4+(j%3)*7,16+Math.floor(j/3)*8,4,5,night);
+  }
+  box(ctx,x,33,107,11,5,done?mint:water);
+  stripe(ctx,x+5,34,92,3,night);
+  ctx.restore();
+}
+
+function drawFreightCrate(ctx,weight,taken){
+  const {ink:night,gold,mint}=colors;
+  const edge=taken?mint:gold;
+  box(ctx,9,8,44,39,4,taken?night:gold,edge);
+  stripe(ctx,12,14,38,3,taken?edge:night);
+  if(taken){
+    stripe(ctx,20,28,5,6,mint);stripe(ctx,25,33,6,5,mint);
+    stripe(ctx,31,27,5,6,mint);stripe(ctx,36,22,5,5,mint);
+  }else for(let i=0;i<weight;i++)stripe(ctx,17+(i%3)*11,21+Math.floor(i/3)*11,7,7,night);
+}
+
 function drawSkyline(ctx,chart,v){
   const {ink:night,gold,water,mint}=colors;
   const a=v[chart.fields.a],b=v[chart.fields.b],lit=v[chart.fields.lit];
@@ -787,7 +834,7 @@ function drawTram(ctx,powered){
   for(const x of [18,42])circle(ctx,x,42,4,powered?'#ffffda':navy);
 }
 
-export function paintBoard(canvas, room, state, theme='forest', route, boats, cargo, beam, kiln, bells, sky, plate, convoy, selected, shift, lifts, comet, yard, skyline) {
+export function paintBoard(canvas, room, state, theme='forest', route, boats, cargo, beam, kiln, bells, sky, plate, convoy, selected, shift, lifts, comet, yard, skyline, freight) {
   const width = room.grid[0].length * cell;
   const height = room.grid.length * cell;
   const pixelRatio = Math.min(window.devicePixelRatio || 1, 2.5);
@@ -834,6 +881,7 @@ export function paintBoard(canvas, room, state, theme='forest', route, boats, ca
   if(comet)drawComet(ctx,room,comet,state.values);
   if(yard)drawYard(ctx,yard,state.values);
   if(skyline)drawSkyline(ctx,skyline,state.values);
+  if(freight)drawFreight(ctx,freight,state.values);
   const exitOpen = testConditions(room.exit.when, state.values);
   ctx.save();
   ctx.translate(room.exit.at[0] * cell, room.exit.at[1] * cell);
@@ -855,7 +903,10 @@ export function paintBoard(canvas, room, state, theme='forest', route, boats, ca
     ctx.translate(object.at[0] * cell + 7, object.at[1] * cell + 1);
     ctx.scale(.76, .76);
     const coil=shift?.coils[shift.numbers.indexOf(slot+1)];
-    if(comet&&slot>=2){
+    if(freight&&slot>=3&&slot<=6){
+      const f=freight.fields;
+      drawFreightCrate(ctx,Number(freight.weights[slot-3]),[state.values[f.first],state.values[f.second]].includes(slot-2));
+    }else if(comet&&slot>=2){
       drawObservatory(ctx,slot,comet.fields,state.values,object.actions.some(a=>testConditions(a.when,state.values)));
     }else if(lifts&&slot>=2&&slot<(lifts.timed?7:6)){
       drawLift(ctx,slot,lifts.fields,state.values,object.actions.some(a=>testConditions(a.when,state.values)));
