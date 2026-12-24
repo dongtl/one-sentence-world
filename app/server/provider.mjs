@@ -13,6 +13,7 @@ import {yardOffer,manifests} from '../game/puzzle-yard.mjs';
 import {skylineOffer,skylineSpec} from '../game/puzzle-skyline.mjs';
 import {freightBrief,freightOffer} from '../game/puzzle-freight.mjs';
 import {plotterBrief,plotterOffer} from '../game/puzzle-plotter.mjs';
+import {hourglassOffer,glasses} from '../game/puzzle-hourglass.mjs';
 import {cometOffer,tracks} from '../game/puzzle-comet.mjs';
 import {convoyOffer} from '../game/puzzle-convoy.mjs';
 import {skyOffer} from '../game/puzzle-sky.mjs';
@@ -177,6 +178,7 @@ export function modelFromEnvironment(env, request = fetch) {
       const yard=yardOffer({target,history,director,remembered});
       const freight=freightOffer({target,history,director,remembered});
       const skyline=skylineOffer({target,history,director,remembered});
+      const hourglass=hourglassOffer({target,director,remembered,history});
       const comet=cometOffer({target,director,remembered});
       const bells=target?.useBells?bellSites({index,seed,remembered}):null;
       const sites=bells??optical??post;
@@ -265,6 +267,8 @@ export function modelFromEnvironment(env, request = fetch) {
         skyline?'You may design a skyline by submitting only '+JSON.stringify({skyline:skylineSpec({index,seed,remembered})})+
           ' or your own values. A and B are distinct permutations of heights 123. Slide either strip one space on six columns. A starts at inherited charge, B at rail (integer 0..3). Each column shows the greater height or 0 for empty. Choose six-digit water and power silhouettes for full water or charge. Each must uniquely require partial overlap, both strips moving and at least three slides total. Both offsets must differ between solutions.':'',
         yard?'You may instead submit only {"yard":ORDER}. Choose an exact ORDER from '+JSON.stringify(manifests)+'. W = tank, P = battery. Select the arrangement and both player objectives. Adjacent swaps must turn start into the chosen order. Keeping water or power determines the order and full reward.':'',
+        target?.avoidChargeReplay?'A recent win was prepare, keep charge, visit two or three distinct stations and exit. The engine replays this even if you rename, reorder or add a shorter route. Change the job or create distinct winning water and charge routes with different rewards.':'',
+        hourglass?'You may also return only {"hourglass":SCHEDULE}. Choose one exact SCHEDULE from '+JSON.stringify(glasses)+'. Row moves the glass. Keeping water starts west, charge east. West and east are the exact return sand targets. Each choice needs a different time to flip.':'',
         comet?'Avoid a one-way timed reset after charging. Design another timed job, or return only {"comet":PAIR}. Choose one exact PAIR from '+JSON.stringify(tracks)+
           '. Each string is an ordered pair of lenses for two exact shutter times after keeping that reserve. 57 and 75 cross the sky. 56 and 76 finish in the center. Decide which reward should require the longer trip.':'',
         lifts?'You may instead return only {"twinLifts":PAIR}. Choose one exact PAIR from '+JSON.stringify(lifts)+

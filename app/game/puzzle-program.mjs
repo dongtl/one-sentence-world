@@ -137,6 +137,7 @@ export function compilePuzzle(input,{index,seed,remembered,library={}}) {
     active&&outgoing.property==='convoy'?'运河船队运单。':
     active&&outgoing.property==='charted'?'星图暗房底片。':
     active&&outgoing.property==='airlift'?'云帆空投箱。':
+    outgoingDevice.kind==='console'&&outgoing.property==='inverted'?'回流沙漏。':
     outgoing.property==='duet'?'双钟八音盒。':
     outgoing.property==='glazed'?'双釉瓷窑。':
     active&&outgoing.property==='prism'?'双面聚光棱镜。':

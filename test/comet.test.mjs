@@ -29,7 +29,8 @@ const token=captureFact(start.room,start.current,'resource_power');
 const req={index:16,seed:29013,protocolVersion:2,qualityVersion:1,generationMode:'offline',
   director:{version:1,mode:'auto'},remembered:{...token,value:2},history:prior};
 const ctx={...req,target:directorTarget(req)};
-const before=()=>synthesizePuzzle({...ctx,attempt:4,target:{...ctx.target,avoidLinearReset:false}});
+// Rebuild the original one-way program with both replacement offers disabled.
+const before=()=>synthesizePuzzle({...ctx,attempt:4,target:{...ctx.target,avoidLinearReset:false,avoidChargeReplay:false}});
 function checked(program,c){
   const plan=compilePuzzle(program,c);
   const room={...plan.room,assets:proceduralDrawings(plan.briefs,c)};

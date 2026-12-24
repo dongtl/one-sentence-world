@@ -4,6 +4,7 @@ import {advance,makeState,isBeside,testConditions,replay} from './engine.mjs';
 import {analyzeOrdering} from './puzzle-ordering.mjs';
 import {buildPuzzleGraph,needsEdge} from './puzzle-graph.mjs';
 import {resetOutcomes} from './reset-outcomes.mjs';
+import {repeatsChargeRoute} from './puzzle-comet.mjs';
 import {copiedSwitchRoute} from './puzzle-yard.mjs';
 import {copiedMirrorRoute} from './puzzle-skyline.mjs';
 import {straightGateRun,repeatedShoreTrade} from './puzzle-freight.mjs';
@@ -754,6 +755,8 @@ export function reviewPuzzle(room,fact,solution,{history=[],target,maxStates}={}
     if(!resetOutcomes(room,split))
       fail('最近已做过单线计时重置。Replace the one-way reset. Give water and charge distinct winning paths and rewards or design a different timed job.');
   }
+  if(target?.avoidChargeReplay&&repeatsChargeRoute(room,fact))
+    fail('旧的蓄能路线仍然可用。The player can still prepare, keep charge and visit two or three new stations to win. Change the job or offer two winning memories with different routes and rewards.');
   const previous=readPuzzleHistory(history);
   if(previous.some(item=>item.mechanics===proof.mechanics))fail('交互机制重复：最近二十关已经出现相同机制，请重新设计');
   if(previous.slice(-2).some(item=>item.strategy===proof.strategy))fail('近期解题策略重复，调整数值或位置不足以成为新关');

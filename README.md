@@ -140,6 +140,29 @@ In automatic charge routing, the verifier checks for a familiar mirror job in th
 
 Automatic charge routing checks the last 12 rooms for a familiar selector job. The verifier replays the old switch order when that challenge recurs. The designer can propose a different puzzle or use `yard` to choose one of 12 starting trains and paired orders. Each proposal must pass the ordinary checks. Run `npm run verify:yard` to exercise both routes.
 
+### Hourglass relay
+
+[Try a separate offline save](http://127.0.0.1:4173/?demo=hourglass). Split the sand at #3 and reset with one true sentence. Keep water to start at the west station, or charge to start in the east. Flip the hourglass at #4 and return to the station you started from. Take your time to think. The clocks advance only when you act.
+
+![West needs 1 sand. Flipping would leave 4 sand and 4 gate beats for a three-step walk home](docs/images/ui-v054-hourglass-en.png)
+
+You start with 7 sand. Each step or wait costs one sand and one gate beat. Flipping gives back the sand you spent and costs one gate beat. **Flip too early and you run out of sand on the way home. Flip too late and the gate shuts.** The board previews the flip. You can undo a mistake or retry at your station for free when either clock runs out.
+
+<details>
+<summary>Show both solutions</summary>
+
+In this demo, the walk to #4 takes three steps from either station. Walk up to the glass, then wait before flipping.
+
+| Keep | Depart from | Wait at #4 | Sand before → after | Seal with | Final reserves |
+| --- | --- | --- | --- | --- | --- |
+| Water | West #5 | 1 beat | 3 → 4 | 1 sand | 3 water, 1 charge |
+| Charge | East #6 | 3 beats | 1 → 6 | 3 sand | 1 water, 3 charge |
+
+Both routes leave one gate beat on arrival. Seal immediately, then walk to the exit. Select **Retry demo** to try the other route.
+</details>
+
+For automatic timed charge puzzles the verifier looks back 16 rooms and replays the familiar sequence of preparing, keeping charge, then using two or three distinct stations. The designer can submit custom rules or choose one of 10 combinations of glass location and station targets with `hourglass`. Run `npm run verify:hourglass` to exercise both routes.
+
 ### Comet snapshots
 
 [Try the observatory](http://127.0.0.1:4173/?demo=comet) with a separate offline save. The charge you brought into the room affects when the comet passes each lens. Split the beam at #3, reset with one true sentence about water or charge, then start the clock at #4.

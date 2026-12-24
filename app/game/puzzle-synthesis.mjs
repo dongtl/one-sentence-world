@@ -31,6 +31,7 @@ import {convoyOffer,convoyPuzzle} from './puzzle-convoy.mjs';
 import {skyOffer,skyPuzzle} from './puzzle-sky.mjs';
 import {shiftOffer,shiftPuzzle} from './puzzle-shift.mjs';
 import {liftOffer,liftPuzzle} from './puzzle-lifts.mjs';
+import {hourglassOffer,hourglassPuzzle} from './puzzle-hourglass.mjs';
 import {cometOffer,cometPuzzle} from './puzzle-comet.mjs';
 import {recentSwitchLoop,yardOffer,yardPuzzle} from './puzzle-yard.mjs';
 import {skylineOffer,skylinePuzzle} from './puzzle-skyline.mjs';
@@ -48,6 +49,7 @@ function alternateFamily(context){
   const resetFirst=families.lastIndexOf('reset')<=families.lastIndexOf('crossing');
   const build=(attempt%4<2)===resetFirst?synthesizeResetPuzzle:synthesizeCrossingPuzzle;
   if(build===synthesizeCrossingPuzzle&&attempt<8&&freightOffer(context))return freightPuzzle(context);
+  if(build===synthesizeResetPuzzle&&hourglassOffer(context))return hourglassPuzzle(context);
   if(build===synthesizeResetPuzzle&&cometOffer(context))return cometPuzzle(context);
   if(build===synthesizeResetPuzzle&&yardOffer(context))return yardPuzzle(context);
   return placePuzzle(build({...context,target:context.target??puzzleTarget(context)}),context);
@@ -78,6 +80,7 @@ export function synthesizeAlternative(context,visits,variant){
   if(reset===visits.reset&&!visits.returnVisit)tags.add('routing');
   if(variant===2)tags.add('exchange');
   const build=reset?synthesizeResetPuzzle:synthesizeCrossingPuzzle;
+  if(reset&&hourglassOffer(context))return hourglassPuzzle(context);
   if(reset&&cometOffer(context))return cometPuzzle(context);
   if(reset&&yardOffer(context))return yardPuzzle(context);
   return placePuzzle(build({...context,target:{...target,tags:[...tags]}}),context);

@@ -172,13 +172,17 @@ function yardResetAdvice(room,v,{fields:f}){
   return ['货单已丢失，请重开本关。','Orders lost. Restart this room.'];
 }
 
-export function resetWarning(room,fact,verification,language,maxStates=2400,current,flight,plate,comet,yard) {
+export function resetWarning(room,fact,verification,language,maxStates=2400,current,flight,plate,comet,yard,hourglass) {
   const {status}=findPlayableSolution(room,fact,{maxStates});
   if(status==='solved')return null;
   if(status==='budget')return language==='en'
     ?'The preview could not verify a win after this reset. Go back if you want to keep playing from here.'
     :'预览暂时无法确认重置后能否通关。可以返回继续当前进度。';
-  const advice=yard&&current
+  const advice=hourglass&&current?.values[hourglass.fields.home]
+    ? current.values[hourglass.fields.done]
+      ? ['取消重置，直接走向出口。','Cancel and walk to the exit.']
+      : ['取消重置继续，或等任一倒计时结束后回原站免费重试。','Cancel to continue. After either clock runs out, retry at your station for free.']
+    : yard&&current
     ? yardResetAdvice(room,current.values,yard)
     : comet&&current?.values[comet.fields.track]
     ? current.values[comet.fields.shots]<2

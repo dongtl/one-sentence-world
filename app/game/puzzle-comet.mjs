@@ -1,5 +1,10 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (c) 2026 Dong.
+import {restingHourglass} from './puzzle-hourglass.mjs';
+import {makeState,restoreFact} from './engine.mjs';
+import {captureFact} from './facts.mjs';
+import {walkDevices,walkToExit} from './navigation.mjs';
+import {resetOutcomes} from './reset-outcomes.mjs';
 import {compilePuzzle,programRules} from './puzzle-program.mjs';
 
 const pair=(zh,en)=>({zh,en});
@@ -10,10 +15,39 @@ const title=pair('彗星快照','Comet snapshots');
 const keys=['water','power'];
 export const tracks=[['57','76'],['75','56']].flatMap(([a,b])=>[{water:a,power:b},{water:b,power:a}]);
 
+export function playedLinearReset(rows){
+  return rows.slice(-16).some(r=>r.profile.split('+').includes('timed')&&r.profile.split('+').includes('reset')&&
+    (r.pattern?/^aRbcd?$/.test(r.pattern):/^(Pressure|Condensate|Afterglow|Echo) reconstruction room$/.test(r.title)));
+}
+
+// Rest a particular alternative independently of the repeated job.
 export function recentLinearReset(rows){
   if(rows.slice(-6).some(r=>r.title===title.en))return false;
-  return rows.slice(-8).some(r=>r.profile.split('+').includes('timed')&&r.profile.split('+').includes('reset')&&
-    (r.pattern?/^aRbcd?$/.test(r.pattern):/^(Pressure|Condensate|Afterglow|Echo) reconstruction room$/.test(r.title)));
+  // If the glass already had its turn, let the observatory cover the
+  // longer replay window too. Otherwise the same mirror can win by default.
+  return playedLinearReset(restingHourglass(rows)?rows:rows.slice(-8));
+}
+
+// Play the old one-button route, regardless of the designer's names,
+// station numbers or a shorter witness. A split with two proven, distinct
+// outcomes is a real choice even if one arm uses familiar controls.
+export function repeatsChargeRoute(room,fact){
+  const start=makeState(room,fact),devices=room.objects.filter(d=>d.actions.length);
+  function finish(state,remaining,depth){
+    if(depth>=2&&walkToExit(room,state)?.won)return true;
+    if(depth===3)return false;
+    return remaining.some(d=>{
+      const next=walkDevices(room,state,[d]);
+      return next&&finish(next,remaining.filter(o=>o!==d),depth+1);
+    });
+  }
+  for(const first of devices){
+    const split=walkDevices(room,start,[first]);
+    if(!split||split.values.power===start.values.power)continue;
+    const kept=restoreFact(room,split,captureFact(room,split,'resource_power'));
+    if(finish(kept,devices.filter(d=>d!==first),0)&&!resetOutcomes(room,split))return true;
+  }
+  return false;
 }
 
 export function cometOffer({director,target,remembered}){

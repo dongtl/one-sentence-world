@@ -25,6 +25,8 @@ import {plotCommand,plotterFocus} from './plotter-guide.mjs';
 import {freightChart} from '../game/puzzle-freight.mjs';
 import {freightFocus} from './freight-guide.mjs';
 import {skylineChart} from '../game/puzzle-skyline.mjs';
+import {hourglassChart} from '../game/puzzle-hourglass.mjs';
+import {glassOperation,hourglassFocus} from './hourglass-guide.mjs';
 import {cometChart} from '../game/puzzle-comet.mjs';
 import {activeLens,shotPreview} from './comet-guide.mjs';
 import {liftChart} from '../game/puzzle-lifts.mjs';
@@ -89,7 +91,7 @@ const arrows = {
 };
 
 const example = new URLSearchParams(location.search).get('demo');
-const demo = ['seedling','prism','depot','balance','echo','loom','tram','shift','bells','sky','plate','lifts','switchback','resonance','comet','yard','skyline','freight','plotter','banks','convoy','kiln','tide','garden','pollen','winter','ferry','harbor','rain','aurora'].includes(example)
+const demo = ['seedling','prism','depot','balance','echo','loom','tram','shift','bells','sky','plate','lifts','switchback','resonance','hourglass','comet','yard','skyline','freight','plotter','banks','convoy','kiln','tide','garden','pollen','winter','ferry','harbor','rain','aurora'].includes(example)
   ? await (await import('./offline-demo.mjs'))[example+'Run']() : null;
 if (demo) {
   const back = document.createElement('a');
@@ -341,6 +343,7 @@ function tradeRate(object,route){
 function renderMarkers(room, current, target, inspectionId, routes) {
   const shift=shiftChart(run);
   boardWrap.toggleAttribute('data-shift',Boolean(shift));
+  boardWrap.toggleAttribute('data-hourglass',Boolean(hourglassChart(run)));
   boardWrap.toggleAttribute('data-comet',Boolean(cometChart(run)));
   boardWrap.toggleAttribute('data-lifts',Boolean(liftChart(run)));
   boardWrap.toggleAttribute('data-prism',Boolean(run.verification?.quality?.prism));
@@ -368,7 +371,7 @@ function renderMarkers(room, current, target, inspectionId, routes) {
     const rate=run.verification?.quality?.tradeFinishes&&!current.won&&tradeRate(object,route);
     if(!rate)delete status.dataset.trade;
     const shot=shotPreview(run,id,route,language==='en');
-    const specific=liftGateStatus(run,id,language==='en')??bellStatus(run,id,language==='en',route)??kilnStatus(run,id,language==='en')??prismStatus(run,id,language==='en');
+    const specific=glassOperation(run,id,route,language==='en')?.status??liftGateStatus(run,id,language==='en')??bellStatus(run,id,language==='en',route)??kilnStatus(run,id,language==='en')??prismStatus(run,id,language==='en');
     const coil=shift?.coils[shift.numbers.indexOf(room.objects.indexOf(object)+1)];
     if(coil&&current.values[coil])status.textContent=(language==='en'?'Latched +':'已接入 +')+current.values[coil];
     else if(shot)status.textContent=shot.early>0?(language==='en'?'Wait ':'等 ')+turnCost(shot.early,language==='en'):
@@ -452,8 +455,10 @@ function renderInspector(inspection,rules,id) {
     status.dataset.tone='blocked';
     status.textContent=language==='en'?'Out of reach':'暂时无法靠近';
   }
-  const specific=liftGateStatus(run,id,language==='en')??bellStatus(run,id,language==='en',rules.route)??kilnStatus(run,id,language==='en')??prismStatus(run,id,language==='en');
+  const glass=glassOperation(run,id,rules.route,language==='en');
+  const specific=glass?.status??liftGateStatus(run,id,language==='en')??bellStatus(run,id,language==='en',rules.route)??kilnStatus(run,id,language==='en')??prismStatus(run,id,language==='en');
   if(specific){status.hidden=false;status.textContent=specific;}
+  if(glass)status.dataset.tone='ready';
   if(shot){status.hidden=false;status.textContent=shot.tip;status.dataset.tone=shot.early<0?'blocked':'ready';}
   const reposition=rules.route?.reposition;
   sideButton.hidden=!reposition||walking.active();
@@ -477,8 +482,8 @@ function renderInspector(inspection,rules,id) {
         const relaunch=freight&&id===run.room.objects[2].id&&run.current.values[freight.fields.line];
         const plot=plotterChart(run);
         const center=plot&&id===run.room.objects[2].id&&run.current.values[plot.fields.online];
-        inspectionButton.textContent=center?(language==='en'?'Recenter':'归中重试'):relaunch?(language==='en'?'Clear and retry':'清空重发'):shot?(language==='en'?'Shoot':'拍摄'):
-          retry?(language==='en'?'Retry photos':'重新拍摄'):translated('操作设备');
+        inspectionButton.textContent=glass?.button??(center?(language==='en'?'Recenter':'归中重试'):relaunch?(language==='en'?'Clear and retry':'清空重发'):shot?(language==='en'?'Shoot':'拍摄'):
+          retry?(language==='en'?'Retry photos':'重新拍摄'):translated('操作设备'));
       }
     }
     if(inspectionAction.type==='walk')inspectionButton.textContent+=' · '+turnCost(rules.route.actions.length,language==='en');
@@ -676,7 +681,7 @@ function render() {
   const routes=deviceRoutes(room,current);
   const freight=!open&&freightChart(run);
   const inspectionId = selected ?? (!open&&plotterChart(run)?plotterFocus(run):freight ? freightFocus(run,freight,routes) :
-    activeLens(run,routes)?.id ?? receiver ?? mission.target ?? room.objects.find(o=>o.actions.some(a=>testConditions(a.when,current.values)))?.id);
+    hourglassFocus(run) ?? activeLens(run,routes)?.id ?? receiver ?? mission.target ?? room.objects.find(o=>o.actions.some(a=>testConditions(a.when,current.values)))?.id);
   const inspection=inspectMarker(room,current,inspectionId);
   const rules=deviceRules(room,current,inspectionId,language,routes);
   if(mission.action?.type==='walk'&&!mission.action.adjacent){
@@ -1064,6 +1069,7 @@ function guidedRoom(){
   if(freightChart(run))return 'freight-tools';
   if(skylineChart(run))return 'skyline-tools';
   if(yardChart(run))return 'yard-tools';
+  if(hourglassChart(run))return 'hourglass-tools';
   if(cometChart(run))return 'comet-tools';
   if(liftChart(run))return 'lift-tools';
   if(shiftChart(run))return 'shift-tools';
@@ -1076,7 +1082,7 @@ function revealGuide(focus=true){
   if(!guidedRoom()||run.current.won||!narrowLayout()||document.querySelector('dialog[open]'))return;
   if(focus||!selected)playPanels.close({restoreFocus:false});
   const guide=element(guidedRoom());
-  const fired=['bell-tools','kiln-tools','sky-tools','plate-tools','convoy-tools','shift-tools','lift-tools','comet-tools','yard-tools','skyline-tools','freight-tools','plotter-tools'].includes(guide.id)&&testConditions(run.room.exit.when,run.current.values);
+  const fired=['bell-tools','kiln-tools','sky-tools','plate-tools','convoy-tools','shift-tools','lift-tools','hourglass-tools','comet-tools','yard-tools','skyline-tools','freight-tools','plotter-tools'].includes(guide.id)&&testConditions(run.room.exit.when,run.current.values);
   const target=guide.hidden||fired?boardWrap:guide;
   target.scrollIntoView({block:'start'});
   const next=guide.hidden||fired?boardWrap.querySelector('[data-kind="exit"]'):
@@ -1293,7 +1299,7 @@ function revealPreview(record) {
   const flower=run.verification?.quality?.bloomRoute;
   const quality=run.verification?.quality;
   const warning=!won&&(!branch||branch.stranded)&&(flower||trade||run.verification?.reserve||guidedRoom()||quality?.deviceRoute||quality?.journey||quality?.ferry||quality?.cargo||currentResetChoices()!==null)&&
-    resetWarning(run.room,fact,run.verification,language,undefined,run.current,skyChart(run),plateChart(run),cometChart(run),yardChart(run));
+    resetWarning(run.room,fact,run.verification,language,undefined,run.current,skyChart(run),plateChart(run),cometChart(run),yardChart(run),hourglassChart(run));
   element('preview-consequence').classList.toggle('unwinnable',Boolean(warning));
   if(warning){
     element('preview-consequence').textContent=warning;
@@ -1492,7 +1498,8 @@ element('plotter-keys').addEventListener('click',event=>{
   }
 });
 element('wait-turn').addEventListener('click',()=>act({type:'wait'}));
-for(const id of ['comet-target','yard-action','skyline-action','freight-action','plotter-action'])element(id).addEventListener('click',event=>{
+element('hourglass-wait').addEventListener('click',()=>act({type:'wait'}));
+for(const id of ['hourglass-target','comet-target','yard-action','skyline-action','freight-action','plotter-action'])element(id).addEventListener('click',event=>{
   const command=event.currentTarget.dataset.command;
   if(command==='memory')focusMemory();
   if(command==='restart')element('restart-room').click();
@@ -1514,7 +1521,7 @@ const ferryComparison=attachFerryComparison(()=>{
   if(awaitingInput()||walking.active())return null;
   return {run,language};
 });
-for(const id of ['ferry-guide','cargo-guide','pulse-guide','beacon-guide','prism-guide','kiln-tools','bell-tools','sky-tools','plate-tools','convoy-tools','shift-tools','lift-tools','comet-tools','yard-tools','skyline-tools','freight-tools','plotter-tools'])element(id).addEventListener('click',event=>{
+for(const id of ['ferry-guide','cargo-guide','pulse-guide','beacon-guide','prism-guide','kiln-tools','bell-tools','sky-tools','plate-tools','convoy-tools','shift-tools','lift-tools','hourglass-tools','comet-tools','yard-tools','skyline-tools','freight-tools','plotter-tools'])element(id).addEventListener('click',event=>{
   const button=event.target.closest('button[data-object-id]');
   if(button&&!button.hidden)selectDevice(button.dataset.objectId,button);
 });
@@ -1638,7 +1645,7 @@ window.addEventListener('resize',()=>{
   const narrow=narrowLayout();
   // Reflow between two phone widths can anchor the choice under the
   // sticky toolbar. Ignore height-only resizes from the soft keyboard.
-  const reshaped=(atBeaconChoice(run)||run.verification?.quality?.prism||run.verification?.quality?.kiln||run.verification?.quality?.bells||skyChart(run)||plateChart(run)||convoyChart(run)||shiftChart(run)||liftChart(run)||cometChart(run)||yardChart(run)||skylineChart(run)||freightChart(run)||plotterChart(run))&&window.innerWidth!==lastPlayWidth;
+  const reshaped=(atBeaconChoice(run)||run.verification?.quality?.prism||run.verification?.quality?.kiln||run.verification?.quality?.bells||skyChart(run)||plateChart(run)||convoyChart(run)||shiftChart(run)||liftChart(run)||hourglassChart(run)||cometChart(run)||yardChart(run)||skylineChart(run)||freightChart(run)||plotterChart(run))&&window.innerWidth!==lastPlayWidth;
   if(narrow&&(!wasNarrow||reshaped)&&!walking.active())requestAnimationFrame(()=>revealGuide(false));
   lastPlayWidth=window.innerWidth;
   wasNarrow=narrow;

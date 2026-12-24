@@ -22,6 +22,7 @@ import {yardPuzzle} from '../game/puzzle-yard.mjs';
 import {skylinePuzzle} from '../game/puzzle-skyline.mjs';
 import {freightPuzzle} from '../game/puzzle-freight.mjs';
 import {plotterPuzzle} from '../game/puzzle-plotter.mjs';
+import {hourglassPuzzle} from '../game/puzzle-hourglass.mjs';
 import {cometPuzzle} from '../game/puzzle-comet.mjs';
 import {tramPuzzle} from '../game/puzzle-tram.mjs';
 import {kilnPuzzle} from '../game/puzzle-kiln.mjs';
@@ -61,6 +62,8 @@ export const skylineRun=()=>demoRun(c=>skylinePuzzle(c,{a:'312',b:'231',rail:0,w
   'skyline-demo-v1',5,'resource_power',{factRoute:'routing',tags:['routing','resource'],requiresReversibleRouting:true,minDecisions:2},29013,10);
 export const yardRun=()=>demoRun(c=>yardPuzzle(c,{start:'WPPW',water:'WWPP',power:'PPWW'}),'yard-demo-v1',5,
   'resource_power',{factRoute:'routing',tags:['routing','resource','reset'],requiresReversibleRouting:true,minDecisions:2},29013,19);
+export const hourglassRun=()=>demoRun(c=>hourglassPuzzle(c,{row:3,west:1,east:3}),'hourglass-demo-v1',4,
+  'resource_power',{factRoute:'timed',tags:['timed','resource','reset'],requiresTimeWindow:true,minDecisions:2},29013,15);
 export const cometRun=()=>demoRun(c=>cometPuzzle(c,{water:'57',power:'76'}),'comet-demo-v1',5,
   'resource_power',{factRoute:'timed',tags:['timed','resource','reset'],requiresTimeWindow:true,minDecisions:2},29013,16);
 // Same gallery and battery as the recorded room 33. The nearest tuner

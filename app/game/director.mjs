@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (c) 2026 Dong.
 import {crowdedProfile,deviceKey,reserveKey,historyFamily,puzzleTarget,readPuzzleHistory,wasProduction} from './puzzle-quality.mjs';
-import {recentLinearReset} from './puzzle-comet.mjs';
+import {recentLinearReset,playedLinearReset} from './puzzle-comet.mjs';
 import {recentSwitchLoop} from './puzzle-yard.mjs';
 import {recentMirrorLoop} from './puzzle-skyline.mjs';
 import {recentGateRun} from './puzzle-freight.mjs';
@@ -189,7 +189,8 @@ export function directorTarget(context){
       ...(context.director&&factRoute==='routing'&&context.remembered.definition.field==='power'&&
         recentMirrorLoop(readPuzzleHistory(context.history))?{avoidMirrorLoop:true}:{}),
       ...(context.director&&factRoute==='timed'&&context.remembered.definition.field==='power'&&
-        recentLinearReset(readPuzzleHistory(context.history))?{avoidLinearReset:true}:{}),
+        playedLinearReset(readPuzzleHistory(context.history))?
+        {avoidChargeReplay:true,...(recentLinearReset(readPuzzleHistory(context.history))?{avoidLinearReset:true}:{})}:{}),
       ...(production?{avoidProduction:true,...(!recent.slice(-4).some(wasProduction)?{repeatProduction:true}:{})}:{}),
       ...(preferResetFork?{preferResetFork:true}:{}),
       ...(preferFerry?{preferFerry:true}:{}),
