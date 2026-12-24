@@ -32,7 +32,8 @@ import {skyOffer,skyPuzzle} from './puzzle-sky.mjs';
 import {shiftOffer,shiftPuzzle} from './puzzle-shift.mjs';
 import {liftOffer,liftPuzzle} from './puzzle-lifts.mjs';
 import {cometOffer,cometPuzzle} from './puzzle-comet.mjs';
-import {yardOffer,yardPuzzle} from './puzzle-yard.mjs';
+import {recentSwitchLoop,yardOffer,yardPuzzle} from './puzzle-yard.mjs';
+import {skylineOffer,skylinePuzzle} from './puzzle-skyline.mjs';
 import {tramPuzzle} from './puzzle-tram.mjs';
 import {kilnPuzzle} from './puzzle-kiln.mjs';
 
@@ -84,10 +85,18 @@ function recentAlternatives(history){
 
 function chargeAlternative(context,program,variety){
   const {target,history=[],attempt=0}=context;
+  // Both jobs can be due at once. Give a first train a turn when the
+  // player has repeated the reset loop, but never follow another reset.
+  if(!attempt&&skylineOffer(context)&&yardOffer(context)&&!variety.lastVisits?.reset&&
+    !history.some(h=>h.title==='Switchyard')&&history.filter(h=>recentSwitchLoop([h])).length>=2)
+    return yardPuzzle(context);
+  // Keep the original compact layouts in the late retry pool. The
+  // playability guard still applies to every proposal, including these.
+  const mirror=()=>attempt<8&&skylineOffer(context)?skylinePuzzle(context):placePuzzle(program,context);
   if(attempt>=4||!['routing','timed'].includes(target?.factRoute)||!variety.recentPrisms)
-    return placePuzzle(program,context);
+    return mirror();
   if(attempt!==0||history.slice(-5).some(row=>row.title===loomTitle.en))
-    return recentAlternatives(history)?placePuzzle(program,context):alternateFamily(context);
+    return recentAlternatives(history)?mirror():alternateFamily(context);
   const loom=placeLoom(context);
   if(!loom.timers)return loom;
   // On a winding bank the shortest walk from one side of the loom can

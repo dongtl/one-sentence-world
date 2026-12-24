@@ -7,6 +7,7 @@ import { resolveSceneColor } from './themes.mjs';
 import { plateFilm } from '../game/puzzle-plate.mjs';
 import { winches } from '../game/puzzle-convoy.mjs';
 import { readCars } from '../game/puzzle-yard.mjs';
+import { outline } from '../game/puzzle-skyline.mjs';
 const contextThemes=new WeakMap();
 const ink=(ctx,color)=>resolveSceneColor(color,contextThemes.get(ctx)??'forest');
 
@@ -605,6 +606,31 @@ function drawCoil(ctx,weight,marks){
 // tick, so the second arc starts at first.beat - 1, above the first lens.
 // The upper wall stays outside the walkable grid. A tanker has a round
 // drum and a charging car has a square battery, in every palette.
+function drawSkyline(ctx,chart,v){
+  const {ink:night,gold,water,mint}=colors;
+  const a=v[chart.fields.a],b=v[chart.fields.b],lit=v[chart.fields.lit];
+  const shadow=outline(chart,a,b);
+  const matched=shadow===chart.water?water:shadow===chart.power?gold:null;
+  ctx.save();
+  box(ctx,8,2,524,56,6,night,matched??'#516e6b');
+  circle(ctx,478,20,12,lit?gold:'#516e6b');
+  circle(ctx,483,17,11,night);
+  for(const [x,y] of [[42,15],[73,26],[188,8],[243,21],[415,11],[449,26],[510,37]]){
+    stripe(ctx,x,y-2,1,5,mint);stripe(ctx,x-2,y,5,1,mint);
+  }
+  for(let i=0;i<6;i++){
+    const x=81+i*64,h=Number(shadow[i]);
+    stripe(ctx,x,52,58,2,matched??'#516e6b');
+    if(!h)continue;
+    const top=51-h*14,edge=matched??(Number(chart.a[i-a])===h?water:gold);
+    box(ctx,x+3,top,52,h*14,2,'#31463d',lit?edge:'#516e6b');
+    stripe(ctx,x+15,top-3,28,3,lit?edge:'#516e6b');
+    for(let y=0;y<h;y++)for(let u=0;u<5;u++)
+      stripe(ctx,x+7+u*10,top+4+y*14,5,6,lit&&(u+i+y)%4?edge:night);
+  }
+  ctx.restore();
+}
+
 function drawYard(ctx,chart,v){
   const {ink:dark,mint,gold,water}=colors,rail='#819399',steel='#31463d';
   ctx.save();
@@ -761,7 +787,7 @@ function drawTram(ctx,powered){
   for(const x of [18,42])circle(ctx,x,42,4,powered?'#ffffda':navy);
 }
 
-export function paintBoard(canvas, room, state, theme='forest', route, boats, cargo, beam, kiln, bells, sky, plate, convoy, selected, shift, lifts, comet, yard) {
+export function paintBoard(canvas, room, state, theme='forest', route, boats, cargo, beam, kiln, bells, sky, plate, convoy, selected, shift, lifts, comet, yard, skyline) {
   const width = room.grid[0].length * cell;
   const height = room.grid.length * cell;
   const pixelRatio = Math.min(window.devicePixelRatio || 1, 2.5);
@@ -807,6 +833,7 @@ export function paintBoard(canvas, room, state, theme='forest', route, boats, ca
 
   if(comet)drawComet(ctx,room,comet,state.values);
   if(yard)drawYard(ctx,yard,state.values);
+  if(skyline)drawSkyline(ctx,skyline,state.values);
   const exitOpen = testConditions(room.exit.when, state.values);
   ctx.save();
   ctx.translate(room.exit.at[0] * cell, room.exit.at[1] * cell);

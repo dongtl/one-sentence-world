@@ -10,6 +10,7 @@ import {plateOffer} from '../game/puzzle-plate.mjs';
 import {shiftOffer} from '../game/puzzle-shift.mjs';
 import {liftOffer,liftOptions} from '../game/puzzle-lifts.mjs';
 import {yardOffer,manifests} from '../game/puzzle-yard.mjs';
+import {skylineOffer,skylineSpec} from '../game/puzzle-skyline.mjs';
 import {cometOffer,tracks} from '../game/puzzle-comet.mjs';
 import {convoyOffer} from '../game/puzzle-convoy.mjs';
 import {skyOffer} from '../game/puzzle-sky.mjs';
@@ -171,6 +172,7 @@ export function modelFromEnvironment(env, request = fetch) {
       const shift=shiftOffer({index,target,director,remembered});
       const lifts=liftOffer({target,history,director,remembered});
       const yard=yardOffer({target,history,director,remembered});
+      const skyline=skylineOffer({target,history,director,remembered});
       const comet=cometOffer({target,director,remembered});
       const bells=target?.useBells?bellSites({index,seed,remembered}):null;
       const sites=bells??optical??post;
@@ -251,6 +253,9 @@ export function modelFromEnvironment(env, request = fetch) {
           : '',
         target?.avoidProduction?'One of the last four rooms used a memory-gated collector and a consuming console. Do a different job, even if a switch, timer or converter intervened. Keep the requested routing or deadline.':'',
         target?.avoidSwitchLoop?'Avoid the old charge reset that goes selector, tuner, selector, stabilizer and seal. Replaying that route still counts even if a different solution is shorter.':'',
+        target?.avoidMirrorLoop?'A familiar prism sequence still wins if exchanges move around. Avoid charging a mirror, switching, reflecting and switching back.':'',
+        skyline?'You may design a skyline by submitting only '+JSON.stringify({skyline:skylineSpec({index,seed,remembered})})+
+          ' or your own values. A and B are distinct permutations of heights 123. Slide either strip one space on six columns. A starts at inherited charge, B at rail (integer 0..3). Each column shows the greater height or 0 for empty. Choose six-digit water and power silhouettes for full water or charge. Each must uniquely require partial overlap, both strips moving and at least three slides total. Both offsets must differ between solutions.':'',
         yard?'You may instead submit only {"yard":ORDER}. Choose an exact ORDER from '+JSON.stringify(manifests)+'. W = tank, P = battery. Select the arrangement and both player objectives. Adjacent swaps must turn start into the chosen order. Keeping water or power determines the order and full reward.':'',
         comet?'Avoid a one-way timed reset after charging. Design another timed job, or return only {"comet":PAIR}. Choose one exact PAIR from '+JSON.stringify(tracks)+
           '. Each string is an ordered pair of lenses for two exact shutter times after keeping that reserve. 57 and 75 cross the sky. 56 and 76 finish in the center. Decide which reward should require the longer trip.':'',

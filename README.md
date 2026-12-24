@@ -92,6 +92,18 @@ Try the [Pressure tram](http://127.0.0.1:4173/?demo=shift). You carried **3 char
 
 This offline example has a separate save. From room 9, automatic mode tries this rule first for ordinary tram jobs. A model can submit `tramShift` to choose the coil order, a target of 10 or 11 and the ticket stop. General model programs and fallback rooms must also pass delivery and retry checks. Run `npm run verify:shift` to check both languages, all three themes, touch controls and both rewards.
 
+### Skyline theatre
+
+[Play Skyline theatre](http://127.0.0.1:4173/?demo=skyline) in an independent offline save. Which city would you print if you could carry only one fact into the next room?
+
+1. Light the projector at **#3**. The charge you brought sets the starting position of strip A.
+2. Slide A with **#4 and #5** or B with **#6 and #7**. Each column shows the taller building. Zero means empty. Select a rail to preview the next skyline, then walk over and operate it. You can reverse a slide.
+3. Match all six columns and print at **#8**. Water gives 3 water and 1 charge. Power gives 1 water and 3 charge. Print once, then choose one true fact at the exit.
+
+![The illuminated skyline above the map, the two targets and a preview of moving strip A left.](docs/images/ui-v049-skyline-en.png)
+
+In automatic charge routing, the verifier checks for a familiar mirror job in the last 12 rooms and tries the old moves with up to two exchanges. An AI designer can propose a different program or, when offered, specify two masks, B’s starting position and two silhouettes via `skyline`. The verifier checks all 16 placements before accepting either goal. First encounters, timed jobs and manual selections keep their rules. Run `npm run verify:skyline` to play through both rewards.
+
 ### Switchyard
 
 [Play Switchyard](http://127.0.0.1:4173/?demo=yard) with a separate offline save. Two tankers and two battery cars are waiting at the top of the map. Your one fact picks the order.

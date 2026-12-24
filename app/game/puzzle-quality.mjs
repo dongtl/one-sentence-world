@@ -5,6 +5,7 @@ import {analyzeOrdering} from './puzzle-ordering.mjs';
 import {buildPuzzleGraph,needsEdge} from './puzzle-graph.mjs';
 import {resetOutcomes} from './reset-outcomes.mjs';
 import {copiedSwitchRoute} from './puzzle-yard.mjs';
+import {copiedMirrorRoute} from './puzzle-skyline.mjs';
 import {verifyFerry} from './puzzle-ferry.mjs';
 import {verifyCargo} from './puzzle-cargo.mjs';
 import {verifyPulse} from './pulse-proof.mjs';
@@ -727,6 +728,8 @@ export function reviewPuzzle(room,fact,solution,{history=[],target,maxStates}={}
   if(target?.requiresReversibleRouting&&proof.reversibleRoutes<1)fail('所选双路换向需要实际使用可逆档位，分阶段的单向操作不能替代可逆换向');
   if(target?.avoidProduction&&proof.productionChain)
     fail('最近四关已经做过采集加工。Replace the memory-gated collector and consuming console with a different job. Keep the requested timing or routing.');
+  if(target?.avoidMirrorLoop&&!proof.resetRequired&&copiedMirrorRoute(room,fact))
+    fail('镜室旧解仍可通关。Replace the mirror → switch → return mirror → switch route. Moving exchanges around is insufficient.');
   if(target?.avoidSwitchLoop&&proof.resetRequired&&copiedSwitchRoute(room,fact))
     fail('旧解法仍能通关。Replace the selector → tuner → selector loop with a different route or two distinct winning reset choices.');
   if(target?.avoidLinearReset&&proof.resetRequired&&/^aRbcd?$/.test(proof.pattern)){
