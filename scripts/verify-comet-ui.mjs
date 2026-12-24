@@ -6,6 +6,9 @@ import {mkdir} from 'node:fs/promises';
 import {createGameServer} from '../server.mjs';
 import {ownedBrowser,poll} from './helpers/owned-browser.mjs';
 import {SAVE_KEY,BACKUP_KEY} from '../app/web/saves.mjs';
+import {walkDevices,planWalk} from '../app/game/navigation.mjs';
+import {restoreFact,advance} from '../app/game/engine.mjs';
+import {captureFact} from '../app/game/facts.mjs';
 import {cometRun} from '../app/web/offline-demo.mjs';
 import {cometChart} from '../app/game/puzzle-comet.mjs';
 
@@ -84,6 +87,54 @@ try{
     if(await evaluate('document.documentElement.dataset.playLayout==="narrow"'))
       assert(await evaluate('document.activeElement?.id==="comet-target"'),'Return to the next control');
   };
+  const {room}=demo;
+  const at=(s,n)=>walkDevices(room,s,[room.objects[n-1]]);
+  const split=at(demo.current,3);
+  const armed=at(restoreFact(room,split,captureFact(room,split,'resource_power')),4);
+  const from=planWalk(room,armed,[5,2]).arrival;
+  function until(s,count){
+    while(s.values[f.clock]>count)s=advance(room,s,{type:'wait'}).state;
+    return s;
+  }
+  const first=at(until(from,7),7);
+  const middle=until(planWalk(room,first,[4,3]).arrival,1);
+  const sealed=at(at(middle,6),4);
+  const album=room.memoryFacts.at(-1).id;
+  async function keyPress(key,code=key){
+    for(const type of ['keyDown','keyUp'])await command('Input.dispatchKeyEvent',{type,key,code});
+    await frame();
+  }
+  async function loadAt(current){
+    await writeKey(key,JSON.stringify({...demo,current}));await reload();
+    assert.deepEqual(await values(),current.values);
+  }
+  async function checkSharedTile(){
+    // Legal power route. The second shutter and the retry station share [4,3].
+    await loadAt(first);
+    await keyPress('ArrowDown');await keyPress('ArrowLeft');
+    for(let i=0;i<3;i++)await keyPress('.','Period');
+    assert.deepEqual((await saved()).current,middle);
+    const inspected=await read('#inspection-number');
+    await keyPress('e','KeyE');
+    const shotCount=(await values())[f.shots];
+    // Check a real reset through the dialog, both immediately and on reload.
+    await loadAt(sealed);
+    await keyPress('r','KeyR');
+    await tap('#memory-choices [data-fact="'+album+'"]');
+    assert(await shown('#preview-confirm'));
+    await click('#preview-confirm');await settled();
+    const result=await values();
+    assert.equal(result[f.album],1);assert.equal(result[f.shots],0);
+    const recovery=()=>evaluate('document.querySelector("#comet-target").dataset.command||document.querySelector("#comet-status").innerText');
+    const before=await recovery();await reload();
+    assert.deepEqual({inspected,shotCount,before,after:await recovery()},
+      {inspected:'6',shotCount:2,before:'restart',after:'restart'});
+    await loadAt(middle);
+    await tap('#map-markers [data-object-id="'+room.objects[3].id+'"]');
+    await keyPress('e','KeyE');
+    assert.deepEqual(await values(),armed.values,'Explicit #4 must still rewind');
+    console.log('PASS shared lens, explicit retry, album-only reset and reload');
+  }
   let wins=0,waits=0;
   async function approach(n){
     await close();
@@ -103,7 +154,8 @@ try{
   for(const lang of ['zh-CN','en']){
     const en=lang==='en';
     await dimensions(1366,768);await select('#language',lang);
-    for(const [w,h,route] of [[1366,768,'water'],[1024,576,'power'],[390,844,'water'],[320,568,'power']]){
+    await checkSharedTile();
+    for(const [w,h,route] of [[1366,768,'water'],[1024,480,'power'],[390,844,'water'],[320,568,'power']]){
       await dimensions(w,h);await writeKey(key,JSON.stringify(demo));await reload();
       assert(await shown(guide));
       assert.match(await read('#room-title'),en?/Comet/:/彗星/);
@@ -120,7 +172,13 @@ try{
         await select('#theme',theme);await frame();
         await evaluate('document.querySelector("#comet-tools").scrollIntoView({block:"start"})');await frame();
         await visible('#comet-tools,#comet-status,#comet-target,#comet-schedule,#comet-clock b');
-        if(w>=1000)assert(await evaluate('document.documentElement.scrollHeight<=innerHeight+1'));
+        if(w>=1000){
+          assert(await evaluate('document.documentElement.scrollHeight<=innerHeight+1'));
+          await visible('#board-wrap,#play-feedback,#wait-turn,#request-hint');
+          assert(await evaluate(`[...document.querySelectorAll('.sidebar details:not([open])>summary')].every(e=>
+            !e.checkVisibility() || e.getBoundingClientRect().bottom<=document.querySelector('#play-feedback').getBoundingClientRect().top)`),
+            'Support controls must not overlap the feedback strip');
+        }
       }
       if(w===390||w===1366){
         const before=await sky();

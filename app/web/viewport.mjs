@@ -1,6 +1,9 @@
 // Copyright Dong. Presentation geometry only, never modifies the world or saves.
+export function usesBoardColumns({width,height}){
+  return (width>800&&height>540)||(width>=960&&height>=480);
+}
 export function fitBoard({room,viewport,rects}){
-  const columns=room.grid[0].length,rows=room.grid.length,desktop=viewport.width>800&&viewport.height>540;
+  const columns=room.grid[0].length,rows=room.grid.length,desktop=usesBoardColumns(viewport);
   const byWidth=Math.min(960,Math.max(0,rects.availableWidth))/columns;
   const byHeight=desktop?Math.max(0,rects.availableHeight)/rows:Infinity;
   const cell=Math.max(24,Math.floor(Math.min(byWidth,byHeight)));

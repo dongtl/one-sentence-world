@@ -7,6 +7,17 @@ const el=id=>document.getElementById(id);
 const routeName=route=>route.map(({station,beat})=>'#'+station+' @ '+beat).join(' → ');
 const shotAt=(chart,v)=>chart[v[chart.fields.track]===1?'water':'power'][v[chart.fields.shots]];
 
+// An available retry is destructive after the first shot. Keep the default
+// inspection and keyboard interaction on the reachable shutter instead.
+export function activeLens(run,routes){
+  const chart=cometChart(run),v=run.current.values;
+  if(!chart||!v[chart.fields.track])return;
+  const shot=shotAt(chart,v);
+  if(!shot)return;
+  const lens=run.room.objects[shot.station-1];
+  if(routes.get(lens.id)?.arrival.values[chart.fields.clock]>=shot.beat)return lens;
+}
+
 // Read the same walking result as the inspector, including turns spent
 // walking around a lens. A missed window never offers a wait or a shot.
 export function shotPreview(run,id,route,en){
@@ -54,7 +65,7 @@ export function renderComet(run,en,selected,busy,routes){
   clock.hidden=!active;
   if(active)drawClock(clock,route,count,shots,en);
   let n,command,status,label,preview;
-  if(v[f.album]){
+  if(testConditions(room.exit.when,v)){
     status=en?'Developed · Exit open':'已冲印 · 出口开启';
   }else if(shots===2){
     status=en?'Both shots taken':'两张照片已拍齐';

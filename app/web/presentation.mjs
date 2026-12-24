@@ -161,13 +161,17 @@ function plateResetAdvice(v,plate){
   return ['底片已丢失，请重开本关。','The plate is lost. Restart this room.'];
 }
 
-export function resetWarning(room,fact,verification,language,maxStates=2400,current,flight,plate) {
+export function resetWarning(room,fact,verification,language,maxStates=2400,current,flight,plate,comet) {
   const {status}=findPlayableSolution(room,fact,{maxStates});
   if(status==='solved')return null;
   if(status==='budget')return language==='en'
     ?'The preview could not verify a win after this reset. Go back if you want to keep playing from here.'
     :'预览暂时无法确认重置后能否通关。可以返回继续当前进度。';
-  const advice=plate
+  const advice=comet&&current?.values[comet.fields.track]
+    ? current.values[comet.fields.shots]<2
+      ? ['取消重置继续观测，或去 4 号免费重拍。','Cancel to keep observing or retry for free at #4.']
+      : ['取消重置，保留两张照片。','Cancel the reset to keep both photos.']
+    : plate
     ? plateResetAdvice(current?.values,plate)
     : flight
     ? current?.values[flight.launcher]===1

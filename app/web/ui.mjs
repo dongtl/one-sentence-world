@@ -20,7 +20,7 @@ import { attachAudioControls } from './audio-ui.mjs';
 import {buildRunDiagnostic} from './diagnostics.mjs';
 import {shiftChart} from '../game/puzzle-shift.mjs';
 import {cometChart} from '../game/puzzle-comet.mjs';
-import {shotPreview} from './comet-guide.mjs';
+import {activeLens,shotPreview} from './comet-guide.mjs';
 import {liftChart} from '../game/puzzle-lifts.mjs';
 import {convoyChart} from '../game/puzzle-convoy.mjs';
 import {plateChart} from '../game/puzzle-plate.mjs';
@@ -645,9 +645,9 @@ function render() {
   const quay=convoyChart(run)&&room.objects[7];
   const receiver=quay?.actions.some(a=>testConditions(a.when,current.values))?
     quay.id:prismGuide(run,language==='en')?.items[0]?.device.id;
-  const inspectionId = selected ?? receiver ?? mission.target ?? room.objects.find(o=>o.actions.some(a=>testConditions(a.when,current.values)))?.id;
-  const inspection=inspectMarker(room,current,inspectionId);
   const routes=deviceRoutes(room,current);
+  const inspectionId = selected ?? activeLens(run,routes)?.id ?? receiver ?? mission.target ?? room.objects.find(o=>o.actions.some(a=>testConditions(a.when,current.values)))?.id;
+  const inspection=inspectMarker(room,current,inspectionId);
   const rules=deviceRules(room,current,inspectionId,language,routes);
   if(mission.action?.type==='walk'&&!mission.action.adjacent){
     const exitRoute=planWalk(room,current,room.exit.at);
@@ -1070,8 +1070,10 @@ function act(action) {
 function operateNearby() {
   if (run.current.won) return;
   const nearby = run.room.objects.filter(item => isBeside(run.current, item.at) && item.actions.length);
-  const current = nearby.find(item => item.id === selected) ?? nearby.find(item =>
-    item.actions.some(action => testConditions(action.when, run.current.values))) ?? nearby[0];
+  const lens=cometChart(run)&&activeLens(run,deviceRoutes(run.room,run.current));
+  const current = nearby.find(item => item.id === selected) ?? (lens
+    ? nearby.find(item=>item.id===lens.id)
+    : nearby.find(item=>item.actions.some(action=>testConditions(action.when,run.current.values))) ?? nearby[0]);
   if (!current) {
     note = '先走到设备旁，再按 E 操作。';
     render();
@@ -1257,7 +1259,7 @@ function revealPreview(record) {
   const flower=run.verification?.quality?.bloomRoute;
   const quality=run.verification?.quality;
   const warning=!won&&(!branch||branch.stranded)&&(flower||trade||run.verification?.reserve||guidedRoom()||quality?.deviceRoute||quality?.journey||quality?.ferry||quality?.cargo||currentResetChoices()!==null)&&
-    resetWarning(run.room,fact,run.verification,language,undefined,run.current,skyChart(run),plateChart(run));
+    resetWarning(run.room,fact,run.verification,language,undefined,run.current,skyChart(run),plateChart(run),cometChart(run));
   element('preview-consequence').classList.toggle('unwinnable',Boolean(warning));
   if(warning){
     element('preview-consequence').textContent=warning;

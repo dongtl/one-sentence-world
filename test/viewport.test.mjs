@@ -15,6 +15,10 @@ test('a short or zoomed desktop uses the real map slot instead of imposing44px o
   const fit=fitBoard({room:room(9,7),viewport:{width:1024,height:576},rects:{availableWidth:380,availableHeight:230}});
   assert.equal(fit.cell,32);assert.equal(fit.height,224);assert.equal(fit.needsScroll,false);
 });
+test('a wide 480px tall viewport fits a standard map above its controls',()=>{
+  const fit=fitBoard({room:room(9,7),viewport:{width:1024,height:480},rects:{availableWidth:580,availableHeight:201}});
+  assert.equal(fit.height,196);assert.equal(fit.needsScroll,false);
+});
 test('phone maps follow available width and retain aspect, with local scroll for dense cases',()=>{
   const fit=fitBoard({room:room(9,7),viewport:{width:320,height:740},rects:{availableWidth:272,availableHeight:100}});
   assert.equal(fit.width,270);assert.equal(fit.height,210);assert.equal(fit.needsScroll,false);

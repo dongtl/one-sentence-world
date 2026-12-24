@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (c) 2026 Dong. View-only state, never game commands or persistence.
+import {usesBoardColumns} from './viewport.mjs';
 export function attachPlayPanels({inspector,catalogue,host=window}){
   let opened=false,origin,lastMode;
   const home=catalogue.parentElement,controls=host.document.querySelector('.board-controls');
-  const narrow=()=>host.innerWidth<=800||(host.visualViewport?.height??host.innerHeight)<=540;
+  const height=()=>host.visualViewport?.height??host.innerHeight;
+  const narrow=()=>!usesBoardColumns({width:host.innerWidth,height:height()});
   function layout(){
     const mode=narrow()?'narrow':host.innerWidth<=1100?'compact':'wide';
     if(mode!==lastMode){
@@ -15,6 +17,7 @@ export function attachPlayPanels({inspector,catalogue,host=window}){
       if(refocus)(mode==='compact'?catalogue.querySelector('summary'):focused)?.focus({preventScroll:true});
     }
     host.document.documentElement.dataset.playLayout=mode;
+    host.document.documentElement.dataset.shortBoard=String(mode!=='narrow'&&height()<=540);
     inspector.dataset.open=String(mode!=='narrow'||opened);
     inspector.setAttribute('role',mode==='narrow'?'dialog':'region');
     if(mode==='narrow')inspector.setAttribute('aria-modal','false');else inspector.removeAttribute('aria-modal');

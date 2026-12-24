@@ -97,6 +97,20 @@ test('a simulated designer must change the repeated job and can choose the comet
 });
 
 const visit=(room,s,n)=>walkDevices(room,s,[room.objects[n-1]]);
+test('the shutter clock consumes both reserves, so cancel a losing reset and retry at #4',async()=>{
+  const {cometRun}=await import('../app/web/offline-demo.mjs');
+  const {cometChart}=await import('../app/game/puzzle-comet.mjs');
+  const {resetWarning}=await import('../app/web/presentation.mjs');
+  const run=cometRun(),{room,verification}=run;
+  const split=visit(room,run.current,3);
+  const s=visit(room,restoreFact(room,split,captureFact(room,split,'resource_power')),4);
+  for(const key of ['resource_water','resource_power']){
+    const fact=captureFact(room,s,key);
+    const warning=lang=>resetWarning(room,fact,verification,lang,undefined,s,null,null,cometChart(run));
+    assert.match(warning('en'),/Cancel.*#4/);
+    assert.match(warning('zh-CN'),/取消.*4 号/);
+  }
+});
 test('saved exposure time and undo survive, false completion and stale lens labels do not',async()=>{
   const {cometRun}=await import('../app/web/offline-demo.mjs');
   const {loadSavedRun}=await import('../app/web/saves.mjs');

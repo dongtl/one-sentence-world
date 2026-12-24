@@ -39,20 +39,21 @@ function inView(box,width,height){return box?.visible&&box.left>=-1&&box.top>=-1
 try{
   await command('Page.navigate',{url:'http://127.0.0.1:'+server.address().port});await ready();
   const raw=JSON.stringify(run);await evaluate(`localStorage.setItem('one-sentence-world/run/1',${JSON.stringify(raw)})`);await command('Page.reload');await ready();
-  for(const [width,height]of [[1920,1080],[1536,864],[1366,768],[1280,720],[1280,600],[1024,768],[1024,576],[1024,480],[820,620],[800,600],[640,480],[390,844],[320,568]]){
+  for(const [width,height]of [[1920,1080],[1536,864],[1366,768],[1280,720],[1280,600],[1024,768],[1024,576],[1024,480],[960,480],[820,620],[800,600],[640,480],[390,844],[320,568]]){
     await check('viewport '+width+'x'+height+' selected actions/feedback across languages and themes',async()=>{
       await command('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:width<=800});
       for(const locale of ['zh-CN','en'])for(const theme of ['forest','graphite','paper']){
         await select('#language',locale);await select('#theme',theme);await evaluate('scrollTo(0,0)');await frames();
         const before=await rects();assert.equal(before.page[0]<=width,true,'Global horizontal overflow');
-        assert.equal(before.feedback?.height,width>800&&height>540?84:96,'Feedback height must reset when changing layout modes');
-        if(width>800&&height>540){assert.equal(before.page[1]<=height+1,true,'Desktop is still a scrolling document: '+JSON.stringify(before));assert(inView(before.controls,width,height));assert(inView(before.memory,width,height));assert(inView(before.mapArea,width,height));assert(before.mapArea.bottom<=before.controls.top+1,'Map area overlaps its walking controls');assert(before.player.top>=before.mapArea.top-1&&before.player.bottom<=before.mapArea.bottom+1,'Player clipped by the map slot');assert(await evaluate('document.querySelector("#resource-summary")?.checkVisibility()'),'Current resources hidden behind long mission prose');}
+        const desktop=width>800&&height>540||width>=960&&height>=480;
+        assert.equal(before.feedback?.height,desktop?(height<=540?56:84):96,'Feedback height must reset when changing layout modes');
+        if(desktop){assert.equal(before.page[1]<=height+1,true,'Desktop is still a scrolling document: '+JSON.stringify(before));assert(inView(before.controls,width,height));assert(inView(before.memory,width,height));assert(inView(before.mapArea,width,height));assert(before.mapArea.bottom<=before.controls.top+1,'Map area overlaps its walking controls');assert(before.player.top>=before.mapArea.top-1&&before.player.bottom<=before.mapArea.bottom+1,'Player clipped by the map slot');assert(await evaluate('document.querySelector("#resource-summary")?.checkVisibility()'),'Current resources hidden behind long mission prose');}
         for(const o of level.room.objects.filter(o=>o.actions.length)){
           await click('#map-markers [data-object-id="'+o.id+'"]');await frames();const box=await rects();bounds.push({width,height,locale,theme,object:o.id,...box});
           assert(inView(box.inspector,width,height),'Selected device outside viewport: '+JSON.stringify(box));
           if(box.action.visible){assert(inView(box.action,width,height),'Selected action outside viewport');assert(await evaluate('document.querySelector("#inspection-action").scrollHeight<=document.querySelector("#inspection-action").clientHeight+1'),'Action text needs scrolling inside the button');}
           assert.equal(box.scroll[1],before.scroll[1],'Selecting a device moved the whole page');
-          if(width<=800||height<=540){await click('#inspection-close');assert.equal(await evaluate('document.querySelector("#inspector").dataset.open'),'false');}
+          if(!desktop){await click('#inspection-close');assert.equal(await evaluate('document.querySelector("#inspector").dataset.open'),'false');}
         }
         assert.equal(await evaluate('localStorage.getItem("one-sentence-world/run/1")'),raw,'Viewing/resizing changed saved game');
         // This untimed fixture has no wait button. The keyboard shortcut
